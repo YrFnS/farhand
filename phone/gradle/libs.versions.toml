@@ -1,0 +1,6 @@
+# Same versions as iraq-nav, so the machine that builds it builds this too.
+[versions]
+agp = "9.5.3"
+
+[plugins]
+android-application = { id = "com.android.application", version.ref = "agp" }

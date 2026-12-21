@@ -1,0 +1,16 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">Phase 0 test</string>
+    <string name="touch_service_description">Makes test touches and restarts the capture test after a reboot. It reads nothing on the screen.</string>
+    <string name="start_capture">1. Start the capture test</string>
+    <string name="stop_capture">Stop the capture test</string>
+    <string name="start_touch">2. Start the touch test</string>
+    <string name="start_speed">3. Start the speed test</string>
+    <string name="share">Share the results</string>
+    <string name="clear">Clear the results</string>
+    <string name="pc_address">PC address, as 192.168.1.20</string>
+    <string name="pc_code">Six-digit code from the PC</string>
+    <string name="need_address">Enter the address and the six-digit code that the PC shows</string>
+    <string name="connecting">Connecting to the PC…</string>
+    <string name="dont_touch">Don\'t touch the screen for 30 seconds</string>
+</resources>
