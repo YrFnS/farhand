@@ -1,0 +1,78 @@
+use std::sync::Arc;
+use std::time::Duration;
+
+use farhand_proto::{Screen, ScreenId, VideoParams, VideoRequest};
+
+use crate::{AudioSource, Clipboard, EncodedPicture, Error, Frame, InputSink, Result};
+
+/// A device that can be controlled. The defaults are a device that can't,
+/// which only looks at others.
+pub trait HostBackend: Send + Sync {
+    fn screens(&self) -> Result<Vec<Screen>> {
+        Ok(Vec::new())
+    }
+
+    /// Starts sending a screen. Called on the thread that will read it.
+    fn open_video(&self, _request: &VideoRequest) -> Result<Box<dyn VideoSource>> {
+        Err(Error::Unsupported(
+            "this device can't share its screen".into(),
+        ))
+    }
+
+    /// Called on the thread that will feed it.
+    fn open_input(&self) -> Result<Box<dyn InputSink>> {
+        Err(Error::Unsupported("this device can't be controlled".into()))
+    }
+
+    /// The sound the device plays, not its microphone.
+    fn open_audio(&self) -> Result<Box<dyn AudioSource>> {
+        Err(Error::Unsupported(
+            "this device can't share its sound".into(),
+        ))
+    }
+
+    fn clipboard(&self) -> Option<Arc<dyn Clipboard>> {
+        None
+    }
+}
+
+/// Encoded pictures of one screen. A PC joins a [`ScreenCapture`] and an
+/// `Encoder` to make one; Android's encoder is fed by the system itself.
+pub trait VideoSource {
+    /// What the pictures are now. It changes when a phone turns or a monitor
+    /// changes mode, and the first picture after that is a key frame.
+    fn params(&self) -> VideoParams;
+
+    /// The next picture, or `None` when nothing changed for `timeout`.
+    ///
+    /// Called only when the viewer is ready for one, so a source that takes
+    /// pictures on demand must take it now, not hand over one it kept.
+    fn next(&mut self, timeout: Duration) -> Result<Option<EncodedPicture>>;
+
+    /// The next picture is to be a key frame, even if nothing changed.
+    fn request_key_frame(&mut self);
+
+    fn set_bitrate(&mut self, kbps: u32);
+
+    /// The viewer has fallen behind, or caught up. A source that can't take
+    /// pictures on demand stops encoding meanwhile, so that none are dropped.
+    fn set_paused(&mut self, _paused: bool) {}
+}
+
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct CaptureOptions {
+    pub screen: ScreenId,
+    pub max_fps: u16,
+    /// Draw the pointer into the picture.
+    pub pointer: bool,
+}
+
+/// Raw pictures of one screen.
+pub trait ScreenCapture {
+    /// The size of the next picture, as far as is known.
+    fn size(&self) -> (u32, u32);
+
+    /// The next changed picture, or `None` when nothing changed for
+    /// `timeout`. The first call always gives one.
+    fn next_frame(&mut self, timeout: Duration) -> Result<Option<Frame>>;
+}

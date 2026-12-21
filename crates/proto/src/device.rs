@@ -1,0 +1,122 @@
+use std::fmt;
+use std::str::FromStr;
+
+use serde::{Deserialize, Serialize};
+
+/// A device's public key. It is the device's address and its identity: nobody
+/// can answer for it without the private key.
+#[derive(Clone, Copy, PartialEq, Eq, Hash, PartialOrd, Ord)]
+pub struct DeviceId(pub [u8; 32]);
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, thiserror::Error)]
+#[error("a device id is 64 hexadecimal digits")]
+pub struct ParseDeviceIdError;
+
+impl fmt::Display for DeviceId {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        self.0.iter().try_for_each(|byte| write!(f, "{byte:02x}"))
+    }
+}
+
+impl fmt::Debug for DeviceId {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        write!(f, "DeviceId({self})")
+    }
+}
+
+impl FromStr for DeviceId {
+    type Err = ParseDeviceIdError;
+
+    fn from_str(text: &str) -> Result<Self, Self::Err> {
+        let digits = text.as_bytes();
+        if digits.len() != 64 {
+            return Err(ParseDeviceIdError);
+        }
+        let mut id = [0; 32];
+        for (byte, pair) in id.iter_mut().zip(digits.chunks_exact(2)) {
+            let high = char::from(pair[0]).to_digit(16).ok_or(ParseDeviceIdError)?;
+            let low = char::from(pair[1]).to_digit(16).ok_or(ParseDeviceIdError)?;
+            *byte = u8::try_from(high * 16 + low).map_err(|_| ParseDeviceIdError)?;
+        }
+        Ok(Self(id))
+    }
+}
+
+/// Text in files people read, bytes on the wire.
+impl Serialize for DeviceId {
+    fn serialize<S: serde::Serializer>(&self, serializer: S) -> Result<S::Ok, S::Error> {
+        if serializer.is_human_readable() {
+            serializer.collect_str(self)
+        } else {
+            self.0.serialize(serializer)
+        }
+    }
+}
+
+impl<'de> Deserialize<'de> for DeviceId {
+    fn deserialize<D: serde::Deserializer<'de>>(deserializer: D) -> Result<Self, D::Error> {
+        if deserializer.is_human_readable() {
+            let text = String::deserialize(deserializer)?;
+            text.parse().map_err(serde::de::Error::custom)
+        } else {
+            <[u8; 32]>::deserialize(deserializer).map(Self)
+        }
+    }
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+pub enum Platform {
+    Windows,
+    Linux,
+    Android,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct DeviceInfo {
+    /// What its owner calls it.
+    pub name: String,
+    pub platform: Platform,
+    pub app_version: String,
+}
+
+/// What a paired device may do here. The host checks each one before it acts;
+/// a viewer's own word never counts.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+pub struct Rights {
+    pub view: bool,
+    pub control: bool,
+    pub clipboard: bool,
+    pub files: bool,
+    /// Connect while nobody is here to say yes.
+    pub unattended: bool,
+}
+
+impl Rights {
+    pub const NONE: Self = Self {
+        view: false,
+        control: false,
+        clipboard: false,
+        files: false,
+        unattended: false,
+    };
+    pub const ALL: Self = Self {
+        view: true,
+        control: true,
+        clipboard: true,
+        files: true,
+        unattended: true,
+    };
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize)]
+pub struct ScreenId(pub u32);
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct Screen {
+    pub id: ScreenId,
+    pub name: String,
+    /// In pixels, as the picture is sent, after rotation.
+    pub width: u32,
+    pub height: u32,
+    pub primary: bool,
+}

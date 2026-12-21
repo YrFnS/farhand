@@ -1,0 +1,91 @@
+use std::io::Cursor;
+
+use super::*;
+use crate::{
+    ClipboardContent, Codec, DeviceId, DeviceInfo, InputEvent, Key, Platform, ScreenId,
+    VideoRequest, ViewerMessage,
+};
+
+#[test]
+fn a_message_survives_the_trip() {
+    let hello = ViewerMessage::Hello {
+        protocol: crate::PROTOCOL,
+        info: DeviceInfo {
+            name: "هاتف".into(),
+            platform: Platform::Android,
+            app_version: "0.1.0".into(),
+        },
+    };
+    let mut wire = Vec::new();
+    write_frame(&mut wire, &hello, MAX_MESSAGE).unwrap();
+    let back: ViewerMessage = read_frame(&mut Cursor::new(wire), MAX_MESSAGE).unwrap();
+    assert_eq!(back, hello);
+}
+
+/// The bytes are the contract between two versions of the app. If this
+/// fails, the wire changed: raise `PROTOCOL` and write the new bytes here.
+#[test]
+fn the_wire_format_is_pinned() {
+    let bytes = |m: &InputEvent| encode(m).unwrap();
+    assert_eq!(
+        bytes(&InputEvent::PointerTo {
+            screen: ScreenId(1),
+            x: 0.5,
+            y: 1.0
+        }),
+        [0, 1, 0, 0, 0, 0x3f, 0, 0, 0x80, 0x3f]
+    );
+    assert_eq!(
+        bytes(&InputEvent::Key {
+            key: Key::A,
+            down: true
+        }),
+        [5, 4, 1]
+    );
+    assert_eq!(bytes(&InputEvent::ReleaseAll), [8]);
+    let request = ViewerMessage::StartVideo(VideoRequest {
+        screen: ScreenId(0),
+        codecs: vec![Codec::Hevc, Codec::H264],
+        fit: None,
+        max_fps: 60,
+        max_kbps: 20_000,
+    });
+    assert_eq!(
+        encode(&request).unwrap(),
+        [1, 0, 2, 1, 0, 0, 60, 0xa0, 0x9c, 1]
+    );
+}
+
+#[test]
+fn a_length_over_the_limit_is_refused_before_it_is_read() {
+    let mut wire = Cursor::new(u32::MAX.to_le_bytes());
+    let result = read_frame::<ViewerMessage>(&mut wire, MAX_MESSAGE);
+    assert!(matches!(result, Err(FrameError::TooLarge(_))));
+    let big = ClipboardContent::text("x".repeat(MAX_MESSAGE));
+    let result = write_frame(&mut Vec::new(), &big, MAX_MESSAGE);
+    assert!(matches!(result, Err(FrameError::TooLarge(_))));
+}
+
+#[test]
+fn leftovers_and_nonsense_are_errors() {
+    let mut bytes = encode(&InputEvent::ReleaseAll).unwrap();
+    bytes.push(0);
+    assert!(decode::<InputEvent>(&bytes).is_err());
+    assert!(decode::<InputEvent>(&[200]).is_err());
+}
+
+#[test]
+fn a_device_id_reads_back_from_its_text() {
+    let id = DeviceId(std::array::from_fn(|i| i as u8 * 7));
+    assert_eq!(id.to_string().parse(), Ok(id));
+    assert!("é".repeat(32).parse::<DeviceId>().is_err());
+    assert!("00".parse::<DeviceId>().is_err());
+}
+
+#[test]
+fn no_two_keys_share_a_number() {
+    let mut numbers: Vec<_> = Key::NAMED.iter().map(|(_, key)| key).collect();
+    numbers.sort();
+    numbers.dedup();
+    assert_eq!(numbers.len(), Key::NAMED.len());
+}

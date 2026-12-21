@@ -1,0 +1,98 @@
+use serde::{Deserialize, Serialize};
+
+use crate::{AudioParams, DeviceInfo, Rights, Screen, ScreenId, VideoParams, VideoRequest};
+
+/// The first message on every stream but the control stream, which is the
+/// first one the viewer opens. The order here is the order of importance:
+/// input is sent before everything, files after everything.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, PartialOrd, Ord, Serialize, Deserialize)]
+pub enum StreamKind {
+    /// Viewer to host: `InputEvent` messages.
+    Input,
+    /// Host to viewer: Opus packets, each one message.
+    Audio,
+    /// Host to viewer: `VideoParams`, then a `PacketHeader` and its bytes for
+    /// each picture. A new stream replaces the one before it.
+    Video,
+    /// Either way: one `ClipboardContent`, then the end.
+    Clipboard,
+    /// Either way: `FileOffer`, back `FileAnswer`, the bytes, back
+    /// `FileOutcome`.
+    File,
+}
+
+/// Viewer to host, on the control stream.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+pub enum ViewerMessage {
+    /// Always the first.
+    Hello {
+        protocol: u16,
+        info: DeviceInfo,
+    },
+    StartVideo(VideoRequest),
+    StopVideo,
+    /// The decoder lost its place.
+    KeyFrame,
+    /// A picture arrived whole. The host sends the next only when few are
+    /// unanswered.
+    Received {
+        seq: u64,
+    },
+    StartAudio,
+    StopAudio,
+    /// The viewer's clock, sent back untouched in `Pong`.
+    Ping {
+        viewer_us: u64,
+    },
+    Bye,
+}
+
+/// Host to viewer, on the control stream.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+pub enum HostMessage {
+    /// Answers `Hello`. The rights may change later, in either direction.
+    Welcome {
+        protocol: u16,
+        info: DeviceInfo,
+        rights: Rights,
+        screens: Vec<Screen>,
+    },
+    Screens(Vec<Screen>),
+    Rights(Rights),
+    /// The picture is about to change shape. The same goes ahead of the
+    /// packets on the video stream.
+    Video(VideoParams),
+    /// The picture stopped or couldn't start, and why, in words for people.
+    VideoStopped {
+        screen: ScreenId,
+        reason: String,
+    },
+    Audio(AudioParams),
+    AudioStopped {
+        reason: String,
+    },
+    Pong {
+        viewer_us: u64,
+        host_us: u64,
+    },
+    /// Something the viewer asked for was refused or failed.
+    Refused {
+        reason: String,
+    },
+    End(EndReason),
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+pub enum EndReason {
+    /// The other side said goodbye.
+    Closed,
+    /// Someone at the controlled device stopped it.
+    Stopped,
+    /// Nobody was there to say yes, or they said no.
+    NotAllowed,
+    /// The pairing was removed.
+    Unpaired,
+    /// The two sides run versions that can't talk.
+    Version,
+    Failed,
+}

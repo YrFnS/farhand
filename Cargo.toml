@@ -1,0 +1,42 @@
+[workspace]
+resolver = "3"
+members = ["crates/core", "crates/platform", "crates/proto"]
+# Throwaway tests with their own lock file.
+exclude = ["phase0"]
+
+[workspace.package]
+version = "0.1.0"
+edition = "2024"
+rust-version = "1.95"
+repository = "https://github.com/YrFnS/farhand"
+publish = false
+
+[workspace.dependencies]
+farhand-core = { path = "crates/core" }
+farhand-platform = { path = "crates/platform" }
+farhand-proto = { path = "crates/proto" }
+# The wire format: small, and the same bytes on every device.
+postcard = { version = "1.2", default-features = false, features = ["use-std"] }
+serde = { version = "1.0", features = ["derive"] }
+serde_json = "1.0"
+thiserror = "2.0"
+
+[workspace.lints.rust]
+unsafe_op_in_unsafe_fn = "deny"
+
+[workspace.lints.clippy]
+dbg_macro = "deny"
+todo = "deny"
+undocumented_unsafe_blocks = "deny"
+unwrap_used = "deny"
+wildcard_enum_match_arm = "deny"
+
+[profile.dev]
+debug = "line-tables-only"
+
+[profile.release]
+codegen-units = 1
+lto = true
+strip = true
+# panic stays "unwind": the guards that release held keys and buttons run
+# during unwinding.
