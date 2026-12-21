@@ -1,0 +1,88 @@
+package com.yrfns.farhand.core
+
+import java.nio.ByteBuffer
+
+// What the app gives the core. The core calls these from its own threads.
+
+/** Hands on a screen. A session's viewer is one, and so is this phone. */
+interface InputSink : AutoCloseable {
+    /** `x` and `y` run from 0 to 1 across the screen. */
+    fun pointerTo(screen: Int, x: Float, y: Float)
+    fun pointerBy(dx: Float, dy: Float)
+    fun button(button: PointerButton, down: Boolean)
+    /** In notches of a wheel. Positive is right and down. */
+    fun scroll(dx: Float, dy: Float)
+    fun touch(id: Int, phase: TouchPhase, screen: Int, x: Float, y: Float)
+    /** `usage` is the key's number on a USB keyboard, HID page 7. */
+    fun key(usage: Int, down: Boolean)
+    fun text(text: String)
+    fun system(key: SystemKey)
+    fun releaseAll()
+}
+
+/** Encoded pictures of this phone's screen. All calls come on one thread. */
+interface VideoSource : AutoCloseable {
+    fun params(): VideoParams
+    /** The next picture, or null when nothing changed for `timeoutUs`. */
+    fun next(timeoutUs: Long): EncodedPicture?
+    fun requestKeyFrame()
+    fun setBitrate(kbps: Int)
+    fun setPaused(paused: Boolean)
+}
+
+/** This phone's sound. All calls come on one thread. */
+interface AudioSource : AutoCloseable {
+    fun params(): AudioParams
+    fun next(timeoutUs: Long): EncodedSound?
+}
+
+fun interface OnClipboard {
+    fun changed(content: ClipboardContent)
+}
+
+interface Clipboard {
+    /** Calls `onChange` for each copy made on this phone from now on. */
+    fun watch(onChange: OnClipboard)
+    fun set(content: ClipboardContent)
+}
+
+/** This phone as a device to control. Throws [BackendException]. */
+interface HostBackend {
+    fun screens(): List<Screen>
+    fun openVideo(request: VideoRequest): VideoSource
+    fun openInput(): InputSink
+    fun openAudio(): AudioSource
+    fun clipboard(): Clipboard?
+}
+
+/** One call at a time. Return quickly. */
+interface NodeEvents {
+    fun approval(id: Long, device: String, name: String)
+    fun approvalOver(id: Long)
+    fun paired(device: PairedDevice)
+    fun pairingFailed(reason: String)
+    fun pairingClosed()
+    fun devicesChanged()
+    fun nearbyChanged()
+    fun sessionStarted(session: SessionStatus)
+    fun sessionEnded(id: Long, reason: EndReason)
+    fun transfer(status: TransferStatus)
+    fun notice(text: String)
+}
+
+/** `video` and `picture` come on one thread, `audioPacket` on another. */
+interface ViewerEvents {
+    fun welcome(info: DeviceInfo, rights: Rights, screens: List<Screen>)
+    fun screens(screens: List<Screen>)
+    fun rights(rights: Rights)
+    fun video(params: VideoParams)
+    /** `data` is good only until this returns. */
+    fun picture(seq: Long, key: Boolean, data: ByteBuffer)
+    fun videoStopped(reason: String)
+    fun audio(params: AudioParams)
+    fun audioPacket(data: ByteBuffer)
+    fun audioStopped(reason: String)
+    fun stats(stats: Stats)
+    fun refused(reason: String)
+    fun ended(reason: EndReason)
+}

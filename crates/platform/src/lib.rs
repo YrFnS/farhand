@@ -14,7 +14,7 @@ mod frame;
 mod host;
 mod input;
 
-pub use audio::{AudioPacket, AudioSource};
+pub use audio::{AudioPacket, AudioSource, CHANNELS, SAMPLE_RATE, Sound, SoundCapture};
 pub use clipboard::{Clipboard, OnClipboard};
 pub use codec::{Decoder, EncodedPicture, Encoder, EncoderSetup};
 pub use error::{Error, Result};
