@@ -1,0 +1,87 @@
+package com.yrfns.farhand.checks
+
+import com.yrfns.farhand.files.freeName
+import com.yrfns.farhand.files.publicFolder
+import com.yrfns.farhand.files.safeName
+import com.yrfns.farhand.lock.LockPolicy
+import com.yrfns.farhand.node.NodeNeed
+import com.yrfns.farhand.settings.checkCode
+import com.yrfns.farhand.settings.checkName
+import com.yrfns.farhand.settings.checkNumber
+import com.yrfns.farhand.settings.checkPort
+import com.yrfns.farhand.settings.checkRelays
+
+fun main() {
+    check("lock: closed at first, open after a yes, closed after a while away") {
+        val lock = LockPolicy()
+        holds(!lock.open(0, 60_000), "open without a yes")
+        lock.unlocked(1_000)
+        holds(lock.open(2_000, 60_000), "closed after a yes")
+        lock.left(10_000)
+        lock.left(65_000)
+        holds(lock.open(69_000, 60_000), "closed too soon")
+        lock.left(100_000)
+        holds(!lock.open(160_001, 60_000), "open after a minute away")
+        holds(!lock.open(160_002, 60_000), "stays closed until the next yes")
+    }
+    check("lock: connecting asks again unless the yes is recent") {
+        val lock = LockPolicy()
+        holds(!lock.fresh(0), "fresh without a yes")
+        lock.unlocked(1_000)
+        holds(lock.fresh(50_000) && !lock.fresh(62_000), "a minute")
+    }
+    check("node: runs for a reason and tells Android only when it must") {
+        holds(!NodeNeed().node && !NodeNeed().service, "nothing to do")
+        holds(NodeNeed(visible = true).let { it.node && !it.service }, "a screen shows")
+        for (need in listOf(NodeNeed(reachable = true), NodeNeed(sessions = 1), NodeNeed(transfers = 1))) {
+            holds(need.node && need.service, "$need")
+        }
+    }
+    check("files: a name can't leave its folder") {
+        same("_.._etc_passwd", safeName("/../etc/passwd"))
+        same("file", safeName(null))
+        same("file", safeName(".."))
+        same("file", safeName("  "))
+        same("a_b.txt", safeName("a\u0000b.txt"))
+        same(".bashrc", safeName(".bashrc"))
+        same("صورة.jpg", safeName("صورة.jpg"))
+        for (long in listOf("x".repeat(500) + ".jpeg", "ص".repeat(500) + ".jpeg", "😀".repeat(300) + ".jpeg")) {
+            val name = safeName(long)
+            holds(name.toByteArray().size <= 200 && name.endsWith(".jpeg"), name)
+            holds('?' !in String(name.toByteArray()), "half a letter in $name")
+        }
+    }
+    check("files: a second file with one name gets a number") {
+        same("a.txt", freeName("a.txt") { false })
+        same("a (2).txt", freeName("a.txt") { it == "a.txt" })
+        same("a (3)", freeName("a") { it in setOf("a", "a (2)") })
+        same(".bashrc (2)", freeName(".bashrc") { it == ".bashrc" })
+    }
+    check("files: received folders keep their shape below Downloads") {
+        same("Download/farhand", publicFolder("/data/in", "/data/in/a.txt"))
+        same("Download/farhand/trip/day 1", publicFolder("/data/in/", "/data/in/trip/day 1/a.txt"))
+        same(null, publicFolder("/data/in", "/data/inside/a.txt"))
+        same(null, publicFolder("/data/in", "/data/in/../node/key"))
+        same(null, publicFolder("/data/in", "/data/in//a.txt"))
+    }
+    check("settings: what can be typed") {
+        same("My phone", checkName("  My phone "))
+        same(null, checkName(" "))
+        same(null, checkName("x".repeat(65)))
+        same(47800, checkPort("47800"))
+        same(47800, checkPort("٤٧٨٠٠"))
+        same(null, checkPort("80"))
+        same(null, checkPort("70000"))
+        same(null, checkPort("4e4"))
+        same(null, checkNumber("99999999999", 0..Int.MAX_VALUE))
+        same(5, checkNumber(" 5 ", 1..8))
+        same("12345678", checkCode("1234 5678"))
+        same("12345678", checkCode("١٢٣٤-٥٦٧٨"))
+        same(null, checkCode("1234567"))
+        same(listOf("https://relay.example.com", "https://a.example:8443"), checkRelays(" https://relay.example.com\n\nhttps://a.example:8443"))
+        same(null, checkRelays("http://relay.example.com"))
+        same(null, checkRelays("https://user@relay.example.com"))
+        same(null, checkRelays(""))
+    }
+    finish()
+}
