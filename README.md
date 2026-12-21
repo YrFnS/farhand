@@ -10,7 +10,7 @@ Throwaway tests that decide how the remote control app gets built. Nothing here 
 
 ## Before you start
 
-- Phone: Developer options on, USB debugging on. On Xiaomi also "USB debugging (Security settings)".
+- Phone: Android 13 or newer, Developer options on, USB debugging on. On Xiaomi also "USB debugging (Security settings)".
 - PC for the phone app: Android Studio or the SDK, and `adb` on the PATH.
 - PC for the speed test: Rust, and ffmpeg on the PATH (`winget install Gyan.FFmpeg`, or `sudo pacman -S ffmpeg`).
 
@@ -75,7 +75,7 @@ The code keeps others from connecting, and the phone can only click the middle o
 
 ## Send back
 
-"Share the results" in the app, and the text of each `--self-test`.
+"Share the results" in the app, which starts with the phone's model and Android version, and the text of each `--self-test`.
 
 ## Reading the numbers
 

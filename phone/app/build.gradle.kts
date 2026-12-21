@@ -8,7 +8,7 @@ android {
 
     defaultConfig {
         applicationId = "com.yrfns.phase0"
-        minSdk = 29
+        minSdk = 33
         targetSdk = 37
         versionCode = 1
         versionName = "0"

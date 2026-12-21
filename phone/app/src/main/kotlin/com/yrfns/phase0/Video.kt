@@ -3,7 +3,6 @@ package com.yrfns.phase0
 import android.media.MediaCodec
 import android.media.MediaCodecInfo.CodecCapabilities
 import android.media.MediaFormat
-import android.os.Build
 import android.os.Handler
 import android.os.HandlerThread
 import android.view.Surface
@@ -30,9 +29,8 @@ class Video(
     val description: String
 
     init {
-        val lowLatency = Build.VERSION.SDK_INT >= Build.VERSION_CODES.R &&
-            codec.codecInfo.getCapabilitiesForType(MediaFormat.MIMETYPE_VIDEO_AVC)
-                .isFeatureSupported(CodecCapabilities.FEATURE_LowLatency)
+        val lowLatency = codec.codecInfo.getCapabilitiesForType(MediaFormat.MIMETYPE_VIDEO_AVC)
+            .isFeatureSupported(CodecCapabilities.FEATURE_LowLatency)
         description = "${codec.name}, low-latency mode ${if (lowLatency) "on" else "missing"}"
         val format = MediaFormat.createVideoFormat(MediaFormat.MIMETYPE_VIDEO_AVC, width, height)
         format.setInteger(MediaFormat.KEY_PRIORITY, 0)

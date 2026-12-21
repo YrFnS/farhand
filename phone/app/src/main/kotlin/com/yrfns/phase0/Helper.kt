@@ -54,7 +54,7 @@ object Helper {
         while (true) touch.send(input.readInt(), input.readFloat(), input.readFloat())
     }
 
-    /** Hidden Android API, reached by name: it moved from one class to another in Android 14. */
+    /** Hidden Android API, reached by name: Android 14 moved it to another class. */
     private class Injector {
         private val manager: Any
         private val inject: Method

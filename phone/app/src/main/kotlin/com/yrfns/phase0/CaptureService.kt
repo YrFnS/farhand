@@ -58,15 +58,14 @@ class CaptureService : Service() {
         return START_NOT_STICKY
     }
 
-    @Suppress("DEPRECATION") // The typed version is missing on Android 12 and older.
-    private fun Intent.data(): Intent? = getParcelableExtra(DATA)
+    private fun Intent.data(): Intent? = getParcelableExtra(DATA, Intent::class.java)
 
     private fun capture(result: Int, data: Intent) {
         val projection = getSystemService(MediaProjectionManager::class.java).getMediaProjection(result, data) ?: return
         this.projection = projection
         projection.registerCallback(stopped, handler)
         val size = Point()
-        @Suppress("DEPRECATION") // WindowMetrics needs Android 11.
+        @Suppress("DEPRECATION") // WindowMetrics needs a window, and a service has none.
         getSystemService(DisplayManager::class.java).getDisplay(Display.DEFAULT_DISPLAY).getRealSize(size)
         val (width, height) = size.x / SHRINK to size.y / SHRINK
         val reader = ImageReader.newInstance(width, height, PixelFormat.RGBA_8888, 3)

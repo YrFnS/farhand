@@ -15,7 +15,10 @@ object Results {
     @Synchronized
     fun add(context: Context, line: String) {
         Log.i(TAG, line)
-        file(context).appendText("${LocalTime.now().truncatedTo(ChronoUnit.SECONDS)}  $line\n")
+        val file = file(context)
+        // Every result depends on the phone it came from.
+        if (!file.exists()) file.writeText("${Phone.name()}\n")
+        file.appendText("${LocalTime.now().truncatedTo(ChronoUnit.SECONDS)}  $line\n")
     }
 
     @Synchronized

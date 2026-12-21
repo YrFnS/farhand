@@ -77,7 +77,6 @@ class MainActivity : Activity() {
 
     /** Apps draw under the status bar since Android 15. */
     private fun keepClearOfBars(view: View) {
-        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.R) return
         view.setOnApplyWindowInsetsListener { v, insets ->
             val bars = insets.getInsets(WindowInsets.Type.systemBars() or WindowInsets.Type.ime())
             v.setPadding(PADDING, PADDING + bars.top, PADDING, PADDING + bars.bottom)
@@ -87,7 +86,7 @@ class MainActivity : Activity() {
 
     private fun askForPermissions() {
         val wanted = buildList {
-            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) add(POST_NOTIFICATIONS)
+            add(POST_NOTIFICATIONS)
             if (Build.VERSION.SDK_INT >= LOCAL_NETWORK_SDK) add(LOCAL_NETWORK)
         }.filter { checkSelfPermission(it) != PERMISSION_GRANTED }
         if (wanted.isNotEmpty()) requestPermissions(wanted.toTypedArray(), 1)
@@ -105,7 +104,7 @@ class MainActivity : Activity() {
     }
 
     private fun share() {
-        val text = "${Phone.name()}\n${status.text}\n\n${Results.read(this)}"
+        val text = "${status.text}\n\n${Results.read(this)}"
         val send = Intent(Intent.ACTION_SEND).setType("text/plain").putExtra(Intent.EXTRA_TEXT, text)
         startActivity(Intent.createChooser(send, null))
     }
