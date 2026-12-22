@@ -110,6 +110,7 @@
     <string name="device_key_start">Key starts with %1$s</string>
 
     <!-- Pairing -->
+    <string name="pair_now">Pair</string>
     <string name="pairing">Pairing…</string>
     <string name="pairing_failed">Pairing didn\'t work</string>
     <string name="pair_scan_title">The other device shows a code</string>

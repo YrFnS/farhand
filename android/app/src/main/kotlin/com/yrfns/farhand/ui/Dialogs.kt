@@ -12,6 +12,7 @@ fun FarhandActivity.askText(
     hint: CharSequence?,
     now: String,
     type: Int = InputType.TYPE_CLASS_TEXT,
+    yes: Int = R.string.save,
     check: (String) -> CharSequence?,
 ) {
     val field = EditText(this).apply {
@@ -26,7 +27,7 @@ fun FarhandActivity.askText(
         addView(field)
     }
     val dialog = AlertDialog.Builder(this).setTitle(title).setView(frame)
-        .setPositiveButton(R.string.save, null)
+        .setPositiveButton(yes, null)
         .setNegativeButton(R.string.cancel, null)
         .create()
     dialog.setOnShowListener {

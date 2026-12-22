@@ -168,6 +168,7 @@ class PairActivity : FarhandActivity() {
         getString(R.string.pair_code_hint),
         "",
         InputType.TYPE_CLASS_PHONE,
+        R.string.pair_now,
     ) { text ->
         val code = checkCode(text)
         if (code == null) getString(R.string.pair_code_bad) else {
