@@ -20,6 +20,7 @@ import com.yrfns.farhand.core.NearbyDevice
 import com.yrfns.farhand.core.Node
 import com.yrfns.farhand.core.PairingOffer
 import com.yrfns.farhand.home.DeviceActivity
+import com.yrfns.farhand.node.LocalNetwork
 import com.yrfns.farhand.node.NodeEvent
 import com.yrfns.farhand.settings.checkCode
 import com.yrfns.farhand.ui.FarhandActivity
@@ -46,12 +47,20 @@ class PairActivity : FarhandActivity() {
     private var scanner: Scanner? = null
     private var scanning = false
     private var listed: List<NearbyDevice> = emptyList()
+    private var askedForNetwork = false
 
     override fun onOpen() {
         // The code is a key to this phone, so it stays out of screenshots and other apps' eyes.
         window.addFlags(FLAG_SECURE or FLAG_KEEP_SCREEN_ON)
         body = page(getString(R.string.pair))
         choices()
+    }
+
+    override fun onShow() {
+        // Without it Android 17 lets nothing on this network be found or reached, and says nothing.
+        if (askedForNetwork || !LocalNetwork.missing(this)) return
+        askedForNetwork = true
+        requestPermissions(arrayOf(LocalNetwork.PERMISSION), NETWORK_ASK)
     }
 
     override fun onHide() {
@@ -225,6 +234,7 @@ class PairActivity : FarhandActivity() {
     }
 
     override fun onRequestPermissionsResult(requestCode: Int, permissions: Array<out String>, grantResults: IntArray) {
+        if (requestCode == NETWORK_ASK && LocalNetwork.missing(this)) notice(getString(R.string.network_needed))
         if (requestCode != CAMERA_ASK || grantResults.isEmpty()) return
         when {
             grantResults[0] == PERMISSION_GRANTED -> scan()
@@ -238,6 +248,7 @@ class PairActivity : FarhandActivity() {
 
     private companion object {
         const val CAMERA_ASK = 1
+        const val NETWORK_ASK = 2
         const val LINK = "farhand:pair"
     }
 }

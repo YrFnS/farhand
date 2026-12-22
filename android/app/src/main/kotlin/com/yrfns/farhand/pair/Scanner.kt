@@ -36,17 +36,28 @@ class Scanner(
     private var luma = ByteArray(0)
     private var closed = false
 
+    /** Android still owes an answer to `openCamera`, which may come after [close]. */
+    private var opening = false
+
     /** The camera's permission must have been given. */
     @SuppressLint("MissingPermission")
     fun open() {
         reader.setOnImageAvailableListener({ it.acquireLatestImage()?.use(::read) }, handler)
         try {
-            manager.openCamera(back() ?: return failed(), handler::post, Opened())
+            opening = true
+            manager.openCamera(back() ?: return refused(), handler::post, Opened())
         } catch (_: CameraAccessException) {
-            failed()
+            refused()
         } catch (_: SecurityException) {
-            failed()
+            refused()
+        } catch (_: IllegalArgumentException) {
+            refused()
         }
+    }
+
+    private fun refused() {
+        opening = false
+        failed()
     }
 
     private fun back(): String? {
@@ -59,8 +70,10 @@ class Scanner(
 
     private inner class Opened : CameraDevice.StateCallback() {
         override fun onOpened(device: CameraDevice) {
-            if (closed) return device.close()
+            opening = false
             camera = device
+            // Left running, it would stay on for as long as the app lives.
+            if (closed) return end()
             val outputs = listOf(OutputConfiguration(preview), OutputConfiguration(reader.surface))
             guarded {
                 device.createCaptureSession(
@@ -69,11 +82,13 @@ class Scanner(
             }
         }
 
-        override fun onDisconnected(device: CameraDevice) = device.close()
+        override fun onDisconnected(device: CameraDevice) = lost(device)
+        override fun onError(device: CameraDevice, error: Int) = lost(device)
 
-        override fun onError(device: CameraDevice, error: Int) {
+        private fun lost(device: CameraDevice) {
+            opening = false
             device.close()
-            failed()
+            if (closed) end() else failed()
         }
     }
 
@@ -115,10 +130,14 @@ class Scanner(
     override fun close() {
         handler.post {
             closed = true
-            camera?.close()
-            reader.close()
-            thread.quitSafely()
+            if (!opening) end()
         }
+    }
+
+    private fun end() {
+        camera?.close()
+        reader.close()
+        thread.quitSafely()
     }
 
     companion object {

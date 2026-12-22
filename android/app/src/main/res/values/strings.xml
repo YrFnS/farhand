@@ -38,8 +38,10 @@
     <string name="device_options">Settings for %1$s</string>
     <string name="connect_to">Connect to %1$s</string>
     <string name="to_set_up">To set up</string>
+    <string name="to_be_controlled">To control this phone from another device</string>
+    <string name="network_needed">farhand may not reach devices on this network. Allow it on farhand\'s first screen, under “To set up”.</string>
     <string name="allow_notices">Allow notifications</string>
-    <string name="allow_notices_why">Without them you won\'t see that a device asks to connect while farhand is closed.</string>
+    <string name="allow_notices_why">They tell you when another device wants to connect to this phone or controls it, with a button to stop it. Without them nothing can control this phone.</string>
     <string name="no_sleep">Stay reachable while the phone sleeps</string>
     <string name="no_sleep_why">Android cuts apps off after a while in a pocket. In the list, choose “Don\'t optimise” for farhand.</string>
     <string name="no_screen_lock">Set a screen lock</string>
@@ -231,6 +233,8 @@
     <!-- Viewer -->
     <string name="connecting_to">Connecting to %1$s…</string>
     <string name="connecting_help">If it asks, somebody there has to say yes.</string>
+    <string name="waiting_for_picture">Waiting for the picture…</string>
+    <string name="waiting_help">If the other device asks about its screen, somebody there has to say yes.</string>
     <string name="connection_lost">The connection to %1$s was lost</string>
     <string name="no_answer">%1$s doesn\'t answer</string>
     <string name="trying_again">Trying again by itself. Check that it is on and that farhand runs there.</string>

@@ -51,7 +51,11 @@
             </intent-filter>
         </activity>
         <activity android:name=".home.DeviceActivity" android:exported="false" />
-        <activity android:name=".pair.PairActivity" android:exported="false" />
+        <!-- A turned phone must not end the code that the other device is about to read. -->
+        <activity
+            android:name=".pair.PairActivity"
+            android:configChanges="orientation|screenSize|smallestScreenSize|screenLayout"
+            android:exported="false" />
         <activity
             android:name=".settings.SettingsActivity"
             android:exported="false"
