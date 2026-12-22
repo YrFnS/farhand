@@ -83,10 +83,12 @@ impl Channel {
 
     /// From 0 to 255, whatever the channel's own width.
     fn of(self, pixel: u32) -> u8 {
-        if self.max == 0 {
-            return 0;
+        let value = (pixel >> self.shift) & self.max;
+        // Nearly every picture, and there may be millions of pixels in it.
+        if matches!(self.max, 0 | 255) {
+            return value as u8;
         }
-        let value = u64::from((pixel >> self.shift) & self.max);
+        let value = u64::from(value);
         let max = u64::from(self.max);
         ((value * 255 + max / 2) / max) as u8
     }

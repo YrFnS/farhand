@@ -183,3 +183,7 @@ fn ask(token: &Owned<HANDLE>, what: TOKEN_INFORMATION_CLASS, space: &mut [u64]) 
     };
     asked.ok()
 }
+
+#[cfg(test)]
+#[path = "blocked_tests.rs"]
+mod tests;

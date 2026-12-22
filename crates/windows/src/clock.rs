@@ -36,3 +36,7 @@ pub fn at_hundred_nanos(units: u64) -> Instant {
     let elapsed = u64::try_from(now - i128::from(units)).unwrap_or(0);
     ago(Duration::from_nanos(elapsed.saturating_mul(100)))
 }
+
+#[cfg(test)]
+#[path = "clock_tests.rs"]
+mod tests;
