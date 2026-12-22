@@ -2,7 +2,7 @@ use std::collections::BTreeSet;
 use std::sync::Arc;
 
 use farhand_platform::{Error, InputSink, Result};
-use farhand_proto::{InputEvent, Key, PointerButton, ScreenId, TouchPhase};
+use farhand_proto::{InputEvent, Key, PointerButton, ScreenId, SystemKey, TouchPhase};
 use windows::Win32::Foundation::POINT;
 use windows::Win32::UI::Input::KeyboardAndMouse::INPUT;
 use windows::Win32::UI::WindowsAndMessaging::{CURSORINFO, GetCursorInfo};
@@ -217,14 +217,20 @@ impl WindowsInput {
 impl InputSink for WindowsInput {
     fn send(&mut self, event: &InputEvent) -> Result<()> {
         let sent = self.perform(event);
-        match sent {
-            // What the viewer asked for makes no sense here: always say so.
-            Err(Error::Unsupported(_)) => sent,
-            _ => {
-                let arrived = sent.and_then(|()| self.blocked.check());
-                self.blocked.seldom(arrived)
-            }
+        // What makes no sense here is always said.
+        if matches!(sent, Err(Error::Unsupported(_))) {
+            return sent;
         }
+        // Locking leads to the lock screen, which is no reason to complain.
+        let at_the_end = matches!(
+            event,
+            InputEvent::System(SystemKey::Lock) | InputEvent::ReleaseAll
+        );
+        let arrived = match sent {
+            Ok(()) if !at_the_end => self.blocked.check(),
+            Ok(()) | Err(_) => sent,
+        };
+        self.blocked.seldom(arrived)
     }
 }
 
