@@ -19,6 +19,12 @@ interface HostGate {
     fun routes(): List<Route>
     fun missing(): List<Step>
 
+    /** What went wrong last on this phone, in a sentence, or null. */
+    fun problem(): String?
+
+    /** What this phone can do and what went wrong, for whoever mends farhand. Not on the main thread. */
+    fun report(): String
+
     /** Called whenever [routes] or [missing] may have changed, on any thread. */
     fun watch(changed: () -> Unit)
 

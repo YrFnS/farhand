@@ -4,6 +4,7 @@ import com.yrfns.farhand.core.BackendException
 import com.yrfns.farhand.core.SystemKey
 import com.yrfns.farhand.core.TouchPhase
 import com.yrfns.farhand.host.Hand
+import com.yrfns.farhand.host.HostReport
 import com.yrfns.farhand.host.KeyTable
 
 /** Touches and types through the helper, which does it in [ShellHand]. */
@@ -77,6 +78,7 @@ internal class HelperHand(private val wire: Wire) : Hand {
                 HelperHand(wire)
             } catch (e: BackendException) {
                 wire.close()
+                HostReport.note("the helper's touch", e)
                 if (e.kind == BackendException.Kind.NotAllowed) link.touchRefused = true
                 null
             }

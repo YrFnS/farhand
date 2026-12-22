@@ -1,6 +1,7 @@
 package com.yrfns.farhand.host
 
 import com.yrfns.farhand.core.TouchPhase
+import kotlin.math.roundToInt
 
 /**
  * Turns live fingers into the short strokes that accessibility gestures are
@@ -37,7 +38,9 @@ internal class GestureChain {
     private var keys = 0L
     private var turn = 0L
 
-    fun touch(id: Int, phase: TouchPhase, x: Float, y: Float) {
+    fun touch(id: Int, phase: TouchPhase, atX: Float, atY: Float) {
+        val x = exact(atX)
+        val y = exact(atY)
         val finger = fingers.lastOrNull { it.id == id && !it.lifted }
         when (phase) {
             TouchPhase.Down -> {
@@ -78,6 +81,13 @@ internal class GestureChain {
         fingers.removeAll(now.filter { it.lifted }.toSet())
         return strokes
     }
+
+    /**
+     * Android measures where a stroke ends as `from + (to - from)` and wants the next to begin
+     * at that very number. Eighths of a pixel come out of that unrounded, any other fraction may
+     * not, and then the finger would be lifted in the middle of a drag.
+     */
+    private fun exact(place: Float): Float = (place * 8).roundToInt() / 8f
 
     fun liftAll() = fingers.forEach { it.lifted = true }
 

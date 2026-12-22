@@ -34,6 +34,17 @@ internal class HelperLink private constructor(context: Context) {
     @Volatile
     var touchRefused = false
 
+    /** How the last try to reach the helper went, for [com.yrfns.farhand.host.HostReport]. */
+    @Volatile
+    private var lastTry = "not looked for"
+
+    val story: String
+        get() = when {
+            !prefs.contains(TOKEN) -> "never started on this phone"
+            alive -> if (touchRefused) "runs, but this phone doesn't let it touch" else "runs"
+            else -> "not there: $lastTry"
+        }
+
     /** Text and HTML that were copied on the phone. */
     @Volatile
     var onClip: (String?, String?) -> Unit = { _, _ -> }
@@ -120,11 +131,13 @@ internal class HelperLink private constructor(context: Context) {
                     tries = 0
                     touchRefused = false
                     alive = true
+                    lastTry = "it ended"
                     looked()
                     HostChanges.tell()
                     while (true) hear(wire.receive())
                 }
-            } catch (_: IOException) {
+            } catch (e: IOException) {
+                if (!alive) lastTry = "${e.javaClass.simpleName}: ${e.message}"
                 tries++
             } finally {
                 looked()

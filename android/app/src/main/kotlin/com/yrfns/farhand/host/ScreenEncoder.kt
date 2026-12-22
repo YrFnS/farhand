@@ -16,8 +16,12 @@ import java.nio.ByteBuffer
  * buffer. It runs in the app and in the helper, which differ in [mirror].
  */
 internal class ScreenEncoder(private val request: VideoRequest, private val mirror: Mirror) : VideoSource {
+    /** One way to set up an encoder. */
+    private data class Attempt(val encoder: String, val size: Size, val plain: Boolean)
+
     /** An encoder at one size. A turned phone gets a new one. */
-    private inner class Running(val choice: EncoderChoice, val size: Size, plain: Boolean) : AutoCloseable {
+    private inner class Running(val choice: EncoderChoice, val attempt: Attempt) : AutoCloseable {
+        private val size = attempt.size
         val codec: MediaCodec = MediaCodec.createByCodecName(choice.name)
         private var entry: Surface? = null
         private var opened: GlStage? = null
@@ -25,11 +29,14 @@ internal class ScreenEncoder(private val request: VideoRequest, private val mirr
         val params = VideoParams(request.screen, choice.codec, size.width, size.height, fps)
 
         val pace = Pace(fps)
+
+        /** It has made a picture, so it can. */
+        var works = false
         var headers: ByteArray? = null
 
         init {
             try {
-                codec.configure(choice.format(size, fps, kbps, plain), null, null, MediaCodec.CONFIGURE_FLAG_ENCODE)
+                codec.configure(choice.format(size, fps, kbps, attempt.plain), null, null, MediaCodec.CONFIGURE_FLAG_ENCODE)
                 val surface = codec.createInputSurface()
                 entry = surface
                 opened = GlStage(surface, size)
@@ -43,6 +50,8 @@ internal class ScreenEncoder(private val request: VideoRequest, private val mirr
         override fun close() {
             try {
                 opened?.close()
+            } catch (_: IllegalStateException) {
+                // It had failed already, or it hangs until the encoder is gone.
             } finally {
                 codec.release()
                 entry?.release()
@@ -60,6 +69,9 @@ internal class ScreenEncoder(private val request: VideoRequest, private val mirr
     private var held = NONE
     private var scratch = ByteBuffer.allocateDirect(0)
     private var failures = 0
+
+    /** What Android accepted and what then never gave a picture. */
+    private val useless = HashSet<Attempt>()
 
     init {
         running = try {
@@ -81,7 +93,12 @@ internal class ScreenEncoder(private val request: VideoRequest, private val mirr
                 if (System.nanoTime() >= until) return null
             } catch (e: IllegalStateException) {
                 // MediaCodec's own errors are of this kind too.
-                if (++failures > MOST_FAILURES) throw broken(e)
+                if (running.works) {
+                    if (++failures > MOST_FAILURES) throw broken(e)
+                } else {
+                    HostReport.note("encoder", "${running.attempt}: ${e.message}")
+                    useless += running.attempt
+                }
                 restart()
             }
         }
@@ -136,6 +153,7 @@ internal class ScreenEncoder(private val request: VideoRequest, private val mirr
         run.pace.came(info.presentationTimeUs * 1_000, System.nanoTime())
         if (info.size == 0) return null
         failures = 0
+        run.works = true
         val key = info.flags and MediaCodec.BUFFER_FLAG_KEY_FRAME != 0
         val data = if (key) withHeaders(buffer, run) else buffer
         return EncodedPicture(data, key, info.presentationTimeUs * 1_000, System.nanoTime())
@@ -197,11 +215,7 @@ internal class ScreenEncoder(private val request: VideoRequest, private val mirr
         held = NONE
         // The first picture of a new encoder is a key frame anyway.
         keyWanted = false
-        try {
-            running.close()
-        } catch (_: IllegalStateException) {
-            // It had failed already.
-        }
+        running.close()
         running = start()
     }
 
@@ -215,9 +229,10 @@ internal class ScreenEncoder(private val request: VideoRequest, private val mirr
             val modest = fitSupported(wanted, choice.alignWidth, choice.alignHeight, choice::supports)
             val tries = listOf(wanted to false, wanted to true, modest to false, modest to true)
             for ((size, plain) in tries.distinct()) {
-                if (size == null) continue
+                val attempt = Attempt(choice.name, size ?: continue, plain)
+                if (attempt in useless) continue
                 try {
-                    val new = Running(choice, size, plain)
+                    val new = Running(choice, attempt)
                     try {
                         mirror.show(new.stage.input, size, geometry.dpi)
                     } catch (e: Exception) {
@@ -233,6 +248,7 @@ internal class ScreenEncoder(private val request: VideoRequest, private val mirr
             }
         }
         if (last != null) throw broken(last)
+        if (useless.isNotEmpty()) throw broken(IllegalStateException("none of them makes a picture"))
         throw BackendException(
             BackendException.Kind.Unsupported,
             "This phone has no video encoder that the other device can read.",

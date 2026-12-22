@@ -3,6 +3,7 @@ package com.yrfns.farhand
 import android.content.Context
 import com.yrfns.farhand.host.ClipboardReading
 import com.yrfns.farhand.host.HostNotice
+import com.yrfns.farhand.host.HostReport
 import com.yrfns.farhand.host.HostSetup
 import com.yrfns.farhand.host.HostStart
 import com.yrfns.farhand.host.HostStep
@@ -44,6 +45,9 @@ class PhoneGate(private val context: Context) : HostGate {
     override fun missing() = HostSetup.missing(context, phone.status)
         .filter { it.kind != HostStep.Kind.Notifications }
         .map { HostGate.Step(context.getString(it.title), context.getString(it.why), it.permission, it.intent) }
+
+    override fun problem() = HostReport.last
+    override fun report() = phone.report()
 
     override fun watch(changed: () -> Unit) = phone.listen { changed() }
 

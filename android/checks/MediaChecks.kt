@@ -186,7 +186,9 @@ private fun video() {
         val dying = Phone { _, wire -> wire.receive() }
         same(refuses<BackendException> { RemoteVideo(dying.dial(Channel.Video), REQUEST) }.kind, BackendException.Kind.Lost)
         val broken = Phone { _, wire -> MediaServer.video(wire) { error("secret words") } }
-        same(refuses<BackendException> { RemoteVideo(broken.dial(Channel.Video), REQUEST) }.kind, BackendException.Kind.Lost)
+        val why = refuses<BackendException> { RemoteVideo(broken.dial(Channel.Video), REQUEST) }
+        same(why.kind, BackendException.Kind.Failed)
+        check("IllegalStateException in" in why.message.orEmpty() && "secret" !in why.message.orEmpty()) { "$why" }
         same(broken.said.poll(5, TimeUnit.SECONDS), "a connection failed: java.lang.IllegalStateException")
     }
     phone.close()

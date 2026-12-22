@@ -63,9 +63,17 @@ internal class EncoderChoice(val codec: Codec, val name: String, private val cap
                 .filter { it.isEncoder && !it.isAlias }
             fun of(codec: Codec, hardware: Boolean) = encoders
                 .filter { it.isHardwareAccelerated == hardware && it.takesSurface(mime(codec)) }
-                .map { EncoderChoice(codec, it.name, it.getCapabilitiesForType(mime(codec))) }
+                .mapNotNull { choice(codec, it) }
             val codecs = wanted.distinct()
             return codecs.flatMap { of(it, hardware = true) } + codecs.flatMap { of(it, hardware = false) }
+        }
+
+        /** Null for one that Android lists and then can't describe. The others still work. */
+        private fun choice(codec: Codec, info: MediaCodecInfo): EncoderChoice? = try {
+            EncoderChoice(codec, info.name, info.getCapabilitiesForType(mime(codec)))
+        } catch (e: RuntimeException) {
+            HostReport.note("encoder ${info.name}", e)
+            null
         }
 
         private fun MediaCodecInfo.takesSurface(mime: String): Boolean =

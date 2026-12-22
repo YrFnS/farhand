@@ -47,6 +47,9 @@
     <string name="this_phone">This phone</string>
     <string name="stay_reachable">Stay reachable</string>
     <string name="stay_reachable_why">Your paired devices can reach this phone while farhand is closed, and after a restart. Uses a little battery and shows a notification.</string>
+    <string name="report">Share a report</string>
+    <string name="report_why">For when something doesn\'t work: this phone\'s model, its Android and what went wrong. No names, codes or anything you typed.</string>
+    <string name="report_last">Last problem: %1$s</string>
     <string name="works">Ready</string>
     <string name="works_not">Not ready</string>
     <string name="node_starting">Starting…</string>

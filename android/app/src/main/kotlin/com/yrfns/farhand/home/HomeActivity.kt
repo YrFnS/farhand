@@ -67,7 +67,7 @@ class HomeActivity : FarhandActivity() {
         val now = listOf(
             (holder.state as? NodeHolder.State.Failed)?.reason ?: holder.state::class,
             holder.devices, holder.nearby, holder.sessions, app.prefs.reachable, app.lock.possible, notices(), sleeps(),
-            steps.map { it.title + it.reason }, routes.map { it.name + it.detail + it.works },
+            app.host.problem(), steps.map { it.title + it.reason }, routes.map { it.name + it.detail + it.works },
         )
         if (now == shown) return
         shown = now
@@ -165,7 +165,22 @@ class HomeActivity : FarhandActivity() {
                 val color = if (route.works) R.color.good else R.color.ink_soft
                 row.addView(label(getString(if (route.works) R.string.works else R.string.works_not), 13f, color, bold = true))
             }
+            val problem = app.host.problem()
+            val why = if (problem == null) getString(R.string.report_why) else getString(R.string.report_last, problem)
+            row(getString(R.string.report), why, ::shareReport)
         }
+    }
+
+    /** Collected away from the main thread, because Android takes a moment to list its encoders. */
+    private fun shareReport() {
+        val host = app.host
+        Thread({
+            val text = host.report()
+            runOnUiThread {
+                val send = Intent(Intent.ACTION_SEND).setType("text/plain").putExtra(Intent.EXTRA_TEXT, text)
+                if (!isDestroyed) launch(Intent.createChooser(send, getString(R.string.report)))
+            }
+        }, "report").start()
     }
 
     /** In deep sleep Android stops the network of every app that isn't on its list. */

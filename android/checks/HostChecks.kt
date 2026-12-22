@@ -5,9 +5,11 @@ import com.yrfns.farhand.core.Codec
 import com.yrfns.farhand.host.AnnexB
 import com.yrfns.farhand.host.Clips
 import com.yrfns.farhand.host.CopyButton
+import com.yrfns.farhand.host.HostReport
 import com.yrfns.farhand.host.KeyTable
 import com.yrfns.farhand.host.Keys
 import com.yrfns.farhand.host.Pace
+import com.yrfns.farhand.host.Problems
 import com.yrfns.farhand.host.Quiet
 import com.yrfns.farhand.host.Size
 import com.yrfns.farhand.host.fit
@@ -26,6 +28,25 @@ fun main() {
     keyboard()
     pacing()
     small()
+    report()
+}
+
+private fun report() {
+    check("a problem that repeats takes one place, and old ones make room") {
+        val problems = Problems()
+        same(problems.last, null)
+        same(problems.add(0, "touch", "first"), true)
+        same(problems.add(1_000, "touch", "first"), false)
+        same(problems.lines(), listOf("1970-01-01T00:00:01Z touch: first (2 times)"))
+        repeat(100) { problems.add(0, "touch", "number $it") }
+        same(problems.lines().size to problems.last, 20 to "number 99")
+    }
+    check("a report names an error and never repeats its words") {
+        val error = IllegalStateException("typed: hunter2", java.io.IOException("copied: hunter2"))
+        val texts = listOf(HostReport.describe(error), HostReport.trace(error))
+        check(texts.all { "IllegalStateException" in it && "IOException" in it }) { "$texts" }
+        check(texts.none { "hunter2" in it }) { "$texts" }
+    }
 }
 
 private fun sizes() {

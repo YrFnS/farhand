@@ -7,6 +7,7 @@
 package com.yrfns.farhand.helper
 
 import android.content.Context
+import android.hardware.input.InputManager
 import android.os.PowerManager
 import android.os.SystemClock
 import android.view.InputDevice
@@ -17,6 +18,7 @@ import android.view.MotionEvent
 import com.yrfns.farhand.core.BackendException
 import com.yrfns.farhand.core.SystemKey
 import com.yrfns.farhand.core.TouchPhase
+import com.yrfns.farhand.host.HostReport
 import com.yrfns.farhand.host.KeyStroke
 import com.yrfns.farhand.host.Keys
 import com.yrfns.farhand.host.Size
@@ -200,9 +202,6 @@ internal class ShellHand(private val clipboard: ShellClipboard) {
         }
     }
 
-    private fun isOn(): Boolean =
-        (ShellContext.getSystemService(Context.POWER_SERVICE) as PowerManager).isInteractive
-
     /** The same command ADB has, because the way inside differs between makers. */
     private fun statusBar(what: String) {
         val command = ProcessBuilder("cmd", "statusbar", what).redirectErrorStream(true).start()
@@ -213,36 +212,63 @@ internal class ShellHand(private val clipboard: ShellClipboard) {
         }, "farhand-bar").start()
     }
 
-    private fun inject(event: InputEvent) {
-        try {
-            injectEvent.invoke(manager, event, WITHOUT_WAITING)
-        } catch (e: InvocationTargetException) {
-            if (e.cause !is SecurityException) throw IllegalStateException("Android refused an event", e.cause)
-            throw BackendException(
-                BackendException.Kind.NotAllowed,
-                "This phone lets ADB look but not touch. In its developer options turn on " +
-                    "\"USB debugging (Security settings)\", restart it, and run farhand's setup again.",
-            )
-        }
-    }
-
-    private companion object {
+    companion object {
         /** More text than this comes faster in one piece. */
-        const val MOST_KEYS = 64
+        private const val MOST_KEYS = 64
 
         /** `InputManager.INJECT_INPUT_EVENT_MODE_ASYNC` */
-        const val WITHOUT_WAITING = 0
+        private const val WITHOUT_WAITING = 0
 
-        val typed: KeyCharacterMap = KeyCharacterMap.load(KeyCharacterMap.VIRTUAL_KEYBOARD)
-        val setActionButton = MotionEvent::class.java.getMethod("setActionButton", Int::class.java)
+        private val typed: KeyCharacterMap = KeyCharacterMap.load(KeyCharacterMap.VIRTUAL_KEYBOARD)
+        private val setActionButton = MotionEvent::class.java.getMethod("setActionButton", Int::class.java)
 
-        /** Android 14 moved it to another class. */
-        val managerType: Class<*> = try {
-            Class.forName("android.hardware.input.InputManagerGlobal")
-        } catch (_: ClassNotFoundException) {
-            Class.forName("android.hardware.input.InputManager")
+        /** The public class with a hidden method: it stayed in place while what is below it moved. */
+        private val manager = checkNotNull(ShellContext.getSystemService(Context.INPUT_SERVICE)) as InputManager
+        private val injectEvent =
+            InputManager::class.java.getMethod("injectInputEvent", InputEvent::class.java, Int::class.java)
+
+        private fun inject(event: InputEvent) {
+            try {
+                injectEvent.invoke(manager, event, WITHOUT_WAITING)
+            } catch (e: InvocationTargetException) {
+                if (e.cause !is SecurityException) throw IllegalStateException("Android refused an event", e.cause)
+                throw BackendException(
+                    BackendException.Kind.NotAllowed,
+                    "This phone lets ADB look but not touch. In its developer options turn on " +
+                        "\"USB debugging (Security settings)\", restart it, and run farhand's setup again.",
+                )
+            }
         }
-        val manager: Any = checkNotNull(managerType.getDeclaredMethod("getInstance").invoke(null))
-        val injectEvent = managerType.getMethod("injectInputEvent", InputEvent::class.java, Int::class.java)
+
+        private fun isOn(): Boolean =
+            (ShellContext.getSystemService(Context.POWER_SERVICE) as PowerManager).isInteractive
+
+        /**
+         * A dark screen makes no pictures, and touches don't reach it. Where ADB may not touch it can
+         * still look, so a refusal ends nothing.
+         */
+        fun wake() {
+            try {
+                if (!isOn()) pressWake()
+            } catch (e: BackendException) {
+                HostReport.note("waking the phone", e)
+            } catch (e: RuntimeException) {
+                HostReport.note("waking the phone", e)
+            } catch (e: LinkageError) {
+                HostReport.note("waking the phone", e)
+            }
+        }
+
+        private fun pressWake() {
+            val now = SystemClock.uptimeMillis()
+            for (action in listOf(KeyEvent.ACTION_DOWN, KeyEvent.ACTION_UP)) {
+                inject(
+                    KeyEvent(
+                        now, now, action, KeyEvent.KEYCODE_WAKEUP, 0, 0,
+                        KeyCharacterMap.VIRTUAL_KEYBOARD, 0, 0, InputDevice.SOURCE_KEYBOARD,
+                    ),
+                )
+            }
+        }
     }
 }

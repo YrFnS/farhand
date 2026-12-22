@@ -29,7 +29,7 @@ case "$1" in
 get)
     if [ -e "$PHONE/ops/$3" ]; then echo "$3: $(cat "$PHONE/ops/$3"); time=+1m ago"
     else printf 'No operations.\nDefault mode: ignore\n'; fi ;;
-set) echo "$4" >"$PHONE/ops/$3" ;;
+set) [ -e "$PHONE/strict" ] || echo "$4" >"$PHONE/ops/$3" ;;
 esac
 P
 command_file settings <<'P'
@@ -75,6 +75,12 @@ refuses "setup without the app" run setup
 : >"$phone/apk"
 refuses "no word" run
 refuses "undo without a setup" run undo
+
+# As on phones that ignore ADB without a word until a switch is on.
+: >"$phone/strict"
+refuses "a phone that ignores ADB" run setup
+unlink "$phone/strict"
+unlink "$phone/tmp/farhand-setup.state"
 
 before=$(snapshot)
 run setup >/dev/null

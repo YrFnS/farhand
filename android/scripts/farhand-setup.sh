@@ -6,7 +6,9 @@
 # After a restart of the phone or an update of the app only the helper is
 # missing:
 #   adb shell sh /data/local/tmp/farhand-setup.sh helper
-# `undo` puts back what `setup` changed. `status` changes nothing.
+# `undo` puts back what `setup` changed. `status` changes nothing, and `log`
+# shows what the helper said last. On Windows use the Command Prompt or
+# PowerShell: Git Bash turns /data into a folder of its own.
 APP=com.yrfns.farhand
 SERVICE=$APP/$APP.host.TouchService
 MAIN=$APP.helper.HelperMain
@@ -18,6 +20,9 @@ DIR=${FARHAND_DIR:-/data/local/tmp}
 LOG=$DIR/farhand-helper.log
 # How things were before the first setup, for undo.
 STATE=$DIR/farhand-setup.state
+# Xiaomi, Oppo, OnePlus, Realme and Vivo keep ADB from all this until asked.
+HINT="In the phone's developer options turn on \"USB debugging (Security settings)\" or
+\"Disable permission monitoring\", whichever is there, restart the phone and run this again."
 
 fail() {
     echo "$*" >&2
@@ -122,15 +127,17 @@ setup() {
     need_app
     save_state
     # The screen without a question, and through the lock screen.
-    appops set "$APP" PROJECT_MEDIA allow || fail "This phone doesn't let ADB allow screen sharing."
+    appops set "$APP" PROJECT_MEDIA allow
+    # Some phones refuse with a message, others without a word.
+    [ "$(op_mode PROJECT_MEDIA)" = allow ] || fail "This phone doesn't let ADB allow screen sharing. $HINT"
     appops set "$APP" TURN_SCREEN_ON allow 2>/dev/null
     for grant in $GRANTS; do
         pm grant "$APP" "android.permission.$grant" 2>/dev/null
     done
     if ! touch_is_on; then
         rest=$(others "$(services)")
-        settings put secure enabled_accessibility_services "${rest:+$rest:}$SERVICE" ||
-            fail "This phone doesn't let ADB turn on farhand's accessibility service."
+        settings put secure enabled_accessibility_services "${rest:+$rest:}$SERVICE"
+        touch_is_on || fail "This phone doesn't let ADB turn on farhand's accessibility service. $HINT"
     fi
     settings put secure accessibility_enabled 1
     status
@@ -197,8 +204,9 @@ status)
     status
     ;;
 undo) undo ;;
+log) cat "$LOG" ;;
 *)
-    echo "usage: farhand-setup.sh setup | helper | stop | status | undo"
+    echo "usage: farhand-setup.sh setup | helper | stop | status | log | undo"
     exit 1
     ;;
 esac

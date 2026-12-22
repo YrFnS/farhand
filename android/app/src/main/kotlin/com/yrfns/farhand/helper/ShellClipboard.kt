@@ -7,13 +7,21 @@ import android.content.Context
 import android.os.Handler
 import android.os.Looper
 import android.os.PersistableBundle
+import com.yrfns.farhand.core.BackendException
 import com.yrfns.farhand.host.Clips
+import com.yrfns.farhand.host.HostReport
 import java.io.IOException
 import java.util.concurrent.CopyOnWriteArraySet
 
 /** The clipboard, which ADB's rights open in the background too. */
 internal class ShellClipboard {
-    private val manager = ShellContext.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
+    /** Some phones have none, or keep ADB away from it. The rest of the helper works all the same. */
+    private val manager = try {
+        ShellContext.getSystemService(Context.CLIPBOARD_SERVICE) as? ClipboardManager
+    } catch (e: RuntimeException) {
+        HostReport.note("the helper's clipboard", e)
+        null
+    }
     private val main = Handler(Looper.getMainLooper())
     private val watchers = CopyOnWriteArraySet<Wire>()
 
@@ -22,7 +30,16 @@ internal class ShellClipboard {
     private var typing = false
 
     init {
-        manager.addPrimaryClipChangedListener(::changed)
+        guarded { manager?.addPrimaryClipChangedListener { guarded(::changed) } }
+    }
+
+    /** An exception on the main thread would end the helper, with all that others are doing in it. */
+    private fun guarded(work: () -> Unit) {
+        try {
+            work()
+        } catch (e: RuntimeException) {
+            HostReport.note("the helper's clipboard", e)
+        }
     }
 
     /** Until the app hangs up. It says nothing on this channel but Quit. */
@@ -39,7 +56,7 @@ internal class ShellClipboard {
     private fun changed() {
         // Typed text and what is put back after it are nobody's copies.
         if (synchronized(this) { typing } || watchers.isEmpty()) return
-        val clip = manager.primaryClip ?: return
+        val clip = manager?.primaryClip ?: return
         if (clip.itemCount == 0 || Clips.isSecret(clip.description)) return
         val item = clip.getItemAt(0)
         val text = item.text?.toString()
@@ -60,6 +77,9 @@ internal class ShellClipboard {
 
     /** Puts [text] on the clipboard for as long as [press] needs it, marked as a secret. */
     fun paste(text: String, press: () -> Unit) {
+        if (manager == null) {
+            throw BackendException(BackendException.Kind.Unsupported, "The helper can't use this phone's clipboard.")
+        }
         synchronized(this) {
             if (!typing) before = manager.primaryClip
             typing = true
@@ -77,10 +97,10 @@ internal class ShellClipboard {
     private val putBack = Runnable {
         val old = synchronized(this) { before.also { before = null } }
         try {
-            if (old != null) manager.setPrimaryClip(old) else manager.clearPrimaryClip()
+            if (old != null) manager?.setPrimaryClip(old) else manager?.clearPrimaryClip()
         } catch (_: RuntimeException) {
             // A picture belongs to the app that copied it, and only it can lend it out.
-            manager.clearPrimaryClip()
+            guarded { manager?.clearPrimaryClip() }
         }
         // The change is announced a moment later, and is not to be told.
         main.postDelayed({ synchronized(this) { if (before == null) typing = false } }, SETTLE_MILLIS)

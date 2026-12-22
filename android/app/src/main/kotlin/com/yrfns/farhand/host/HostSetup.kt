@@ -33,7 +33,7 @@ class HostStep internal constructor(
 /** What is still missing for this phone to be controlled, the most important first. */
 object HostSetup {
     /** `Manifest.permission.ACCESS_LOCAL_NETWORK`, which came with Android 17. */
-    private const val ACCESS_LOCAL_NETWORK = "android.permission.ACCESS_LOCAL_NETWORK"
+    internal const val ACCESS_LOCAL_NETWORK = "android.permission.ACCESS_LOCAL_NETWORK"
     private const val ANDROID_17 = 37
 
     /** `AppOpsManager.OPSTR_PROJECT_MEDIA`, which Android's own list leaves out. */

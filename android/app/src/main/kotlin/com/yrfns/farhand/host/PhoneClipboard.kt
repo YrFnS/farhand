@@ -37,17 +37,17 @@ internal class PhoneClipboard(private val context: Context, private val link: He
         if (!first) return
         since = System.currentTimeMillis()
         // Android calls this only while it lets farhand read, so with farhand open.
-        manager.addPrimaryClipChangedListener({ worker.post { manager.primaryClip?.let { read(context, it) } } })
+        manager.addPrimaryClipChangedListener { work { manager.primaryClip?.let { read(context, it) } } }
         CopyButton.watching = { !link.alive }
-        CopyButton.onCopy = { from, clip -> worker.post { read(from, clip) } }
-        link.onClip = { text, html -> worker.post { changed(ClipboardContent(text, html, null)) } }
+        CopyButton.onCopy = { from, clip -> work { read(from, clip) } }
+        link.onClip = { text, html -> work { changed(ClipboardContent(text, html, null)) } }
         // The helper can tell that a picture was copied, but not open it.
         link.onClipPicture = { TouchService.running?.lookAtClipboard() }
     }
 
     /** farhand is on the screen, so it may look at what was copied before that. */
     fun appOpened() {
-        worker.post {
+        work {
             val clip = manager.primaryClip
             if (clip != null && clip.description.timestamp > since) read(context, clip)
         }
@@ -56,11 +56,22 @@ internal class PhoneClipboard(private val context: Context, private val link: He
     /** Hands on what is there, even if it went before. False when there is nothing to send. */
     fun sendNow(): Boolean {
         val content = manager.primaryClip?.let { Clips.read(context, it) } ?: return false
-        worker.post {
+        work {
             last = content
             tell?.changed(content)
         }
         return true
+    }
+
+    /** An exception on the worker's thread would end the whole app over one odd copy. */
+    private fun work(job: () -> Unit) {
+        worker.post {
+            try {
+                job()
+            } catch (e: RuntimeException) {
+                HostReport.note("the clipboard", e)
+            }
+        }
     }
 
     private fun read(from: Context, clip: ClipData) {
@@ -79,7 +90,7 @@ internal class PhoneClipboard(private val context: Context, private val link: He
     override fun set(content: ClipboardContent) {
         try {
             val clip = Clips.write(context, content) ?: return
-            worker.post { last = content }
+            work { last = content }
             manager.setPrimaryClip(clip)
         } catch (e: RuntimeException) {
             // Android passes a clip in one piece, and refuses one that is too long.
