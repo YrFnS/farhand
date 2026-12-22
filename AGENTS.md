@@ -22,6 +22,8 @@ Whoever gets in owns the device, so none of this is a setting.
 - No session, clipboard, file or screen without pairing. A key that isn't
   paired is dropped before any message of its is read, and pairing answers
   only while its owner has it open.
+- A device that controls this one can't give trust here: while it does, and for
+  a moment after, farhand refuses to pair, approve or raise rights.
 - The host checks the device's rights for each thing it does, at the moment it
   does it. A viewer's own checks are only for its buttons.
 - Everything from the network has a limit that is checked before memory is set

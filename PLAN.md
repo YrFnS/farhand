@@ -19,11 +19,92 @@ file never slows the mouse.
 The host sends a picture only when the viewer has answered for all but a few
 of the last ones. Late pictures are never encoded, so none queue up.
 
+## State
+
+As of December 22, 2026. Nothing here has run on a real phone, a real Windows
+PC, Hyprland or a graphics card. "Sway" is a headless desktop with the same
+protocols as Hyprland, and "JVM" is the phone's Kotlin on a PC.
+
+| Part | Linux | Windows | Android |
+| --- | --- | --- | --- |
+| Pairing, sessions, rights | runs | stand-in (Wine) | stand-in (JVM) |
+| Screen capture | stand-in (Sway, main memory) | compiles | compiles |
+| Capture kept on the graphics card | compiles | compiles | compiles |
+| Encoding and decoding on the processor | runs | stand-in (Wine) | none |
+| Encoding and decoding on the graphics card | compiles | compiles | compiles |
+| Mouse and keyboard | stand-in (Sway) | stand-in (Wine) | compiles |
+| Touch | as the mouse | compiles | compiles |
+| Clipboard | stand-in (Sway) | stand-in (Wine) | compiles |
+| Files | runs | stand-in (Wine) | stand-in (JVM) |
+| Sound | runs | compiles | compiles |
+| App windows, viewer | stand-in (Sway) | stand-in (Wine) | compiles |
+| Sign and stop while controlled | stand-in (Sway) | stand-in (Wine) | compiles |
+| Start by itself | compiles | stand-in (Wine) | compiles |
+| Own relay | runs | compiles | compiles |
+| Wake on LAN | runs, packet only | stand-in (Wine) | compiles |
+| Lock screen and admin prompts | none | none | see below |
+| Install script | runs, on Ubuntu | unbuilt | stand-in |
+
+The Android app has never been built by Gradle: `android/app/build.gradle.kts`
+and the resources for Android 7 and newer are **unbuilt**.
+
+Speed, measured on Sway with software codecs on four shared cores, from a key
+at the viewer to the changed picture there: 47 ms typical and 54 ms for the
+slowest tenth at 1080p, 63 and 76 ms at 1440p. Moving full-screen pictures
+reached 25 to 33 a second at 1080p. The targets need a graphics card's encoder:
+50 ms typical, 80 ms at worst, 60 a second.
+
+## Waiting for a device
+
+What each test decides. Both ways stay in the code until it has run.
+
+| Test | If it works | If not |
+| --- | --- | --- |
+| `phase0` 1: capture with the ADB setup, no prompt | the app shares its screen by itself | each session needs a yes on the phone |
+| `phase0` 1: capture goes on when locked | the app's own capture is enough | the helper captures |
+| `phase0` 1: capture after a restart | the phone can be reached unattended | the owner taps a notification first |
+| `phase0` 2: accessibility against helper | whichever is quicker is the default | the other one |
+| `scripts/linux.sh --check` | pictures stay on the graphics card | main memory, about 3 ms slower |
+| `scripts/windows.ps1 -Check` | Desktop Duplication into NVENC | find out which step, from its file |
+| A week of use on Wi-Fi | QUIC stays | WebRTC under the same `Viewer` and `Node` |
+
+These numbers are guesses until then: the stall limits in `core/src/video`,
+two pictures under way, the echo times in `core/src/clipboard.rs`, gesture
+times in the phone's viewer.
+
 ## Phases
 
-0. Prove it: tests on real devices, in `phase0/`.
-1. PC from phone.
-2. Phone from PC.
+0. Prove it: tests on real devices, in `phase0/`. **Written, not run.**
+1. PC from phone. **Built.**
+2. Phone from PC. **Built.**
 3. Every direction, sound, pictures in the clipboard, folders and resume.
-4. Anywhere, any time: relay, start at boot, Windows lock screen and admin
-   prompts, wake on LAN.
+   **Built.**
+4. Anywhere, any time. **Built:** own relay, start at login, wake on LAN.
+   **Not built:** the Windows service for the lock screen and admin prompts.
+   It runs with system rights on top of a capture that hasn't run once, so it
+   waits for the capture test.
+
+## Known gaps
+
+- Hidden, the PC app takes 64 MB; the target is 50. Most of it is libraries.
+- Keys held when a viewer dies are let go of after 5 seconds.
+- On NVIDIA cards under Linux pictures go through main memory: FFmpeg has no
+  direct way from the desktop to the card.
+- The phone's helper ends at each restart, and `scripts/android.sh helper`
+  starts it again. Without it the clipboard is read only while farhand is open
+  or after Copy is pressed.
+- A direct connection that breaks while a relay is in use can freeze the
+  picture for up to 10 seconds: a bug in noq-proto 1.7.0, shortened here.
+- HDR screens on Windows are shown with ordinary brightness.
+- `spake2`, which pairing uses, has had no public audit.
+- English only.
+
+## Decided by default
+
+Say so if any of these is wrong.
+
+- A newly paired device gets every right, unattended access included. It is
+  one setting, and one switch for each device.
+- Nothing outside the home network is contacted until a relay is set.
+- No AndroidX and no Compose in the phone app.
+- No licence yet. It is needed before the repository goes public.
