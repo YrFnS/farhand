@@ -43,6 +43,7 @@ component DeviceCard inherits Card {
             alignment: center;
             HorizontalLayout {
                 spacing: 8px;
+                if root.device.can-wake : Btn { text: "Wake"; clicked => { Act.wake(root.device.id); } }
                 Btn { text: "Connect"; kind: Kind.primary; clicked => { Act.connect(root.device.id); } }
                 Btn { icon: @image-url("icons/send.svg"); label: "Send files to " + root.device.name; clicked => { Act.send-files(root.device.id); } }
                 Btn { icon: @image-url("icons/chevron.svg"); label: "Rights and name of " + root.device.name; kind: Kind.quiet; clicked => { root.details(); } }
@@ -124,6 +125,7 @@ export component DetailsPage inherits Rectangle {
                 spacing: 8px;
                 Btn { icon: @image-url("icons/back.svg"); label: "Back"; kind: Kind.quiet; clicked => { root.back(); } }
                 Title { text: root.device.name; horizontal-stretch: 1; overflow: elide; }
+                if root.device.can-wake : Btn { text: "Wake"; clicked => { Act.wake(root.device.id); } }
                 Btn { text: "Connect"; kind: Kind.primary; clicked => { Act.connect(root.device.id); } }
             }
             Hint { text: root.device.status; }

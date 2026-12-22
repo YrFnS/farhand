@@ -161,12 +161,14 @@ impl App {
         let now = words::now();
         let row = |device: farhand_core::PairedDevice| {
             let near = nearby.iter().any(|near| near.id == device.id);
+            let connected = self.sessions.iter().any(|open| open.device == device.id);
             Device {
                 id: device.id.to_string().into(),
                 name: device.name.as_str().into(),
                 platform: words::platform(device.platform).into(),
                 status: words::device_status(&device, near, now).into(),
                 nearby: near,
+                can_wake: !device.wake.is_empty() && !near && !connected,
                 view: device.rights.view,
                 control: device.rights.control,
                 clipboard: device.rights.clipboard,

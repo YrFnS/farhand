@@ -57,6 +57,11 @@ pub fn device_status(device: &PairedDevice, nearby: bool, now: u64) -> String {
     }
 }
 
+/// Nobody answers a wake-up packet, so this promises nothing.
+pub fn waking(name: &str) -> String {
+    format!("{name} was asked to wake up. Give it up to a minute, then connect.")
+}
+
 pub fn session(status: &SessionStatus, now: u64) -> String {
     let what = match status.role {
         Role::Host => "Controls this PC",

@@ -46,6 +46,20 @@ impl App {
                 Ok("Nobody controls this PC now.".into())
             }
             Request::Status => Ok(self.status()?),
+            Request::Ids => {
+                let net = self.net()?;
+                let mut lines = vec![format!("{}  this PC", net.id())];
+                let devices = net.devices().into_iter();
+                lines.extend(devices.map(|device| format!("{}  {}", device.id, device.name)));
+                Ok(lines.join("\n"))
+            }
+            Request::Wake { device } => {
+                let net = self.net()?;
+                let devices = net.devices();
+                let device = find(&devices, |device| &device.name, &device)?;
+                net.wake(device.id).map_err(|error| error.to_string())?;
+                Ok(words::waking(&device.name))
+            }
             Request::Connect { device } => {
                 let devices = self.net()?.devices();
                 let device = find(&devices, |device| &device.name, &device)?;

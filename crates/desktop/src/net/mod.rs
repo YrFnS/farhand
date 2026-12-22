@@ -98,6 +98,10 @@ impl Net {
         pass!(self, Node, unpair(device))
     }
 
+    pub fn wake(&self, device: DeviceId) -> Result<()> {
+        pass!(self, Node, wake(device))
+    }
+
     pub fn answer(&self, id: ApprovalId, yes: bool) {
         pass!(self, Node, answer(id, yes));
     }

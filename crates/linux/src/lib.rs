@@ -7,6 +7,7 @@
 #![cfg(target_os = "linux")]
 
 mod capture;
+mod cards;
 mod clipboard;
 mod desktop;
 mod hyprland;
@@ -20,6 +21,7 @@ mod testing;
 mod wire;
 
 pub use capture::Capture;
+pub use cards::wake_targets;
 pub use clipboard::LinuxClipboard;
 pub use desktop::LinuxDesktop;
 pub use input::LinuxInput;

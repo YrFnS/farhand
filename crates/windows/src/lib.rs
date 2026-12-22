@@ -4,6 +4,7 @@
 #![cfg(any(windows, test))]
 
 mod capture;
+mod cards;
 mod clipboard;
 #[cfg(windows)]
 mod clock;
@@ -28,6 +29,8 @@ mod sound;
 
 #[cfg(windows)]
 pub use capture::WindowsCapture;
+#[cfg(windows)]
+pub use cards::wake_targets;
 #[cfg(windows)]
 pub use clipboard::WindowsClipboard;
 #[cfg(windows)]

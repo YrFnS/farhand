@@ -25,6 +25,11 @@ pub enum Request {
     Show,
     Stop,
     Status,
+    /// The whole ids, which a relay's list needs.
+    Ids,
+    Wake {
+        device: String,
+    },
     Connect {
         device: String,
     },
