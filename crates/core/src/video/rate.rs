@@ -14,15 +14,20 @@ use std::collections::VecDeque;
 use std::time::{Duration, Instant};
 
 use super::flow::Answer;
+use crate::round_trip::LowestRoundTrip;
 
 /// Where it starts when nothing is known. Good on any home network, and it
 /// comes down within a second where it isn't.
 const START_KBPS: u32 = 8_000;
 
-const WINDOW: Duration = Duration::from_secs(1);
+/// Short, so that a rise is noticed to be too much before the next few.
+const WINDOW: Duration = Duration::from_millis(600);
 const STEP: Duration = Duration::from_millis(250);
 /// Judge nothing on less than this.
 const ENOUGH: Duration = Duration::from_millis(400);
+
+/// A round trip longer than usual by this comes from a queue.
+const A_QUEUE: Duration = Duration::from_millis(8);
 
 const FULL: f64 = 0.92;
 const ROOM: f64 = 0.75;
@@ -38,7 +43,7 @@ pub(crate) struct RateControl {
     min: u32,
     max: u32,
     kbps: f64,
-    round_trip: LowestRoundTrip,
+    lowest: LowestRoundTrip,
     samples: VecDeque<Sample>,
     /// Since when the samples count.
     since: Instant,
@@ -51,7 +56,12 @@ pub(crate) struct RateControl {
 struct Sample {
     at: Instant,
     bytes: usize,
+    /// How long the line was busy with it for certain.
     busy: Duration,
+    /// The same if the queue on the way is the pictures' own. It may as well
+    /// be a file's, in either direction. That is no reason to go down, only
+    /// one not to go up.
+    perhaps: Duration,
 }
 
 impl RateControl {
@@ -60,7 +70,7 @@ impl RateControl {
             min,
             max: max.max(min),
             kbps: f64::from(START_KBPS.clamp(min, max.max(min))),
-            round_trip: LowestRoundTrip::new(now),
+            lowest: LowestRoundTrip::new(now),
             samples: VecDeque::new(),
             since: now,
             last_step: now,
@@ -94,12 +104,16 @@ impl RateControl {
 
     /// A picture arrived. `round_trip` is the network's own at this moment.
     pub(crate) fn answered(&mut self, answer: Answer, round_trip: Duration) {
-        let lowest = self.round_trip.update(round_trip, answer.answered);
-        let earliest = (answer.sent + lowest).max(answer.previous);
+        let lowest = self.lowest.update(round_trip, answer.answered);
+        let busy = |way: Duration| {
+            let earliest = (answer.sent + way).max(answer.previous);
+            answer.answered.saturating_duration_since(earliest)
+        };
         self.samples.push_back(Sample {
             at: answer.answered,
             bytes: answer.bytes,
-            busy: answer.answered.saturating_duration_since(earliest),
+            busy: busy(round_trip),
+            perhaps: busy(round_trip.min(lowest + A_QUEUE)),
         });
     }
 
@@ -127,15 +141,19 @@ impl RateControl {
         if span < ENOUGH || self.samples.is_empty() {
             return;
         }
-        let busy: Duration = self.samples.iter().map(|sample| sample.busy).sum();
-        let busy = busy.as_secs_f64() / span.as_secs_f64();
+        let share = |of: fn(&Sample) -> Duration| {
+            let time: Duration = self.samples.iter().map(of).sum();
+            time.as_secs_f64() / span.as_secs_f64()
+        };
+        let busy = share(|sample| sample.busy);
+        let perhaps = share(|sample| sample.perhaps);
         let through = self.through_kbps(span);
 
         if busy > FULL {
             self.trouble = Some((self.kbps, now));
             self.set(through.min(self.kbps) * DOWN);
             self.restart(now);
-        } else if busy < ROOM && through > self.kbps * USES_ITS_RATE {
+        } else if perhaps < ROOM && through > self.kbps * USES_ITS_RATE {
             let near_trouble = self.trouble.is_some_and(|(rate, at)| {
                 now.saturating_duration_since(at) < TROUBLE_LASTS && self.kbps > rate * DOWN * DOWN
             });
@@ -145,42 +163,13 @@ impl RateControl {
 
     fn through_kbps(&self, span: Duration) -> f64 {
         let bytes: usize = self.samples.iter().map(|sample| sample.bytes).sum();
-        #[expect(clippy::cast_precision_loss, reason = "a second's bytes fit")]
+        #[expect(clippy::cast_precision_loss, reason = "the bytes of a moment fit")]
         let bits = bytes as f64 * 8.0;
         bits / 1000.0 / span.as_secs_f64()
     }
 
     fn set(&mut self, kbps: f64) {
         self.kbps = kbps.clamp(f64::from(self.min), f64::from(self.max));
-    }
-}
-
-/// The lowest round trip of the last 10 to 20 seconds: the network with
-/// nothing waiting in it. It forgets, because a route can change.
-struct LowestRoundTrip {
-    current: Duration,
-    previous: Duration,
-    since: Instant,
-}
-
-impl LowestRoundTrip {
-    const HALF: Duration = Duration::from_secs(10);
-
-    fn new(now: Instant) -> Self {
-        Self {
-            current: Duration::MAX,
-            previous: Duration::MAX,
-            since: now,
-        }
-    }
-
-    fn update(&mut self, sample: Duration, now: Instant) -> Duration {
-        if now.saturating_duration_since(self.since) > Self::HALF {
-            self.previous = std::mem::replace(&mut self.current, Duration::MAX);
-            self.since = now;
-        }
-        self.current = self.current.min(sample);
-        self.current.min(self.previous)
     }
 }
 

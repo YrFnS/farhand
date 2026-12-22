@@ -85,6 +85,8 @@ fn copied(shared: &Weak<Shared>, content: ClipboardContent) {
 /// newest. It never returns.
 pub(crate) async fn send(shared: &Arc<Shared>, session: &Session) -> EndReason {
     let mut copies = session.copy.subscribe();
+    // One may have been made since the session opened.
+    copies.mark_changed();
     let mut rights = session.rights.subscribe();
     let _ = rights.wait_for(|rights| rights.clipboard).await;
     watch(shared).await;

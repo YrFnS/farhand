@@ -24,6 +24,7 @@ fn got(device: &Device) -> Vec<ClipboardContent> {
 }
 
 fn ready(host: &Device, viewer: &Device) {
+    host.wait_started(crate::Role::Host);
     eventually(|| host.system.clipboard.is_watched() && viewer.system.clipboard.is_watched());
 }
 
@@ -58,6 +59,7 @@ fn a_third_device_gets_only_what_was_copied_here() {
     let (_a, _) = viewer.look_at(&host);
     let (_b, _) = third.look_at(&host);
     ready(&host, &viewer);
+    eventually(|| host.node.sessions().len() == 2);
     host.system.clipboard.copy(text("for all"));
     eventually(|| got(&viewer).len() == 1 && got(&third).len() == 1);
 }

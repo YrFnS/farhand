@@ -1,6 +1,7 @@
 //! This device's place on the network: one UDP port, for everything.
 
 use std::net::{Ipv4Addr, Ipv6Addr, SocketAddr};
+use std::sync::Arc;
 use std::time::Duration;
 
 use farhand_proto::{ALPN_PAIR, ALPN_SESSION, DeviceId};
@@ -10,6 +11,7 @@ use iroh::endpoint::{
 };
 use iroh::{Endpoint, EndpointAddr, NetReportConfig, SecretKey};
 
+use crate::congestion::ShortQueues;
 use crate::settings_check::relay_url;
 use crate::wire::Close;
 use crate::{Error, RelayMode, Result, Settings, addresses, identity};
@@ -110,6 +112,7 @@ fn transport() -> QuicTransportConfig {
         .stream_receive_window(VarInt::from_u32(STREAM_WINDOW))
         .send_window(SEND_WINDOW)
         .datagram_receive_buffer_size(None)
+        .congestion_controller_factory(Arc::new(ShortQueues::default()))
         .build()
 }
 

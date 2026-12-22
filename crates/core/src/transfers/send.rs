@@ -192,6 +192,15 @@ fn start(shared: &Shared, device: DeviceId, job: &Job) -> Report {
     )
 }
 
+/// When the connection is gone, that says more than what it did to a file.
+pub(super) fn explain_break(session: &Session, error: &Error) -> String {
+    if session.conn.close_reason().is_some() {
+        String::from(BROKE_OFF)
+    } else {
+        error.to_string()
+    }
+}
+
 async fn send_one(shared: &Shared, session: &Session, job: Job) {
     let _on_its_way = OnItsWay::new(session);
     let mut report = start(shared, session.device, &job);
@@ -206,7 +215,7 @@ async fn send_one(shared: &Shared, session: &Session, job: Job) {
                 biased;
                 () = job.ticket.cancel.cancelled() => Err(String::from("Cancelled.")),
                 _ = session.over() => Err(String::from(BROKE_OFF)),
-                result = sending => result.map_err(|error| error.to_string()),
+                result = sending => result.map_err(|error| explain_break(session, &error)),
             }
         };
         if result.is_ok() {

@@ -60,7 +60,9 @@ pub(crate) async fn receive(
                 Err(String::from("The device isn't allowed to send files any more."))
             }
             _ = session.over() => Err(String::from(super::send::BROKE_OFF)),
-            result = receiving => result.map_err(|error| error.to_string()),
+            result = receiving => {
+                result.map_err(|error| super::send::explain_break(session, &error))
+            }
         }
     };
     let report = lock(&report).take();

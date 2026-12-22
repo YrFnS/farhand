@@ -50,7 +50,7 @@ impl Network {
         0.7 + f64::from(self.noise >> 16 & 0x7FFF) / 32_768.0 * 0.6
     }
 
-    fn run(&mut self, time: Duration) -> Self {
+    fn run(&mut self, time: Duration) {
         let end = self.now + time;
         self.got_through = 0;
         let mut tick = 0;
@@ -80,12 +80,6 @@ impl Network {
             }
             self.rate.step(self.now);
         }
-        Self {
-            flow: Flow::new(self.now),
-            rate: RateControl::new(500, 500, self.now),
-            arriving: VecDeque::new(),
-            ..*self
-        }
     }
 
     fn assert_rate(&self, from: u32, to: u32) {
@@ -108,16 +102,23 @@ fn a_fast_network_gets_to_the_ceiling() {
 
 #[test]
 fn a_slow_line_is_found_within_two_seconds_and_kept() {
-    for (line, round_trip) in [(3_000, ms(20)), (5_000, ms(60)), (1_500, ms(10))] {
+    let lines = [
+        (3_000, ms(20), 4_000),
+        (1_500, ms(10), 2_000),
+        // Over a long way not every picture has its turn, so the rate for all
+        // of them is more than what really goes over the line.
+        (5_000, ms(60), 9_000),
+    ];
+    for (line, round_trip, most) in lines {
         let mut network = Network::new(line, round_trip, 30_000);
         network.run(Duration::from_secs(2));
-        network.assert_rate(line / 3, line);
-        for _ in 0..20 {
-            network.run(Duration::from_secs(1));
-            // Over a long way not every picture has its turn, so the rate
-            // for all of them can be a little more than the line carries.
-            network.assert_rate(line / 2, line + line / 2);
+        network.assert_rate(line / 3, most);
+        for _ in 0..200 {
+            network.run(Duration::from_millis(100));
+            network.assert_rate(line / 2, most);
         }
+        network.run(Duration::from_secs(5));
+        assert!(network.got_through > 125, "{}", network.got_through);
     }
 }
 
@@ -169,14 +170,4 @@ fn a_stall_halves_and_limits_hold() {
     assert_eq!(rate.kbps(), 1_000);
     // A viewer that asks for less than the lowest gets the lowest.
     assert_eq!(RateControl::new(3_000, 10, now).kbps(), 3_000);
-}
-
-#[test]
-fn the_lowest_round_trip_forgets() {
-    let start = Instant::now();
-    let mut lowest = LowestRoundTrip::new(start);
-    assert_eq!(lowest.update(ms(10), start), ms(10));
-    assert_eq!(lowest.update(ms(50), start + ms(5_000)), ms(10));
-    assert_eq!(lowest.update(ms(50), start + ms(11_000)), ms(10));
-    assert_eq!(lowest.update(ms(50), start + ms(22_000)), ms(50));
 }
