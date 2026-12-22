@@ -45,8 +45,8 @@ protocols as Hyprland, and "JVM" is the phone's Kotlin on a PC.
 | Lock screen and admin prompts | none | none | see below |
 | Install script | runs, on Ubuntu | unbuilt | stand-in |
 
-The Android app has never been built by Gradle: `android/app/build.gradle.kts`
-and the resources for Android 7 and newer are **unbuilt**.
+The Android app has never been built by Gradle: `android/app/build.gradle.kts` is
+**unbuilt**, and its resources were linked only against Android 6's.
 
 Speed, measured on Sway with software codecs on four shared cores, from a key
 at the viewer to the changed picture there: 47 ms typical and 54 ms for the

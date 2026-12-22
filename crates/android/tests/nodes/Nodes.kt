@@ -181,7 +181,9 @@ private class Nodes(private val folder: File) {
         clipboard()
         file()
         stop(viewer, look)
+        nobodyControls()
         approval()
+        nobodyControls()
         closeFromACallback()
         network()
         unpair()
@@ -309,6 +311,9 @@ private class Nodes(private val folder: File) {
         viewer.close()
         ok("the stop key")
     }
+
+    /** Until a moment after it was controlled, the phone gives no trust: the other device could have pressed it. */
+    private fun nobodyControls() = Thread.sleep(3_500)
 
     private fun approval() {
         phone.node.setRights(tablet.node.id, Rights(true, true, false, false, unattended = false))
