@@ -97,6 +97,8 @@ times in the phone's viewer.
   picture for up to 10 seconds: a bug in noq-proto 1.7.0, shortened here.
 - HDR screens on Windows are shown with ordinary brightness.
 - `spake2`, which pairing uses, has had no public audit.
+- On Windows, finding nearby devices and the notice that a relay is out of
+  reach are untested: Wine can't list network adapters.
 - English only.
 
 ## Decided by default
