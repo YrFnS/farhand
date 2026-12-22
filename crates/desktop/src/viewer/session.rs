@@ -83,10 +83,10 @@ impl Screen {
             }
             News::VideoStopped(why) => {
                 self.video = None;
-                self.say_big("The picture stopped", &why, true);
+                self.say_big("The picture stopped", &words::sentence(&why), true);
             }
             News::Stats(stats) => self.show_stats(&stats),
-            News::Say(text) => self.toast(&text),
+            News::Say(text) => self.toast(&words::sentence(&text)),
             News::Ended(reason) => self.ended(reason),
         }
     }
