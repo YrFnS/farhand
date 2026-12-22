@@ -101,6 +101,9 @@ impl VideoThread {
                 }
                 Over::Lost(reason) => reason,
             };
+            // The one that was asked for may be gone for good, or have come
+            // back as another.
+            self.tell_screens();
             let since = *lost_since.get_or_insert_with(Instant::now);
             if !told && since.elapsed() > TELL_AFTER {
                 told = true;
