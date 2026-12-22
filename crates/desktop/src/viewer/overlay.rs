@@ -103,6 +103,7 @@ impl Overlay {
                 if empty {
                     layer.size = whole;
                     layer.pixels = vec![0; whole.0 as usize * whole.1 as usize * 4];
+                    layer.rows = vec![false; whole.1 as usize];
                     layer.touch([0, 0, whole.0, whole.1]);
                 }
                 let pixels: &mut [PremultipliedRgbaColor] =
@@ -111,6 +112,10 @@ impl Overlay {
                 let (from, size) = (region.bounding_box_origin(), region.bounding_box_size());
                 let start = |n: i32| u32::try_from(n).unwrap_or(0);
                 let (x, y) = (start(from.x), start(from.y));
+                let drawn = layer.rows.iter_mut().zip(pixels.chunks(whole.0 as usize));
+                for (used, row) in drawn.skip(y as usize).take(size.height as usize) {
+                    *used = row.iter().any(|pixel| pixel.alpha > 0);
+                }
                 layer.touch([
                     x,
                     y,

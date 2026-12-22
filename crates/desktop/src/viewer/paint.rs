@@ -17,6 +17,8 @@ use crate::input::view::Rect;
 pub struct Layer {
     pub size: (u32, u32),
     pub pixels: Vec<u8>,
+    /// Which rows have anything on them.
+    pub rows: Vec<bool>,
     /// Which part changed since it was drawn last: left, top, right, bottom.
     pub changed: Option<[u32; 4]>,
 }
