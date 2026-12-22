@@ -191,3 +191,16 @@ fn links_in_the_download_folder_are_not_followed() {
     assert!(Partial::open(&root, &offer(1, "x")).is_err());
     assert_eq!(fs::read_dir(outside.path()).unwrap().count(), 1);
 }
+
+/// Several files that each fit don't fill the disk together.
+#[test]
+fn some_room_is_always_left() {
+    let dir = TempDir::new().unwrap();
+    let (mut partial, _) = Partial::open(dir.path(), &offer(1 << 40, "a")).unwrap();
+    partial.append(b"it fits").unwrap();
+    // As if the others had taken all but a little.
+    partial.spare = room(dir.path());
+    let refused = partial.append(&[0; 64 * 1024]).unwrap_err();
+    assert_eq!(refused.kind(), io::ErrorKind::StorageFull);
+    partial.append(b"").unwrap();
+}
