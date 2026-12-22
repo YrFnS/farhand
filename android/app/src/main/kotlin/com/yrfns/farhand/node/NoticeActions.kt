@@ -13,15 +13,13 @@ class NoticeActions : BroadcastReceiver() {
         when (intent.action) {
             ALLOW -> app.approvals.answer(intent.getLongExtra(ID, 0), true)
             DENY -> app.approvals.answer(intent.getLongExtra(ID, 0), false)
-            STOP_CONTROL -> app.node.stopControl()
-            UNREACHABLE -> app.prefs.reachable = false
+            UNREACHABLE -> app.stayReachable(false)
         }
     }
 
     companion object {
         const val ALLOW = "allow"
         const val DENY = "deny"
-        const val STOP_CONTROL = "stop"
         const val UNREACHABLE = "unreachable"
         private const val ID = "id"
 

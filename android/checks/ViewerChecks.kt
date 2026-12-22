@@ -1,5 +1,10 @@
 package com.yrfns.farhand.checks
 
+import com.yrfns.farhand.checks.viewer.check
+import com.yrfns.farhand.checks.viewer.finish
+import com.yrfns.farhand.checks.viewer.holds
+import com.yrfns.farhand.checks.viewer.near
+import com.yrfns.farhand.checks.viewer.same
 import com.yrfns.farhand.core.Codec
 import com.yrfns.farhand.core.EndReason
 import com.yrfns.farhand.viewer.Backoff
@@ -7,6 +12,8 @@ import com.yrfns.farhand.viewer.SoundBacklog
 import com.yrfns.farhand.viewer.Spot
 import com.yrfns.farhand.viewer.ViewTransform
 import com.yrfns.farhand.viewer.codecOrder
+import com.yrfns.farhand.viewer.fitBox
+import com.yrfns.farhand.viewer.fitted
 import com.yrfns.farhand.viewer.opusDelay
 import com.yrfns.farhand.viewer.opusHead
 import com.yrfns.farhand.viewer.panelRate
@@ -150,6 +157,13 @@ private fun videoChecks() {
         same(listOf(Codec.H264), codecOrder(hevc, setOf(Codec.H264), emptySet()))
         same(listOf(Codec.H264), codecOrder(listOf(Codec.H264), hevc.toSet(), emptySet()))
         same(listOf(Codec.H264), codecOrder(hevc, emptySet(), emptySet()))
+    }
+    check("size: a picture is asked for in the shape of its screen and never made larger") {
+        same(2400 to 1080, fitBox(2400, 1080, 3840, 2160))
+        same(1080 to 2400, fitBox(2400, 1080, 1440, 3120))
+        same(1920 to 1080, fitted(3840, 2160, 2400, 1080))
+        same(1280 to 720, fitted(1280, 720, 2400, 1080))
+        same(3840 to 2160, fitted(3840, 2160, 0, 0))
     }
     check("panel: the fastest rate that shows each picture equally long") {
         same(120f, panelRate(60, listOf(60f, 90f, 120f)))

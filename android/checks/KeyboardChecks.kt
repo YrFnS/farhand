@@ -1,5 +1,9 @@
 package com.yrfns.farhand.checks
 
+import com.yrfns.farhand.checks.viewer.check
+import com.yrfns.farhand.checks.viewer.finish
+import com.yrfns.farhand.checks.viewer.holds
+import com.yrfns.farhand.checks.viewer.same
 import com.yrfns.farhand.input.CharKey
 import com.yrfns.farhand.input.Modifier
 import com.yrfns.farhand.input.StickyKeys
@@ -20,7 +24,7 @@ fun main() {
 
 /** The names and numbers of `keys.rs`, so that a key added there and not here fails. */
 private fun keyTable() {
-    val rust = File(System.getProperty("farhand.repo"), "crates/proto/src/keys.rs").readText()
+    val rust = File(System.getProperty("repo"), "crates/proto/src/keys.rs").readText()
     val named = Regex("""([A-Z0-9_]+) = 0x([0-9A-F]{2})""").findAll(rust)
         .associate { it.groupValues[1] to it.groupValues[2].toInt(16) }
     check("the key table reads keys.rs") { holds(named.size > 100, "only ${named.size} keys") }
@@ -192,6 +196,7 @@ private fun typing() {
     typed("a keyboard deleting text it doesn't know", "o", 2, before = "old") { delete(2) }
     typed("a keyboard deleting ours and more", "ol", 3, before = "old") { commit("ab"); delete(3) }
     typed("deleting around an unfinished word", "ac", 1) { commit("ab"); compose("c"); delete(1); finish() }
+    typed("Enter behind an unfinished word", "word\n", 0) { compose("word"); type("\n") }
     typed("an emoji is one letter", "a", 1) { commit("a😀"); backspace() }
     typed("half an emoji takes all of it", "a", 1) { commit("a😀"); delete(1) }
     typed("one emoji for another", "😁", 1) { commit("😀"); recompose(0, 2); commit("😁") }

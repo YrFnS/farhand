@@ -1,4 +1,4 @@
-package com.yrfns.farhand.checks
+package com.yrfns.farhand.checks.viewer
 
 import kotlin.system.exitProcess
 

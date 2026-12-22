@@ -1,7 +1,6 @@
 package com.yrfns.farhand.node
 
 import android.app.Notification
-import android.app.PendingIntent
 import android.app.Service
 import android.content.Context
 import android.content.Intent
@@ -58,34 +57,27 @@ class NodeService : Service() {
         stopSelf()
     }
 
+    /** That someone controls this phone has a notice of its own, with a way to stop it. */
     private fun notification(): Notification {
-        val hosts = holder.sessions.filter { it.role == Role.Host }
         val viewers = holder.sessions.filter { it.role == Role.Viewer }
         val title = when {
-            hosts.isNotEmpty() -> getString(R.string.status_controlled, hosts.joinToString { it.name })
             viewers.isNotEmpty() -> getString(R.string.status_viewing, viewers.joinToString { it.name })
-            else -> getString(R.string.status_reachable)
+            holder.wantsReachable || holder.sessions.isNotEmpty() -> getString(R.string.status_reachable)
+            else -> getString(R.string.status_files)
         }
-        val home = PendingIntent.getActivity(
-            this, 0, Intent(this, HomeActivity::class.java), PendingIntent.FLAG_IMMUTABLE,
-        )
         val builder = Notification.Builder(this, Channels.STATUS)
             .setSmallIcon(R.drawable.ic_notification)
             .setColor(getColor(R.color.accent))
             .setContentTitle(title)
-            .setContentIntent(home)
+            .setContentIntent(HomeActivity.front(this))
             .setOngoing(true)
             .setForegroundServiceBehavior(Notification.FOREGROUND_SERVICE_IMMEDIATE)
-        if (hosts.isNotEmpty()) {
-            builder.addAction(action(R.string.stop, NoticeActions.STOP_CONTROL))
-        } else if (viewers.isEmpty()) {
-            builder.addAction(action(R.string.turn_off, NoticeActions.UNREACHABLE))
+        if (holder.sessions.isEmpty() && holder.wantsReachable) {
+            val off = NoticeActions.intent(this, NoticeActions.UNREACHABLE)
+            builder.addAction(Notification.Action.Builder(null, getString(R.string.turn_off), off).build())
         }
         return builder.build()
     }
-
-    private fun action(text: Int, action: String) =
-        Notification.Action.Builder(null, getString(text), NoticeActions.intent(this, action)).build()
 
     override fun onDestroy() {
         holder.unwatch(watcher)

@@ -11,6 +11,8 @@ sealed interface NodeEvent {
     data object Devices : NodeEvent
     data object Nearby : NodeEvent
     data object Sessions : NodeEvent
+    /** What this phone offers as a device to control. */
+    data object Host : NodeEvent
     data class SessionEnded(val id: Long, val reason: EndReason) : NodeEvent
     data class Paired(val device: PairedDevice) : NodeEvent
     data class PairingFailed(val reason: String) : NodeEvent

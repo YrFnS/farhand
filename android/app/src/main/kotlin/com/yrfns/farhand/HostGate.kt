@@ -16,8 +16,11 @@ interface HostGate {
     /** One way to show the screen, touch it or share the clipboard, and whether it works now. */
     class Route(val name: String, val detail: String, val works: Boolean)
 
-    /** Something the owner has to allow, why, and the system screen for it. */
-    class Step(val title: String, val reason: String, val intent: Intent)
+    /**
+     * Something the owner can switch on, and why. Asked for with `permission` if there is one and
+     * Android still asks, else with the system screen `intent`. With neither it is only told.
+     */
+    class Step(val title: String, val reason: String, val permission: String?, val intent: Intent?)
 
     val backend: HostBackend
     fun routes(): List<Route>
@@ -31,6 +34,12 @@ interface HostGate {
      * Empty when none does. `stop` ends all of it.
      */
     fun controlledBy(names: List<String>, stop: () -> Unit)
+
+    /** The owner switched "stay reachable", which also means after the phone was restarted. */
+    fun stayReachable(on: Boolean)
+
+    /** A screen of the app is in front, so Android lets the app see what was copied. */
+    fun inFront()
 
     /** Hands the phone's clipboard to the core even if it didn't change. False when it's empty. */
     fun sendClipboard(): Boolean
@@ -46,6 +55,8 @@ private object NoHost : HostGate, HostBackend {
     override fun missing() = emptyList<HostGate.Step>()
     override fun watch(changed: () -> Unit) = Unit
     override fun controlledBy(names: List<String>, stop: () -> Unit) = Unit
+    override fun stayReachable(on: Boolean) = Unit
+    override fun inFront() = Unit
     override fun sendClipboard() = false
 
     override fun screens(): List<Screen> = emptyList()

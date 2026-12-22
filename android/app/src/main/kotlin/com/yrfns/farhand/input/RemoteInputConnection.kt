@@ -94,19 +94,19 @@ class RemoteInputConnection(
     override fun performPrivateCommand(action: String?, data: Bundle?) = false
 
     /** The Enter key of keyboards that call it Send or Done. */
-    override fun performEditorAction(actionCode: Int) = edit { commit("\n") }
+    override fun performEditorAction(actionCode: Int) = edit { type("\n") }
 
     override fun sendKeyEvent(event: KeyEvent): Boolean {
         val usage = usageOf(event.keyCode)
         if (event.action != KeyEvent.ACTION_DOWN || usage == null) return usage != null
         when (usage) {
             Usage.BACKSPACE -> if (target.modified) press(usage) else edit { backspace() }
-            Usage.ENTER -> edit { commit("\n") }
+            Usage.ENTER -> edit { type("\n") }
             // A keyboard that types with key events, like some for terminals.
             else -> {
                 val letter = event.unicodeChar
                 if (letter != 0 && !event.isCtrlPressed && !event.isAltPressed) {
-                    edit { commit(String(Character.toChars(letter))) }
+                    edit { type(String(Character.toChars(letter))) }
                 } else {
                     press(usage)
                 }

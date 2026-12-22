@@ -2,6 +2,7 @@ package com.yrfns.farhand.ui
 
 import android.app.Activity
 import android.app.AlertDialog
+import android.app.Dialog
 import android.os.Bundle
 import android.os.CancellationSignal
 import android.view.Gravity
@@ -27,13 +28,17 @@ abstract class FarhandActivity : Activity(), Approvals.Asker {
     protected val app get() = application as FarhandApp
     protected val holder get() = app.node
 
+    /** What the screen shows. Out of sight, and out of reach of keys, while the app is locked. */
     protected lateinit var root: FrameLayout
         private set
+    private lateinit var frame: FrameLayout
     private var cover: View? = null
+    private val dialogs = mutableListOf<Dialog>()
     private var question: CancellationSignal? = null
     private val asks = mutableMapOf<Long, AlertDialog>()
     private var opened = false
-    private var showing = false
+    protected var showing = false
+        private set
     private val watcher: (NodeEvent) -> Unit = { event ->
         if (event is NodeEvent.Notice) notice(event.text)
         onNode(event)
@@ -51,7 +56,8 @@ abstract class FarhandActivity : Activity(), Approvals.Asker {
         // Android 15 does this by itself. Older ones need to be told, to look the same.
         window.setDecorFitsSystemWindows(false)
         root = FrameLayout(this)
-        setContentView(root)
+        frame = FrameLayout(this).apply { addView(root) }
+        setContentView(frame)
     }
 
     override fun onStart() {
@@ -72,9 +78,15 @@ abstract class FarhandActivity : Activity(), Approvals.Asker {
         super.onStop()
     }
 
+    override fun onWindowFocusChanged(hasFocus: Boolean) {
+        super.onWindowFocusChanged(hasFocus)
+        if (hasFocus && showing) app.host.inFront()
+    }
+
     private fun show() {
-        cover?.let { root.removeView(it) }
+        cover?.let { frame.removeView(it) }
         cover = null
+        root.visibility = View.VISIBLE
         if (!opened) {
             opened = true
             onOpen()
@@ -88,6 +100,9 @@ abstract class FarhandActivity : Activity(), Approvals.Asker {
 
     /** Hides what is there and asks for the owner. */
     private fun coverUp() {
+        root.visibility = View.INVISIBLE
+        dialogs.forEach { it.dismiss() }
+        dialogs.clear()
         if (cover == null) {
             val panel = column().apply {
                 gravity = Gravity.CENTER
@@ -100,7 +115,7 @@ abstract class FarhandActivity : Activity(), Approvals.Asker {
                 )
             }
             cover = panel
-            root.addView(panel, FrameLayout.LayoutParams(MATCH_PARENT, MATCH_PARENT))
+            frame.addView(panel, FrameLayout.LayoutParams(MATCH_PARENT, MATCH_PARENT))
         }
         askOwner()
     }
@@ -111,6 +126,14 @@ abstract class FarhandActivity : Activity(), Approvals.Asker {
             question = null
             if (yes && !isFinishing) show()
         }
+    }
+
+    /** Shows a dialog that goes when the app locks. */
+    fun present(dialog: Dialog) {
+        if (!showing || isFinishing) return
+        dialogs.removeAll { !it.isShowing }
+        dialogs += dialog
+        dialog.show()
     }
 
     override fun ask(id: Long, name: String) {
@@ -165,7 +188,7 @@ abstract class FarhandActivity : Activity(), Approvals.Asker {
                 WindowInsets.CONSUMED
             }
         }
-        root.addView(whole, 0, FrameLayout.LayoutParams(MATCH_PARENT, MATCH_PARENT))
+        root.addView(whole, FrameLayout.LayoutParams(MATCH_PARENT, MATCH_PARENT))
         return body
     }
 }

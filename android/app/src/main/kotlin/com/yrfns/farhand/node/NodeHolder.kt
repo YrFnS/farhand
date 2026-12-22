@@ -56,6 +56,7 @@ class NodeHolder(private val context: Context, private val host: HostGate, priva
 
     init {
         prefs.watch { refresh() }
+        host.watch { main.post { tell(NodeEvent.Host) } }
     }
 
     fun watch(watcher: (NodeEvent) -> Unit) {
@@ -67,10 +68,13 @@ class NodeHolder(private val context: Context, private val host: HostGate, priva
     }
 
     fun visible(visible: Boolean) = change(need.copy(visible = visible))
-    fun transfers(count: Int) = change(need.copy(transfers = count))
+    fun transfers(count: Int) {
+        if (count != need.transfers) change(need.copy(transfers = count))
+    }
     fun refresh() = change(need)
 
     val wantsService get() = need.service
+    val wantsReachable get() = need.reachable
 
     private fun change(new: NodeNeed) {
         // A start that failed is tried again when the owner comes back to the app.
@@ -186,7 +190,7 @@ class NodeHolder(private val context: Context, private val host: HostGate, priva
     private fun firstSettings(): Settings {
         val name = Global.getString(context.contentResolver, Global.DEVICE_NAME) ?: Build.MODEL
         // The core writes here and TransferBook moves what is whole to the public Downloads.
-        val received = File(context.filesDir, "received").apply { mkdirs() }
+        val received = received(context).apply { mkdirs() }
         return Node.defaultSettings().copy(deviceName = name, downloadDir = received.path)
     }
 
@@ -225,8 +229,11 @@ class NodeHolder(private val context: Context, private val host: HostGate, priva
         override fun notice(text: String) = pass(NodeEvent.Notice(text))
     }
 
-    private companion object {
+    companion object {
         /** Going from one screen to another isn't leaving. */
-        const val LINGER_MILLIS = 10_000L
+        private const val LINGER_MILLIS = 10_000L
+
+        /** Where the core puts received files, unless its settings say otherwise. */
+        fun received(context: Context) = File(context.filesDir, "received")
     }
 }

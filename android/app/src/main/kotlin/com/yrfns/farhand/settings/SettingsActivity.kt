@@ -118,9 +118,10 @@ class SettingsActivity : FarhandActivity() {
     private fun app() {
         val prefs = app.prefs
         body.card(getString(R.string.this_app)) {
-            switchRow(getString(R.string.stay_reachable), getString(R.string.stay_reachable_why), prefs.reachable) {
-                prefs.reachable = it
-            }
+            switchRow(
+                getString(R.string.stay_reachable), getString(R.string.stay_reachable_why), prefs.reachable,
+                app::stayReachable,
+            )
             switchRow(getString(R.string.lock_opening), getString(R.string.lock_opening_why), prefs.lockOpening) { on ->
                 weaken(on) { prefs.lockOpening = on }
             }

@@ -45,7 +45,8 @@ object Decoders {
         // Encoders code whole blocks, so an odd size is a matter of cropping, not of support.
         val alignedWidth = roundUp(width, video.widthAlignment)
         val alignedHeight = roundUp(height, video.heightAlignment)
-        return video.isSizeSupported(alignedWidth, alignedHeight)
+        // Some name their limits only for a picture that lies on its side.
+        return video.isSizeSupported(alignedWidth, alignedHeight) || video.isSizeSupported(alignedHeight, alignedWidth)
     }
 
     private fun roundUp(value: Int, step: Int) = (value + step - 1) / step * step

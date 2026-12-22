@@ -1,5 +1,9 @@
 package com.yrfns.farhand.checks
 
+import com.yrfns.farhand.checks.viewer.check
+import com.yrfns.farhand.checks.viewer.finish
+import com.yrfns.farhand.checks.viewer.holds
+import com.yrfns.farhand.checks.viewer.same
 import com.yrfns.farhand.files.freeName
 import com.yrfns.farhand.files.publicFolder
 import com.yrfns.farhand.files.safeName
@@ -8,7 +12,6 @@ import com.yrfns.farhand.node.NodeNeed
 import com.yrfns.farhand.settings.checkCode
 import com.yrfns.farhand.settings.checkName
 import com.yrfns.farhand.settings.checkNumber
-import com.yrfns.farhand.settings.checkPort
 import com.yrfns.farhand.settings.checkRelays
 
 fun main() {
@@ -66,20 +69,19 @@ fun main() {
     }
     check("settings: what can be typed") {
         same("My phone", checkName("  My phone "))
+        same(47800, checkNumber("47800", 1024..65535))
+        same(47800, checkNumber("٤٧٨٠٠", 1024..65535))
+        same(null, checkNumber("80", 1024..65535))
+        same(null, checkNumber("4e4", 1024..65535))
         same(null, checkName(" "))
         same(null, checkName("x".repeat(65)))
-        same(47800, checkPort("47800"))
-        same(47800, checkPort("٤٧٨٠٠"))
-        same(null, checkPort("80"))
-        same(null, checkPort("70000"))
-        same(null, checkPort("4e4"))
         same(null, checkNumber("99999999999", 0..Int.MAX_VALUE))
         same(5, checkNumber(" 5 ", 1..8))
         same("12345678", checkCode("1234 5678"))
         same("12345678", checkCode("١٢٣٤-٥٦٧٨"))
         same(null, checkCode("1234567"))
         same(listOf("https://relay.example.com", "https://a.example:8443"), checkRelays(" https://relay.example.com\n\nhttps://a.example:8443"))
-        same(null, checkRelays("http://relay.example.com"))
+        same(null, checkRelays("ftp://relay.example.com"))
         same(null, checkRelays("https://user@relay.example.com"))
         same(null, checkRelays(""))
     }

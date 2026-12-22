@@ -2,9 +2,7 @@ package com.yrfns.farhand.node
 
 import android.app.Notification
 import android.app.NotificationManager
-import android.app.PendingIntent
 import android.content.Context
-import android.content.Intent
 import com.yrfns.farhand.R
 import com.yrfns.farhand.home.HomeActivity
 
@@ -68,9 +66,6 @@ class Approvals(private val context: Context, private val holder: NodeHolder) {
     private fun put(id: Long, name: String) = asker?.ask(id, name) ?: manager.notify(noticeId(id), notification(id, name))
 
     private fun notification(id: Long, name: String): Notification {
-        val home = PendingIntent.getActivity(
-            context, 0, Intent(context, HomeActivity::class.java), PendingIntent.FLAG_IMMUTABLE,
-        )
         val allow = Notification.Action.Builder(
             null, context.getString(R.string.allow), NoticeActions.intent(context, NoticeActions.ALLOW, id),
         )
@@ -86,7 +81,7 @@ class Approvals(private val context: Context, private val holder: NodeHolder) {
             .setContentTitle(context.getString(R.string.ask_title, name))
             .setContentText(context.getString(R.string.ask_text))
             .setCategory(Notification.CATEGORY_CALL)
-            .setContentIntent(home)
+            .setContentIntent(HomeActivity.front(context))
             .setOngoing(true)
             .addAction(deny)
             .addAction(allow)

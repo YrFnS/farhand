@@ -38,6 +38,15 @@ class FarhandApp : Application() {
         node.refresh()
     }
 
+    /** The owner's switch. It also decides whether the phone's start brings the node up. */
+    fun stayReachable(on: Boolean) {
+        prefs.reachable = on
+        host.stayReachable(on)
+    }
+
+    /** For whoever hears that the phone has started, or that Android brought the process back. */
+    fun startHost() = node.refresh()
+
     /** Counts the screens that show, over all activities. */
     private inner class Screens : ActivityLifecycleCallbacks {
         private var started = 0

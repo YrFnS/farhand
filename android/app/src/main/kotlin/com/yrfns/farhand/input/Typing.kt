@@ -42,6 +42,12 @@ class Typing(private val target: TypingTarget) {
         send()
     }
 
+    /** A key that types, behind whatever isn't finished yet. */
+    fun type(letter: String) {
+        finish()
+        commit(letter)
+    }
+
     fun finish() {
         composingFrom = null
         send()
@@ -105,12 +111,12 @@ class Typing(private val target: TypingTarget) {
         var same = sent.commonPrefixWith(finished).length
         if (same in 1 until sent.length && sent[same].isLowSurrogate()) same--
         repeat(sent.codePointCount(same, sent.length)) { target.key(Usage.BACKSPACE) }
-        type(finished.substring(same))
+        put(finished.substring(same))
         sent = finished
         trim()
     }
 
-    private fun type(new: String) {
+    private fun put(new: String) {
         var start = 0
         for ((at, char) in new.withIndex()) {
             val key = if (char == '\n') Usage.ENTER else if (char == '\t') Usage.TAB else continue
