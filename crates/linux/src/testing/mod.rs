@@ -1,0 +1,41 @@
+//! A private Sway and a window in it, for tests on something real.
+
+mod desk;
+mod pipewire;
+mod sway;
+mod window;
+
+pub use desk::{buttons, desk, near, typed, types};
+pub use pipewire::Speakers;
+pub use sway::Sway;
+pub use window::{Seen, Window};
+
+use std::time::{Duration, Instant};
+
+/// Skips the rest of a test, and says so, where a program isn't installed.
+macro_rules! need {
+    ($($program:literal),+) => {
+        $(if !$crate::testing::has($program) {
+            eprintln!("SKIPPED: {} isn't installed", $program);
+            return;
+        })+
+    };
+}
+pub(crate) use need;
+
+pub fn has(program: &str) -> bool {
+    let path = std::env::var_os("PATH").unwrap_or_default();
+    std::env::split_paths(&path).any(|folder| folder.join(program).is_file())
+}
+
+/// Tries until it works, for things other programs do in their own time.
+pub fn eventually<T>(what: &str, mut attempt: impl FnMut() -> Option<T>) -> T {
+    let end = Instant::now() + Duration::from_secs(10);
+    loop {
+        if let Some(done) = attempt() {
+            return done;
+        }
+        assert!(Instant::now() < end, "never happened: {what}");
+        std::thread::sleep(Duration::from_millis(5));
+    }
+}

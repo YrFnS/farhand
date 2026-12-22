@@ -2,6 +2,7 @@
 resolver = "3"
 members = [
     "crates/core",
+    "crates/linux",
     "crates/media",
     "crates/platform",
     "crates/proto",
@@ -24,6 +25,7 @@ bytes = "1.12"
 # base64url for the pairing link; iroh already brings it.
 data-encoding = "2.11"
 farhand-core = { path = "crates/core" }
+farhand-linux = { path = "crates/linux" }
 farhand-media = { path = "crates/media" }
 farhand-platform = { path = "crates/platform" }
 farhand-proto = { path = "crates/proto" }
@@ -31,6 +33,8 @@ farhand-proto = { path = "crates/proto" }
 ffmpeg-sys-next = { version = "9.1", default-features = false, features = ["avcodec", "swscale"] }
 # How much room a disk has left. std can't say, and core has no unsafe code.
 fs4 = { version = "1.1", default-features = false }
+# Linux: buffers on the graphics card that the desktop copies its screen into.
+gbm = { version = "0.18", default-features = false }
 # The system's random source, for the private key and the pairing secrets.
 getrandom = "0.4"
 # The addresses this device has; mdns-sd already brings it.
@@ -40,10 +44,16 @@ iroh = { version = "1.7", default-features = false, features = ["portmapper", "t
 # Finds devices on the home network. It speaks standard mDNS on every
 # interface and falls silent once it has asked, which spares phones' batteries.
 mdns-sd = { version = "0.23", default-features = false, features = ["async"] }
+# Linux: memory shared with the desktop, for screens without a graphics card.
+memmap2 = "0.9.12"
 # iroh's QUIC, for its congestion controller, which ours is built on.
 noq-proto = { version = "1.7", default-features = false }
+# Linux: what the PC plays.
+pipewire = "0.10.1"
 # The wire format: small, and the same bytes on every device.
 postcard = { version = "1.2", default-features = false, features = ["use-std"] }
+# Linux: the system calls std has no names for, without unsafe.
+rustix = { version = "1.1.6", features = ["event", "fs", "pipe", "time"] }
 serde = { version = "1.0", features = ["derive"] }
 serde_json = "1.0"
 # The password-authenticated key exchange behind pairing.
@@ -55,8 +65,15 @@ thiserror = "2.0"
 tokio = { version = "1.55", features = ["io-util", "macros", "rt-multi-thread", "sync", "time"] }
 # Its cancellation tokens.
 tokio-util = "0.7"
+# Linux: the desktop's own language, and the protocols Hyprland adds to it.
+wayland-client = "0.31.15"
+wayland-protocols = { version = "0.32.13", features = ["client", "staging", "unstable"] }
+wayland-protocols-misc = { version = "0.3.12", features = ["client"] }
+wayland-protocols-wlr = { version = "0.3.12", features = ["client"] }
 # Direct3D 11, to hand captured textures to the encoder without a copy.
 windows = { version = "0.101", default-features = false, features = ["std"] }
+# Linux: keyboard layouts, the way every Wayland program reads them.
+xkbcommon = { version = "0.9", default-features = false }
 
 [workspace.lints.rust]
 unsafe_op_in_unsafe_fn = "deny"
