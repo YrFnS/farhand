@@ -1,0 +1,226 @@
+//! This device's place on the network: one UDP port, for everything.
+
+use std::net::{Ipv4Addr, Ipv6Addr, SocketAddr};
+use std::sync::Arc;
+use std::time::Duration;
+
+use farhand_proto::{ALPN_PAIR, ALPN_SESSION, DeviceId};
+use iroh::address_lookup::{DnsAddressLookup, PkarrPublisher, PkarrResolver};
+use iroh::endpoint::{
+    BindOpts, Builder, Connection, PortmapperConfig, QuicTransportConfig, VarInt, presets,
+};
+use iroh::{Endpoint, EndpointAddr, NetReportConfig, SecretKey};
+
+use crate::congestion::ShortQueues;
+use crate::settings_check::relay_url;
+use crate::wire::Close;
+use crate::{Error, RelayMode, Result, Settings, addresses, identity};
+
+/// A connection that says nothing for this long is gone, and whatever it held
+/// down is let go of.
+pub(crate) const SILENCE: Duration = Duration::from_secs(5);
+const KEEP_ALIVE: Duration = Duration::from_secs(1);
+
+/// What one stream may have on its way: enough for 100 Mbps over 150 ms.
+const STREAM_WINDOW: u32 = 2 * 1024 * 1024;
+/// More than all streams together can fill, so a file that waits never keeps
+/// input or a picture from being written.
+const SEND_WINDOW: u64 = 64 * 1024 * 1024;
+
+/// Streams the other side may open before it is let in: the first one.
+const FIRST_STREAMS: u32 = 1;
+
+pub(crate) async fn bind(key: SecretKey, settings: &Settings) -> Result<Endpoint> {
+    match try_bind(key.clone(), settings, settings.port).await {
+        Ok(endpoint) => Ok(endpoint),
+        // Most likely the port is taken, and any other works as well.
+        Err(_) if settings.port != 0 => try_bind(key, settings, 0).await,
+        Err(error) => Err(error),
+    }
+}
+
+async fn try_bind(key: SecretKey, settings: &Settings, port: u16) -> Result<Endpoint> {
+    let failed = |error: &dyn std::fmt::Display| Error::Network(error.to_string());
+    let builder = Endpoint::builder(presets::Minimal)
+        .secret_key(key)
+        .alpns(vec![ALPN_SESSION.to_vec(), ALPN_PAIR.to_vec()])
+        .transport_config(transport())
+        // Nothing here is worth a second connection's secrets lying around.
+        .max_tls_tickets(0)
+        .bind_addr(SocketAddr::from((Ipv4Addr::UNSPECIFIED, port)))
+        .map_err(|error| failed(&error))?
+        // Some systems have no IPv6 at all.
+        .bind_addr_with_opts(
+            SocketAddr::from((Ipv6Addr::UNSPECIFIED, port)),
+            BindOpts::default().set_is_required(false),
+        )
+        .map_err(|error| failed(&error))?;
+    let endpoint = outside(builder, &settings.relay)?
+        .bind()
+        .await
+        .map_err(|error| failed(&error))?;
+    Ok(endpoint)
+}
+
+/// Everything that talks to a server is in here, and `Off` leaves it all out.
+fn outside(builder: Builder, relay: &RelayMode) -> Result<Builder> {
+    // The library would ask public name servers where the system's own don't
+    // answer. Nobody picked those.
+    let names = iroh::dns::DnsResolver::builder().disable_fallback();
+    Ok(match relay {
+        RelayMode::Off => builder
+            .relay_mode(iroh::RelayMode::Disabled)
+            .clear_address_lookup()
+            .portmapper_config(PortmapperConfig::Disabled)
+            .net_report_config(NetReportConfig::minimal())
+            // It knows no name server, so it can ask none.
+            .dns_resolver(names.build()),
+        RelayMode::Public => builder
+            .relay_mode(iroh::RelayMode::Default)
+            .address_lookup(PkarrPublisher::n0_dns())
+            .address_lookup(PkarrResolver::n0_dns())
+            .address_lookup(DnsAddressLookup::n0_dns())
+            .dns_resolver(names.with_system_defaults().build()),
+        // Both devices use the same relays, so nobody has to look up which
+        // one the other is at, and no other server is needed.
+        RelayMode::Own(_) => builder
+            .relay_mode(iroh::RelayMode::custom(own_relays(relay)?))
+            .dns_resolver(names.with_system_defaults().build()),
+    })
+}
+
+fn own_relays(relay: &RelayMode) -> Result<Vec<iroh::RelayUrl>> {
+    match relay {
+        RelayMode::Off | RelayMode::Public => Ok(Vec::new()),
+        RelayMode::Own(urls) => urls.iter().map(|url| relay_url(url)).collect(),
+    }
+}
+
+fn transport() -> QuicTransportConfig {
+    QuicTransportConfig::builder()
+        .max_idle_timeout(Some(
+            SILENCE
+                .try_into()
+                .expect("a few seconds fit into the wire's number"),
+        ))
+        .keep_alive_interval(KEEP_ALIVE)
+        // The same for each route, so that a dead one is left as quickly.
+        .default_path_max_idle_timeout(SILENCE)
+        .default_path_keep_alive_interval(KEEP_ALIVE)
+        .max_concurrent_bidi_streams(VarInt::from_u32(FIRST_STREAMS))
+        .max_concurrent_uni_streams(VarInt::from_u32(0))
+        .stream_receive_window(VarInt::from_u32(STREAM_WINDOW))
+        .send_window(SEND_WINDOW)
+        .datagram_receive_buffer_size(None)
+        .congestion_controller_factory(Arc::new(ShortQueues::default()))
+        .build()
+}
+
+/// The streams a device may have open once it is let in.
+pub(crate) fn allow_streams(conn: &Connection, uni: u32, bi: u32) {
+    conn.set_max_concurrent_uni_streams(VarInt::from_u32(uni));
+    conn.set_max_concurrent_bi_streams(VarInt::from_u32(bi));
+}
+
+/// Where this device can be reached at this moment. The system is asked each
+/// time, because on Android nobody tells iroh when the network changes. What
+/// iroh knows on top is the address outside, where a relay told it.
+pub(crate) fn own_addresses(endpoint: &Endpoint) -> Vec<SocketAddr> {
+    let sockets = endpoint.bound_sockets();
+    let ips = if_addrs::get_if_addrs().unwrap_or_default();
+    let here = ips.iter().flat_map(|interface| {
+        let ip = interface.ip();
+        let sockets = sockets.iter();
+        sockets
+            .filter(move |socket| socket.is_ipv4() == ip.is_ipv4())
+            .map(move |socket| SocketAddr::new(ip, socket.port()))
+    });
+    let addresses = addresses::best(here.chain(endpoint.addr().ip_addrs().copied()));
+    #[cfg(test)]
+    if addresses.is_empty() {
+        // Wine may show no network at all, and still have one.
+        return sockets
+            .iter()
+            .filter(|socket| socket.is_ipv4())
+            .map(|socket| SocketAddr::from((Ipv4Addr::LOCALHOST, socket.port())))
+            .collect();
+    }
+    addresses
+}
+
+/// Everything there is to try for reaching a device.
+pub(crate) fn address(
+    id: DeviceId,
+    direct: impl IntoIterator<Item = SocketAddr>,
+    relay: &RelayMode,
+) -> Result<EndpointAddr> {
+    let address = direct.into_iter().fold(
+        EndpointAddr::new(identity::endpoint_id(id)?),
+        EndpointAddr::with_ip_addr,
+    );
+    Ok(own_relays(relay)?
+        .into_iter()
+        .fold(address, EndpointAddr::with_relay_url))
+}
+
+pub(crate) async fn connect(
+    endpoint: &Endpoint,
+    address: EndpointAddr,
+    alpn: &[u8],
+    time: Duration,
+) -> Result<Connection, ConnectFailed> {
+    match tokio::time::timeout(time, endpoint.connect(address, alpn)).await {
+        Ok(Ok(conn)) => Ok(conn),
+        Ok(Err(error)) => Err(ConnectFailed(closed_by(&error))),
+        Err(_) => Err(ConnectFailed(None)),
+    }
+}
+
+/// The device wasn't there, or it hung up, which may come with a reason.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(crate) struct ConnectFailed(pub Option<Close>);
+
+fn closed_by(error: &(dyn std::error::Error + 'static)) -> Option<Close> {
+    let mut next = Some(error);
+    while let Some(error) = next {
+        if let Some(error) = error.downcast_ref::<iroh::endpoint::ConnectionError>() {
+            return Close::of(error);
+        }
+        next = error.source();
+    }
+    None
+}
+
+/// The addresses a connection really uses, the one in use first.
+pub(crate) fn remote_addresses(conn: &Connection) -> Vec<SocketAddr> {
+    let paths = conn.paths();
+    let mut addresses: Vec<(bool, SocketAddr)> = paths
+        .iter()
+        .filter_map(|path| {
+            if let iroh::TransportAddr::Ip(address) = path.remote_addr() {
+                Some((!path.is_selected(), *address))
+            } else {
+                None
+            }
+        })
+        .collect();
+    addresses.sort_unstable();
+    addresses.into_iter().map(|(_, address)| address).collect()
+}
+
+/// The route in use: its round trip, and whether it goes through a relay.
+pub(crate) fn route(conn: &Connection) -> Option<(Duration, bool)> {
+    let paths = conn.paths();
+    let path = paths
+        .iter()
+        .find(|path| path.is_selected())
+        .or_else(|| paths.iter().next())?;
+    Some((path.rtt(), path.is_relay()))
+}
+
+/// Counts what the other side confirmed having received. It stands still
+/// while nothing gets through.
+pub(crate) fn confirmations(conn: &Connection) -> u64 {
+    let stats = conn.stats();
+    stats.frame_rx.acks + stats.frame_rx.path_acks
+}

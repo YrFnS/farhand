@@ -1,0 +1,155 @@
+//! A device that doesn't play by the rules: the network without the core.
+
+use std::net::SocketAddr;
+use std::time::Duration;
+
+use farhand_proto::{
+    DeviceId, DeviceInfo, HostMessage, PROTOCOL, PacketHeader, Platform, StreamKind, VideoParams,
+    ViewerMessage,
+};
+use iroh::endpoint::{Connection, RecvStream, SendStream};
+use iroh::{Endpoint, SecretKey};
+use tokio::runtime::Runtime;
+
+use super::log::PATIENCE;
+use super::setup::Device;
+use crate::Settings;
+use crate::endpoint;
+use crate::wire::{read_message, write_message};
+
+pub(super) fn addresses(device: &Device) -> Vec<SocketAddr> {
+    let addresses = endpoint::own_addresses(&device.node.shared().endpoint);
+    assert!(!addresses.is_empty(), "this machine has no address at all");
+    addresses
+}
+
+pub(super) struct Caller {
+    pub runtime: Runtime,
+    endpoint: Endpoint,
+    host: iroh::EndpointAddr,
+}
+
+impl Caller {
+    pub(super) fn new(key: [u8; 32], host: &Device) -> Self {
+        let runtime = tokio::runtime::Builder::new_multi_thread()
+            .worker_threads(1)
+            .enable_all()
+            .build()
+            .unwrap();
+        // The same transport as the real one, but for what it lets the host
+        // open.
+        let settings = Settings {
+            port: 0,
+            ..Settings::default()
+        };
+        let endpoint = runtime
+            .block_on(endpoint::bind(SecretKey::from_bytes(&key), &settings))
+            .unwrap();
+        Self {
+            runtime,
+            endpoint,
+            host: endpoint::address(host.id(), addresses(host), &crate::RelayMode::Off).unwrap(),
+        }
+    }
+
+    /// One that the host has on its list.
+    pub(super) fn paired(host: &Device) -> Self {
+        let caller = Self::new([42; 32], host);
+        let info = DeviceInfo {
+            name: "raw".into(),
+            platform: Platform::Linux,
+            app_version: "0".into(),
+        };
+        host.node.shared().store.pair(caller.id(), &info).unwrap();
+        caller
+    }
+
+    pub(super) fn id(&self) -> DeviceId {
+        DeviceId(*self.endpoint.id().as_bytes())
+    }
+
+    pub(super) fn block_on<T>(&self, work: impl Future<Output = T>) -> T {
+        self.runtime.block_on(work)
+    }
+
+    pub(super) async fn call(&self, alpn: &[u8]) -> Connection {
+        self.try_call(alpn).await.unwrap()
+    }
+
+    pub(super) async fn try_call(&self, alpn: &[u8]) -> Option<Connection> {
+        self.endpoint.connect(self.host.clone(), alpn).await.ok()
+    }
+
+    /// Goes through the door properly.
+    pub(super) async fn enter(&self) -> Control {
+        let conn = self.call(farhand_proto::ALPN_SESSION).await;
+        let (send, recv) = conn.open_bi().await.unwrap();
+        let mut control = Control { conn, send, recv };
+        control.tell(&hello(PROTOCOL)).await;
+        let welcome = control.hear().await;
+        assert!(matches!(welcome, HostMessage::Welcome { .. }));
+        endpoint::allow_streams(&control.conn, 8, 3);
+        control
+    }
+}
+
+pub(super) fn hello(protocol: u16) -> ViewerMessage {
+    ViewerMessage::Hello {
+        protocol,
+        info: DeviceInfo {
+            name: "raw".into(),
+            platform: Platform::Linux,
+            app_version: "0".into(),
+        },
+    }
+}
+
+pub(super) struct Control {
+    pub conn: Connection,
+    pub send: SendStream,
+    pub recv: RecvStream,
+}
+
+impl Control {
+    pub(super) async fn tell(&mut self, message: &ViewerMessage) {
+        write_message(&mut self.send, message).await.unwrap();
+    }
+
+    pub(super) async fn hear(&mut self) -> HostMessage {
+        tokio::time::timeout(PATIENCE, read_message(&mut self.recv))
+            .await
+            .unwrap()
+            .unwrap()
+    }
+
+    /// The next video stream, with its parameters read.
+    pub(super) async fn video(&self) -> (RecvStream, VideoParams) {
+        let work = async {
+            let mut stream = self.conn.accept_uni().await.unwrap();
+            let kind: StreamKind = read_message(&mut stream).await.unwrap();
+            assert_eq!(kind, StreamKind::Video);
+            let params = read_message(&mut stream).await.unwrap();
+            (stream, params)
+        };
+        tokio::time::timeout(PATIENCE, work).await.unwrap()
+    }
+}
+
+pub(super) async fn picture(stream: &mut RecvStream) -> Option<PacketHeader> {
+    let header: PacketHeader = read_message(stream).await.ok()?;
+    let mut bytes = vec![0; header.len as usize];
+    stream.read_exact(&mut bytes).await.ok()?;
+    Some(header)
+}
+
+/// What comes within `time`.
+pub(super) async fn pictures_within(stream: &mut RecvStream, time: Duration) -> Vec<PacketHeader> {
+    let mut pictures = Vec::new();
+    let _ = tokio::time::timeout(time, async {
+        while let Some(header) = picture(stream).await {
+            pictures.push(header);
+        }
+    })
+    .await;
+    pictures
+}

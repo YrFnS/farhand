@@ -1,0 +1,68 @@
+use std::sync::Arc;
+use std::time::Duration;
+
+use farhand_proto::{EndReason, FrameError, StreamKind};
+use iroh::endpoint::RecvStream;
+
+use super::Session;
+use crate::shared::Shared;
+use crate::wire::{self, read_message};
+use crate::{sync, transfers};
+
+/// A stream has to say what it is for by then.
+pub(crate) const PROMPT: Duration = Duration::from_secs(5);
+
+/// The next stream that the other side opened, in the order it opened them,
+/// and what it is for. The error is how the session ends.
+///
+/// The number of streams open at once has a limit, which QUIC sees to.
+pub(crate) async fn next_one_way(session: &Session) -> Result<(StreamKind, RecvStream), EndReason> {
+    loop {
+        let mut stream = match session.conn.accept_uni().await {
+            Ok(stream) => stream,
+            Err(error) => return Err(wire::end_reason(&error)),
+        };
+        if let Some(kind) = kind(&mut stream).await? {
+            return Ok((kind, stream));
+        }
+    }
+}
+
+/// Files are the only thing that streams in both directions are for.
+pub(crate) async fn two_way(shared: &Arc<Shared>, session: &Arc<Session>) -> EndReason {
+    loop {
+        let (send, mut recv) = match session.conn.accept_bi().await {
+            Ok(streams) => streams,
+            Err(error) => return wire::end_reason(&error),
+        };
+        match kind(&mut recv).await {
+            Ok(Some(StreamKind::File)) => {
+                let (shared, session) = (Arc::clone(shared), Arc::clone(session));
+                tokio::spawn(async move {
+                    transfers::receive(&shared, &session, send, recv).await;
+                });
+            }
+            Ok(Some(
+                StreamKind::Input | StreamKind::Audio | StreamKind::Video | StreamKind::Clipboard,
+            )) => return EndReason::Failed,
+            Ok(None) => {}
+            Err(reason) => return reason,
+        }
+    }
+}
+
+/// `None` for a stream that was given up before it said anything.
+async fn kind(stream: &mut RecvStream) -> Result<Option<StreamKind>, EndReason> {
+    match tokio::time::timeout(PROMPT, read_message(stream)).await {
+        Ok(Ok(kind)) => Ok(Some(kind)),
+        Ok(Err(FrameError::Io(_))) => Ok(None),
+        Ok(Err(FrameError::TooLarge(_) | FrameError::Malformed(_))) | Err(_) => {
+            Err(EndReason::Failed)
+        }
+    }
+}
+
+pub(crate) fn clipboard(shared: &Arc<Shared>, session: &Arc<Session>, stream: RecvStream) {
+    let (shared, session) = (Arc::clone(shared), Arc::clone(session));
+    tokio::spawn(async move { sync::receive(&shared, &session, stream).await });
+}

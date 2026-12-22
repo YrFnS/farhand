@@ -1,0 +1,105 @@
+use farhand_proto::Platform;
+
+use super::*;
+
+const ID: DeviceId = DeviceId([7; 32]);
+
+fn info(name: &str) -> DeviceInfo {
+    DeviceInfo {
+        name: name.into(),
+        platform: Platform::Linux,
+        app_version: "1".into(),
+    }
+}
+
+fn open(dir: &Path) -> (Store, Vec<String>) {
+    Store::open(dir, Settings::default()).unwrap()
+}
+
+#[test]
+fn everything_is_there_after_a_restart() {
+    let dir = tempfile::tempdir().unwrap();
+    let (store, notices) = open(dir.path());
+    assert!(notices.is_empty());
+    store.pair(ID, &info("desk")).unwrap();
+    store.rename(ID, "Desk PC").unwrap();
+    store.set_rights(ID, Rights::NONE).unwrap();
+    store
+        .seen(ID, &["100.64.0.1:47800".parse().unwrap()])
+        .unwrap();
+    let changed = Settings {
+        max_fps: 30,
+        ..Settings::default()
+    };
+    store.set_settings(changed.clone()).unwrap();
+    let devices = store.devices();
+
+    let (store, notices) = open(dir.path());
+    assert!(notices.is_empty());
+    assert_eq!(store.settings(), changed);
+    assert_eq!(store.devices(), devices);
+    assert_eq!(devices[0].name, "Desk PC");
+    assert_eq!(devices[0].addresses, ["100.64.0.1:47800"]);
+}
+
+#[test]
+fn damaged_files_are_reported_and_kept() {
+    let dir = tempfile::tempdir().unwrap();
+    let (store, _) = open(dir.path());
+    store.pair(ID, &info("desk")).unwrap();
+    std::fs::write(dir.path().join("devices.json"), "[{").unwrap();
+    std::fs::write(dir.path().join("settings.json"), "{\"no_such\": 1}").unwrap();
+
+    let (store, notices) = open(dir.path());
+    assert_eq!(notices.len(), 2);
+    assert!(store.devices().is_empty());
+    assert_eq!(store.settings(), Settings::default());
+    let aside = dir.path().join("devices.json.damaged-1");
+    assert_eq!(std::fs::read(aside).unwrap(), b"[{");
+}
+
+#[test]
+fn a_settings_file_that_breaks_a_rule_is_damaged_too() {
+    let dir = tempfile::tempdir().unwrap();
+    std::fs::write(
+        dir.path().join("settings.json"),
+        "{\"frames_in_flight\": 0}",
+    )
+    .unwrap();
+    let (store, notices) = open(dir.path());
+    assert_eq!(notices.len(), 1);
+    assert_eq!(store.settings(), Settings::default());
+}
+
+#[test]
+fn pairing_again_never_widens_rights() {
+    let dir = tempfile::tempdir().unwrap();
+    let (store, _) = open(dir.path());
+    assert_eq!(store.pair(ID, &info("desk")).unwrap().rights, Rights::ALL);
+    store.set_rights(ID, Rights::NONE).unwrap();
+    let again = store.pair(ID, &info("other")).unwrap();
+    assert_eq!((again.rights, again.name.as_str()), (Rights::NONE, "desk"));
+    assert_eq!(store.devices().len(), 1);
+
+    store.unpair(ID).unwrap();
+    assert_eq!(store.rights(ID), Rights::NONE);
+    assert!(matches!(store.unpair(ID), Err(Error::NotPaired)));
+}
+
+#[test]
+fn addresses_are_the_newest_few() {
+    let dir = tempfile::tempdir().unwrap();
+    let (store, _) = open(dir.path());
+    store.pair(ID, &info("desk")).unwrap();
+    for host in 1..=20 {
+        let address = format!("10.0.0.{host}:1").parse().unwrap();
+        store.seen(ID, &[address]).unwrap();
+    }
+    store.seen(ID, &["10.0.0.18:1".parse().unwrap()]).unwrap();
+    let addresses = store.device(ID).unwrap().addresses;
+    assert_eq!(addresses.len(), MAX_ADDRESSES);
+    assert_eq!(
+        addresses[..3],
+        ["10.0.0.18:1", "10.0.0.20:1", "10.0.0.19:1"]
+    );
+}

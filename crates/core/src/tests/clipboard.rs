@@ -1,0 +1,123 @@
+use std::sync::atomic::Ordering;
+use std::time::Duration;
+
+use farhand_proto::{ClipboardContent, Rights};
+
+use super::fake::Done;
+use super::log::eventually;
+use super::setup::{Device, pair};
+
+fn text(text: &str) -> ClipboardContent {
+    ClipboardContent::text(text)
+}
+
+fn got(device: &Device) -> Vec<ClipboardContent> {
+    device
+        .system
+        .log
+        .all()
+        .into_iter()
+        .filter_map(|done| match done {
+            Done::ClipboardSet(content) => Some(content),
+            _ => None,
+        })
+        .collect()
+}
+
+fn ready(host: &Device, viewer: &Device) {
+    host.wait_started(crate::Role::Host);
+    eventually(|| host.system.clipboard.is_watched() && viewer.system.clipboard.is_watched());
+}
+
+#[test]
+fn copies_go_both_ways_without_an_echo() {
+    let (host, viewer) = pair();
+    assert!(!host.system.clipboard.is_watched(), "not before a session");
+    let (_looking, _view) = viewer.look_at(&host);
+    ready(&host, &viewer);
+    host.system.clipboard.copy(text("from the host"));
+    eventually(|| got(&viewer) == [text("from the host")]);
+    viewer.system.clipboard.copy(text("from the viewer"));
+    eventually(|| got(&host) == [text("from the viewer")]);
+    let mut png = b"\x89PNG\r\n\x1a\n".to_vec();
+    png.resize(3 << 20, 9);
+    let picture = ClipboardContent {
+        png: Some(png),
+        ..ClipboardContent::default()
+    };
+    host.system.clipboard.copy(picture.clone());
+    eventually(|| got(&viewer).last() == Some(&picture));
+    // Nothing came back that was sent.
+    std::thread::sleep(Duration::from_millis(200));
+    assert_eq!(got(&viewer).len(), 2);
+    assert_eq!(got(&host).len(), 1);
+}
+
+#[test]
+fn a_third_device_gets_only_what_was_copied_here() {
+    let (host, viewer) = pair();
+    let third = Device::new("third");
+    host.events.clear();
+    super::setup::join(&host, &third);
+    let (_a, _) = viewer.look_at(&host);
+    let (_b, _) = third.look_at(&host);
+    ready(&host, &viewer);
+    eventually(|| host.node.sessions().len() == 2);
+    host.system.clipboard.copy(text("for all"));
+    eventually(|| got(&viewer).len() == 1 && got(&third).len() == 1);
+}
+
+#[test]
+fn the_right_and_the_setting_hold_on_each_side() {
+    let (host, viewer) = pair();
+    let (_looking, _view) = viewer.look_at(&host);
+    ready(&host, &viewer);
+    let closed = Rights {
+        clipboard: false,
+        ..Rights::ALL
+    };
+    let both_ways = |marker: &str| {
+        host.system.clipboard.copy(text(&format!("host {marker}")));
+        viewer
+            .system
+            .clipboard
+            .copy(text(&format!("viewer {marker}")));
+    };
+    // The other side sends its copy, and the guard has to turn it down.
+    let turned_down = |guard: &Device, count: u64| {
+        let session = guard.node.shared().sessions.all().remove(0);
+        eventually(|| session.copies.load(Ordering::Relaxed) == count);
+        std::thread::sleep(Duration::from_millis(50));
+        assert!(got(&host).is_empty() && got(&viewer).is_empty());
+    };
+    // The host's right, the viewer's right, and each one's setting.
+    for (step, (guard, guarded)) in [(&host, &viewer), (&viewer, &host)].iter().enumerate() {
+        guard.node.set_rights(guarded.id(), closed).unwrap();
+        both_ways(&format!("{step} right"));
+        turned_down(guard, 1);
+        guard.node.set_rights(guarded.id(), Rights::ALL).unwrap();
+        guard.change(|settings| settings.sync_clipboard = false);
+        both_ways(&format!("{step} setting"));
+        turned_down(guard, 2);
+        guard.change(|settings| settings.sync_clipboard = true);
+    }
+    host.system.clipboard.copy(text("host open"));
+    eventually(|| got(&viewer) == [text("host open")]);
+    viewer.system.clipboard.copy(text("viewer open"));
+    eventually(|| got(&host) == [text("viewer open")]);
+}
+
+#[test]
+fn a_copy_that_is_too_large_stays() {
+    let (host, viewer) = pair();
+    host.change(|settings| settings.clipboard_max_bytes = 1000);
+    let (_looking, _view) = viewer.look_at(&host);
+    ready(&host, &viewer);
+    // The host sends no more, and takes no more.
+    host.system.clipboard.copy(text(&"x".repeat(2000)));
+    viewer.system.clipboard.copy(text(&"y".repeat(2000)));
+    host.system.clipboard.copy(text("small"));
+    eventually(|| got(&viewer) == [text("small")]);
+    viewer.system.clipboard.copy(text("small too"));
+    eventually(|| got(&host) == [text("small too")]);
+}

@@ -1,0 +1,213 @@
+//! The settings and the paired devices, in memory and on the disk.
+
+use std::net::SocketAddr;
+use std::path::{Path, PathBuf};
+use std::sync::Mutex;
+
+use farhand_proto::{DeviceId, DeviceInfo, Rights};
+use serde::Serialize;
+use serde::de::DeserializeOwned;
+
+use crate::util::{clean_name, lock, unix_seconds};
+use crate::{Error, PairedDevice, Result, Settings, disk};
+
+/// Addresses kept for each device, the newest first.
+const MAX_ADDRESSES: usize = 8;
+
+pub(crate) struct Store {
+    settings_path: PathBuf,
+    devices_path: PathBuf,
+    inner: Mutex<Inner>,
+}
+
+struct Inner {
+    settings: Settings,
+    devices: Vec<PairedDevice>,
+}
+
+impl Store {
+    /// Also returns what went wrong, in words for people: a damaged file is
+    /// set aside, and what replaces it is never a surprise.
+    pub(crate) fn open(data_dir: &Path, first: Settings) -> Result<(Self, Vec<String>)> {
+        let settings_path = data_dir.join("settings.json");
+        let devices_path = data_dir.join("devices.json");
+        let mut notices = Vec::new();
+
+        let settings = match read(&settings_path)? {
+            File::Good(settings) if Settings::check(&settings).is_ok() => settings,
+            File::Missing => {
+                first.check()?;
+                write(&settings_path, &first)?;
+                first
+            }
+            File::Good(_) | File::Damaged => {
+                first.check()?;
+                let aside = disk::set_aside(&settings_path)?;
+                notices.push(format!(
+                    "The settings file made no sense. farhand starts with its first settings, \
+                     and the old file is kept as {}.",
+                    aside.display()
+                ));
+                write(&settings_path, &first)?;
+                first
+            }
+        };
+        let devices = match read(&devices_path)? {
+            File::Good(devices) => devices,
+            File::Missing => Vec::new(),
+            File::Damaged => {
+                let aside = disk::set_aside(&devices_path)?;
+                notices.push(format!(
+                    "The list of paired devices was damaged, so every device has to pair again. \
+                     The old file is kept as {}.",
+                    aside.display()
+                ));
+                Vec::new()
+            }
+        };
+        let store = Self {
+            settings_path,
+            devices_path,
+            inner: Mutex::new(Inner { settings, devices }),
+        };
+        Ok((store, notices))
+    }
+
+    pub(crate) fn settings(&self) -> Settings {
+        lock(&self.inner).settings.clone()
+    }
+
+    /// Returns the ones before.
+    pub(crate) fn set_settings(&self, settings: Settings) -> Result<Settings> {
+        settings.check()?;
+        let mut inner = lock(&self.inner);
+        write(&self.settings_path, &settings)?;
+        Ok(std::mem::replace(&mut inner.settings, settings))
+    }
+
+    pub(crate) fn devices(&self) -> Vec<PairedDevice> {
+        lock(&self.inner).devices.clone()
+    }
+
+    pub(crate) fn device(&self, id: DeviceId) -> Option<PairedDevice> {
+        lock(&self.inner)
+            .devices
+            .iter()
+            .find(|device| device.id == id)
+            .cloned()
+    }
+
+    /// What the device may do here at this moment. Nothing, once it isn't
+    /// paired.
+    pub(crate) fn rights(&self, id: DeviceId) -> Rights {
+        self.device(id).map_or(Rights::NONE, |device| device.rights)
+    }
+
+    /// Adds a device that just proved itself. One that was paired already
+    /// keeps the name and the rights its owner gave it here.
+    pub(crate) fn pair(&self, id: DeviceId, info: &DeviceInfo) -> Result<PairedDevice> {
+        self.change(|settings, devices| {
+            if let Some(known) = devices.iter_mut().find(|device| device.id == id) {
+                known.platform = info.platform;
+                known.last_seen = Some(unix_seconds());
+                return Ok(known.clone());
+            }
+            let device = PairedDevice {
+                id,
+                name: clean_name(&info.name),
+                platform: info.platform,
+                rights: settings.new_device_rights,
+                addresses: Vec::new(),
+                last_seen: Some(unix_seconds()),
+            };
+            devices.push(device.clone());
+            Ok(device)
+        })
+    }
+
+    pub(crate) fn set_rights(&self, id: DeviceId, rights: Rights) -> Result<()> {
+        self.change_device(id, |device| device.rights = rights)
+    }
+
+    pub(crate) fn rename(&self, id: DeviceId, name: &str) -> Result<()> {
+        if name.trim().is_empty() {
+            return Err(Error::BadSetting(String::from("a device needs a name")));
+        }
+        self.change_device(id, |device| device.name = clean_name(name))
+    }
+
+    pub(crate) fn unpair(&self, id: DeviceId) -> Result<()> {
+        self.change(|_, devices| {
+            let before = devices.len();
+            devices.retain(|device| device.id != id);
+            if devices.len() == before {
+                Err(Error::NotPaired)
+            } else {
+                Ok(())
+            }
+        })
+    }
+
+    /// The device was reached at these addresses just now.
+    pub(crate) fn seen(&self, id: DeviceId, addresses: &[SocketAddr]) -> Result<()> {
+        self.change_device(id, |device| {
+            device.last_seen = Some(unix_seconds());
+            for address in addresses.iter().rev() {
+                let address = address.to_string();
+                device.addresses.retain(|known| *known != address);
+                device.addresses.insert(0, address);
+            }
+            device.addresses.truncate(MAX_ADDRESSES);
+        })
+    }
+
+    fn change_device(&self, id: DeviceId, change: impl FnOnce(&mut PairedDevice)) -> Result<()> {
+        self.change(|_, devices| {
+            let device = devices
+                .iter_mut()
+                .find(|device| device.id == id)
+                .ok_or(Error::NotPaired)?;
+            change(device);
+            Ok(())
+        })
+    }
+
+    /// Saves first, so that what is in memory is always on the disk too.
+    fn change<T>(
+        &self,
+        change: impl FnOnce(&Settings, &mut Vec<PairedDevice>) -> Result<T>,
+    ) -> Result<T> {
+        let mut inner = lock(&self.inner);
+        let mut devices = inner.devices.clone();
+        let result = change(&inner.settings, &mut devices)?;
+        if devices != inner.devices {
+            write(&self.devices_path, &devices)?;
+            inner.devices = devices;
+        }
+        Ok(result)
+    }
+}
+
+enum File<T> {
+    Missing,
+    Good(T),
+    Damaged,
+}
+
+fn read<T: DeserializeOwned>(path: &Path) -> Result<File<T>> {
+    Ok(match disk::read(path)? {
+        None => File::Missing,
+        Some(bytes) => serde_json::from_slice(&bytes).map_or(File::Damaged, File::Good),
+    })
+}
+
+fn write<T: Serialize>(path: &Path, content: &T) -> Result<()> {
+    let mut text = serde_json::to_vec_pretty(content)
+        .map_err(|error| disk::storage(path)(std::io::Error::other(error)))?;
+    text.push(b'\n');
+    disk::replace(path, &text)
+}
+
+#[cfg(test)]
+#[path = "store_tests.rs"]
+mod tests;

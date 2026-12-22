@@ -1,0 +1,19 @@
+//! Whole nodes against each other in one process, over the real network
+//! stack, with a made-up system under each.
+#![expect(
+    clippy::wildcard_enum_match_arm,
+    reason = "a test picks out the one event it is about"
+)]
+
+mod clipboard;
+mod fake;
+mod input;
+mod log;
+mod network;
+mod pairing;
+mod raw;
+mod restart;
+mod sessions;
+mod setup;
+mod transfers;
+mod video;
