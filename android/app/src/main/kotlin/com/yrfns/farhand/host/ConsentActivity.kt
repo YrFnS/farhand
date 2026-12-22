@@ -15,6 +15,7 @@ import android.os.Handler
 import android.os.Looper
 import com.yrfns.farhand.R
 import com.yrfns.farhand.core.BackendException
+import java.lang.ref.WeakReference
 
 /**
  * Asks Android for the screen. The owner sees Android's own question, or
@@ -24,6 +25,7 @@ class ConsentActivity : Activity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         shown = true
+        now = WeakReference(this)
         if (savedInstanceState != null) return
         val projection = Projection.of(this)
         projection.kept?.let { (result, data) ->
@@ -39,7 +41,7 @@ class ConsentActivity : Activity() {
             manager.createScreenCaptureIntent()
         }
         @Suppress("DEPRECATION") // The replacement is in AndroidX, which farhand does without.
-        startActivityForResult(question, 1)
+        startActivityForResult(question, QUESTION)
     }
 
     @Deprecated("The replacement is in AndroidX, which farhand does without.")
@@ -55,6 +57,7 @@ class ConsentActivity : Activity() {
     }
 
     internal companion object {
+        private const val QUESTION = 1
         private const val CHANNEL = "host_ask"
         private const val NOTICE = 0x4642
         private const val NOTICED_AFTER_MILLIS = 1_500L
@@ -63,6 +66,9 @@ class ConsentActivity : Activity() {
         /** The question reached the screen. */
         @Volatile
         private var shown = false
+
+        /** On the main thread. */
+        private var now = WeakReference<ConsentActivity>(null)
 
         /**
          * Android lets an app that isn't open show a window only when it has a
@@ -77,8 +83,14 @@ class ConsentActivity : Activity() {
             main.postDelayed({ if (!shown) notify(context, intent) }, this, NOTICED_AFTER_MILLIS)
         }
 
-        /** Answered, or given up on. */
+        /** Answered, or given up on. A yes to a question nobody waits for would do nothing. */
         fun over(context: Context) {
+            main.post {
+                now.get()?.run {
+                    finishActivity(QUESTION)
+                    finish()
+                }
+            }
             main.removeCallbacksAndMessages(this)
             context.getSystemService(NotificationManager::class.java).cancel(NOTICE)
         }

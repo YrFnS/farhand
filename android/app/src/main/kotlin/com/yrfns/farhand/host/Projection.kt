@@ -93,10 +93,7 @@ internal class Projection private constructor(private val context: Context) {
             // From here on `started` says no. It may have said yes just now.
             synchronized(this) { answer = null }
             val late = if (waiting.isCompletedExceptionally) null else waiting.getNow(null)
-            return late ?: throw BackendException(
-                Kind.NotAllowed,
-                "Nobody answered on the phone. Look at it and allow screen sharing.",
-            )
+            return late ?: throw BackendException(Kind.NotAllowed, if (locked()) BEHIND_LOCK else NO_ANSWER)
         } catch (e: ExecutionException) {
             throw e.cause as? BackendException ?: cant(e.cause)
         } finally {
@@ -127,6 +124,8 @@ internal class Projection private constructor(private val context: Context) {
     @Synchronized
     fun started(projection: MediaProjection): Boolean = answer?.complete(projection) ?: false
 
+    private fun locked() = context.getSystemService(KeyguardManager::class.java).isKeyguardLocked
+
     private val linger = Runnable {
         synchronized(this) {
             if (users <= 0) share?.let { end(it, BackendException(Kind.Lost, "The share is over.")) }
@@ -150,12 +149,12 @@ internal class Projection private constructor(private val context: Context) {
     private inner class Stopped(private val which: Share) : MediaProjection.Callback() {
         override fun onStop() {
             if (which.ended != null) return
-            val locked = context.getSystemService(KeyguardManager::class.java).isKeyguardLocked
-            val why = if (locked) {
-                BackendException(Kind.Lost, LOCKED)
+            val why = if (locked()) {
+                // Not "lost": asking again at once would wake the phone that was just locked.
+                BackendException(Kind.NotAllowed, LOCKED)
             } else {
                 kept = null
-                BackendException(Kind.NotAllowed, "Screen sharing was stopped on the phone.")
+                BackendException(Kind.NotAllowed, STOPPED)
             }
             end(which, why)
         }
@@ -164,6 +163,11 @@ internal class Projection private constructor(private val context: Context) {
     companion object {
         private const val PATIENCE_SECONDS = 60L
         private const val LINGER_MILLIS = 10_000L
+        private const val NO_ANSWER = "Nobody answered on the phone. Look at it and allow screen sharing."
+        private const val BEHIND_LOCK = "The phone is locked, and Android's question waits behind the lock. " +
+            "Unlock it and connect again. After farhand's setup from a PC nobody is asked."
+        private const val STOPPED = "Screen sharing was stopped on the phone, or another app there began to " +
+            "share or record the screen. Android lets one do it at a time."
         private const val LOCKED = "Android stopped sharing the screen when the phone locked. " +
             "Unlock it and connect again. After farhand's setup from a PC this no longer happens."
 
