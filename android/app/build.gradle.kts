@@ -120,16 +120,20 @@ abstract class BuildRust @Inject constructor(private val exec: ExecOperations) :
             environment("AR_$lower", tools.resolve("llvm-ar$exe").path)
             environment("CFLAGS_$lower", clangTarget)
             environment("CXXFLAGS_$lower", clangTarget)
+            // For every crate and not only ours: cargo also links iroh-relay by itself.
+            environment(
+                "CARGO_ENCODED_RUSTFLAGS",
+                listOf(
+                    "-Clink-arg=$clangTarget",
+                    // Phones with 16 KB pages load nothing that is packed tighter.
+                    "-Clink-arg=-Wl,-z,max-page-size=16384",
+                ).joinToString("\u001f"),
+            )
             val command = mutableListOf(
                 rustTool("cargo", exe), "rustc", "--locked", "-p", "farhand-android", "--lib",
                 "--crate-type", "cdylib", "--target", target, "--target-dir", targetDir.path,
             )
             if (release.get()) command += "--release"
-            command += listOf(
-                "--", "-Clink-arg=$clangTarget",
-                // Phones with 16 KB pages load nothing that is packed tighter.
-                "-Clink-arg=-Wl,-z,max-page-size=16384",
-            )
             commandLine(command)
         }
     }
