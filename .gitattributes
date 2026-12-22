@@ -1,0 +1,4 @@
+# The phone's and Linux's shells stop at the line ends that Git on Windows writes.
+*.sh text eol=lf
+gradlew text eol=lf
+*.bat text eol=crlf
