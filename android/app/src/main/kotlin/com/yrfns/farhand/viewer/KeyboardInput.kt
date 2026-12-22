@@ -10,9 +10,9 @@ import android.view.inputmethod.InputConnection
 import android.view.inputmethod.InputMethodManager
 import com.yrfns.farhand.input.RemoteInputConnection
 import com.yrfns.farhand.input.StickyKeys
-import com.yrfns.farhand.input.Typing
 import com.yrfns.farhand.input.TypingTarget
 import com.yrfns.farhand.input.Usage
+import com.yrfns.farhand.input.Writers
 import com.yrfns.farhand.input.usageOf
 
 /**
@@ -26,9 +26,8 @@ class KeyboardInput(
     /** The word that isn't finished yet, to show it on this phone. */
     private val unfinished: (String) -> Unit,
 ) : View(context), TypingTarget {
-    private val typing = Typing(this)
+    private val writers = Writers(this)
     private val held = mutableSetOf<Int>()
-    private var connection: RemoteInputConnection? = null
 
     /** The phone's keyboard is wanted. Without this Android would bring it up by itself. */
     var writing = false
@@ -56,19 +55,14 @@ class KeyboardInput(
             InputType.TYPE_TEXT_FLAG_MULTI_LINE
         info.imeOptions = EditorInfo.IME_ACTION_NONE or EditorInfo.IME_FLAG_NO_FULLSCREEN or
             EditorInfo.IME_FLAG_NO_EXTRACT_UI or EditorInfo.IME_FLAG_NO_PERSONALIZED_LEARNING
-        // Android also comes here by itself, as when another window was in front. An unfinished
-        // word stays where it was typed then, like in any text field.
-        connection?.replaced()
-        typing.finish()
-        typing.forget()
-        unfinished("")
         info.initialSelStart = 0
         info.initialSelEnd = 0
-        return RemoteInputConnection(this, typing, this) { unfinished(typing.composing) }.also { connection = it }
+        return RemoteInputConnection(this, writers, this) { unfinished(writers.typing.composing) }
     }
 
     /** Sends what isn't finished and starts anew: the cursor over there went elsewhere. */
     fun startOver() {
+        val typing = writers.typing
         if (typing.text.isEmpty()) return
         typing.finish()
         typing.forget()

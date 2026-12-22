@@ -14,28 +14,29 @@ import android.view.inputmethod.SurroundingText
 import android.view.inputmethod.TextAttribute
 
 /**
- * The phone's keyboard, typing into [Typing] in place of a text field. The view under it has no
+ * The phone's keyboard, typing into a [Typing] of its own in place of a text field. The view under it has no
  * text of its own, so everything a keyboard may ask is answered from there.
  */
 class RemoteInputConnection(
     private val view: View,
-    private val typing: Typing,
+    private val writers: Writers,
     private val target: TypingTarget,
     private val changed: () -> Unit,
 ) : BaseInputConnection(view, true) {
     private val manager = view.context.getSystemService(InputMethodManager::class.java)
+    private val typing = writers.connect()
     private var batches = 0
-
-    /** False once another connection writes into [typing]. Android closes the old one only then. */
-    private var current = true
+    private var closed = false
 
     /** Never used: what would write into it is answered below. */
     private val nothing = Editable.Factory.getInstance().newEditable("")
 
     override fun getEditable(): Editable = nothing
 
-    fun replaced() {
-        current = false
+    /** Another connection has this one's place by now, or none has. */
+    override fun closeConnection() {
+        closed = true
+        super.closeConnection()
     }
 
     override fun beginBatchEdit(): Boolean {
@@ -65,7 +66,12 @@ class RemoteInputConnection(
     override fun setComposingRegion(start: Int, end: Int, textAttribute: TextAttribute?) =
         setComposingRegion(start, end)
 
-    override fun finishComposingText() = edit { finish() }
+    /** Android calls this at the end too, when this one doesn't write any more. */
+    override fun finishComposingText(): Boolean {
+        typing.finish()
+        if (batches == 0) tell()
+        return true
+    }
 
     override fun deleteSurroundingText(beforeLength: Int, afterLength: Int) = edit {
         delete(beforeLength)
@@ -137,7 +143,6 @@ class RemoteInputConnection(
     }
 
     private fun press(usage: Int) {
-        if (!current) return
         edit { finish() }
         typing.forget()
         target.key(usage)
@@ -146,7 +151,7 @@ class RemoteInputConnection(
 
     /** Runs an edit, and starts the keyboard afresh when a shortcut took its letters away. */
     private fun edit(change: Typing.() -> Unit): Boolean {
-        if (!current) return false
+        writers.writes(typing)
         val before = typing.shortcuts
         typing.change()
         // Only then: a new start makes keyboards finish their word, which comes through here too.
@@ -158,7 +163,7 @@ class RemoteInputConnection(
     private fun tell() {
         val end = typing.text.length
         val from = typing.composingFrom
-        manager.updateSelection(view, end, end, from ?: -1, if (from == null) -1 else end)
+        if (!closed) manager.updateSelection(view, end, end, from ?: -1, if (from == null) -1 else end)
         changed()
     }
 

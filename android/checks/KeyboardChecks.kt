@@ -6,6 +6,7 @@ import com.yrfns.farhand.input.StickyKeys
 import com.yrfns.farhand.input.Typing
 import com.yrfns.farhand.input.TypingTarget
 import com.yrfns.farhand.input.Usage
+import com.yrfns.farhand.input.Writers
 import com.yrfns.farhand.input.keyFor
 import com.yrfns.farhand.input.usageOf
 import java.io.File
@@ -15,6 +16,7 @@ fun main() {
     keyTable()
     stickyKeys()
     typing()
+    connections()
     finish()
 }
 
@@ -262,5 +264,37 @@ private fun typing() {
             typing.finish()
             same(mine, field.text)
         }
+    }
+}
+
+private fun connections() {
+    check("a connection that Android asks for and drops changes nothing") {
+        val field = Field()
+        val writers = Writers(field)
+        val used = writers.connect()
+        fun write(act: Typing.() -> Unit) {
+            writers.writes(used)
+            used.act()
+        }
+        write { commit("a ") }
+        write { compose("wo") }
+        writers.connect()
+        write { compose("wor") }
+        write { commit("word") }
+        same("a word", field.text)
+        same(used, writers.typing)
+    }
+    check("a new connection starts behind the word that the old one left") {
+        val field = Field()
+        val writers = Writers(field)
+        val old = writers.connect()
+        writers.writes(old)
+        old.compose("wor")
+        val new = writers.connect()
+        writers.writes(new)
+        new.commit("ld")
+        old.finish()
+        same("world", field.text)
+        same("ld", writers.typing.text)
     }
 }
