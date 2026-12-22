@@ -55,6 +55,8 @@ abstract class FarhandActivity : Activity(), Approvals.Asker {
         super.onCreate(savedInstanceState)
         // Android 15 does this by itself. Older ones need to be told, to look the same.
         window.setDecorFitsSystemWindows(false)
+        // Another app could paint its own words over a switch or a question to get a tap.
+        window.setHideOverlayWindows(true)
         root = FrameLayout(this)
         frame = FrameLayout(this).apply { addView(root) }
         setContentView(frame)
