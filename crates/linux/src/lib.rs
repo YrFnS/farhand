@@ -1,5 +1,5 @@
-//! What a Hyprland desktop offers farhand: its screens, and a pointer and a
-//! keyboard of our own. Sway shares the same
+//! What a Hyprland desktop offers farhand: its screens, a pointer and a
+//! keyboard of our own, and its clipboard. Sway shares the same
 //! protocols and stands in for it in the tests.
 //!
 //! Everything goes through [`LinuxDesktop`]. On other systems this crate is
@@ -7,6 +7,7 @@
 #![cfg(target_os = "linux")]
 
 mod capture;
+mod clipboard;
 mod desktop;
 mod hyprland;
 mod input;
@@ -18,5 +19,6 @@ mod testing;
 mod wire;
 
 pub use capture::Capture;
+pub use clipboard::LinuxClipboard;
 pub use desktop::LinuxDesktop;
 pub use input::LinuxInput;

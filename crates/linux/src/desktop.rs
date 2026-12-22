@@ -1,9 +1,10 @@
-use std::sync::Arc;
+use std::sync::{Arc, Mutex, PoisonError};
 
 use farhand_platform::{CaptureOptions, Result};
 use farhand_proto::Screen;
 
 use crate::capture::Capture;
+use crate::clipboard::LinuxClipboard;
 use crate::input::LinuxInput;
 use crate::outputs::Names;
 use crate::place::Place;
@@ -13,6 +14,7 @@ use crate::screens;
 pub struct LinuxDesktop {
     place: Place,
     names: Arc<Names>,
+    clipboard: Mutex<Option<Arc<LinuxClipboard>>>,
 }
 
 impl LinuxDesktop {
@@ -25,6 +27,7 @@ impl LinuxDesktop {
         Self {
             place,
             names: Arc::default(),
+            clipboard: Mutex::new(None),
         }
     }
 
@@ -42,5 +45,19 @@ impl LinuxDesktop {
 
     pub fn open_input(&self) -> Result<LinuxInput> {
         LinuxInput::open(&self.place, self.names.clone())
+    }
+
+    /// The same one each time, unless the desktop closed it.
+    pub fn clipboard(&self) -> Result<Arc<LinuxClipboard>> {
+        let mut known = self
+            .clipboard
+            .lock()
+            .unwrap_or_else(PoisonError::into_inner);
+        if let Some(clipboard) = known.as_ref().filter(|clipboard| clipboard.is_open()) {
+            return Ok(clipboard.clone());
+        }
+        let new = Arc::new(LinuxClipboard::open(&self.place)?);
+        *known = Some(new.clone());
+        Ok(new)
     }
 }
