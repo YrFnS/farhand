@@ -48,7 +48,7 @@ java_version() { "$1/java" -version 2>&1 | sed -n 's/.* version "\([0-9]*\).*/\1
 check_tools() {
     local java ndk missing=0
     PATH=$PATH:${CARGO_HOME:-$HOME/.cargo}/bin
-    ndk=$(sed -n 's/^val ndk = "\(.*\)"/\1/p' "$repo/android/app/build.gradle.kts")
+    ndk=$(sed -n 's/^val newestNdk = "\(.*\)"/\1/p' "$repo/android/app/build.gradle.kts")
 
     java=$(first_with java "${JAVA_HOME:+$JAVA_HOME/bin}" "$(dirname "$(command -v java || echo /)")" \
         /opt/android-studio/jbr/bin "$HOME/android-studio/jbr/bin")

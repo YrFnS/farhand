@@ -52,7 +52,7 @@ function Get-Adb([string]$Sdk) {
 function Assert-Tools([string]$Sdk) {
     $missing = @()
     $gradle = Get-Content -Raw (Join-Path $repo 'android\app\build.gradle.kts')
-    $ndk = [regex]::Match($gradle, 'val ndk = "([^"]+)"').Groups[1].Value
+    $ndk = [regex]::Match($gradle, 'val newestNdk = "([^"]+)"').Groups[1].Value
 
     # The one inside Android Studio will do.
     $onPath = Get-Command java.exe -ErrorAction SilentlyContinue
