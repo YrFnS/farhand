@@ -3,6 +3,7 @@ package com.yrfns.farhand.viewer
 import android.content.Context
 import android.graphics.Rect
 import android.view.Gravity
+import android.view.InputDevice
 import android.view.MotionEvent
 import android.view.SurfaceHolder
 import android.view.SurfaceView
@@ -60,6 +61,12 @@ class Stage(context: Context, private val surface: (SurfaceHolder?) -> Unit) : F
         picture.translationY = view.top
         picture.scaleX = view.zoom
         picture.scaleY = view.zoom
+    }
+
+    override fun onAttachedToWindow() {
+        super.onAttachedToWindow()
+        // Fingers, pens and mice come at once and not in step with this phone's screen.
+        requestUnbufferedDispatch(InputDevice.SOURCE_CLASS_POINTER)
     }
 
     override fun onSizeChanged(width: Int, height: Int, oldWidth: Int, oldHeight: Int) {
