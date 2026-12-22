@@ -13,6 +13,7 @@ use winit::window::{CursorGrabMode, Fullscreen, Window};
 use super::overlay::Overlay;
 use super::paint::{Painter, Place};
 use super::session::Session;
+use super::twins::Twins;
 use crate::backoff::Backoff;
 use crate::input::router::{Local, Router};
 use crate::input::view::View;
@@ -303,14 +304,18 @@ impl Screen {
             return;
         }
         if on {
-            let taken = self
-                .window
-                .set_cursor_grab(CursorGrabMode::Locked)
-                .or_else(|_| self.window.set_cursor_grab(CursorGrabMode::Confined));
-            if taken.is_err() {
+            let locked = self.window.set_cursor_grab(CursorGrabMode::Locked).is_ok();
+            if !locked
+                && self
+                    .window
+                    .set_cursor_grab(CursorGrabMode::Confined)
+                    .is_err()
+            {
                 self.toast("This desktop doesn't let farhand keep the pointer.");
                 return;
             }
+            let x11 = cfg!(target_os = "linux") && !locked;
+            self.mouse.twins = x11.then(Twins::default);
             self.toast("Game mouse is on. Ctrl+Alt+Shift+M turns it off.");
         } else {
             // Letting go can't fail in a way that anyone could act on.

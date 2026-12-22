@@ -126,8 +126,12 @@ impl Viewers {
     }
 
     pub fn mouse_motion(&mut self, delta: (f64, f64)) {
-        let locked = self.open.values().find(|screen| screen.mouse.locked);
-        if let Some(screen) = locked {
+        let mut open = self.open.values_mut();
+        if let Some(screen) = open.find(|screen| screen.mouse.locked) {
+            let twins = &mut screen.mouse.twins;
+            if twins.as_mut().is_some_and(|twins| twins.again(delta)) {
+                return;
+            }
             screen.send(InputEvent::PointerBy {
                 dx: delta.0 as f32,
                 dy: delta.1 as f32,
