@@ -23,30 +23,34 @@ of the last ones. Late pictures are never encoded, so none queue up.
 
 As of December 22, 2026. Nothing here has run on a real phone, a real Windows
 PC, Hyprland or a graphics card. "Sway" is a headless desktop with the same
-protocols as Hyprland, and "JVM" is the phone's Kotlin on a PC.
+protocols as Hyprland, "JVM" is the phone's Kotlin on a PC, and "emulator" is
+Android 13 on a PC, without a graphics card or a video chip.
 
 | Part | Linux | Windows | Android |
 | --- | --- | --- | --- |
-| Pairing, sessions, rights | runs | stand-in (Wine) | stand-in (JVM) |
-| Screen capture | stand-in (Sway, main memory) | compiles | compiles |
+| Pairing, sessions, rights | runs | stand-in (Wine) | stand-in (emulator) |
+| Screen capture | stand-in (Sway, main memory) | compiles | stand-in (emulator) |
 | Capture kept on the graphics card | compiles | compiles | compiles |
 | Encoding and decoding on the processor | runs | stand-in (Wine) | none |
 | Encoding and decoding on the graphics card | compiles | compiles | compiles |
 | Mouse and keyboard | stand-in (Sway) | stand-in (Wine) | compiles |
-| Touch | as the mouse | compiles | compiles |
+| Touch | as the mouse | compiles | stand-in (emulator) |
 | Clipboard | stand-in (Sway) | stand-in (Wine) | compiles |
-| Files | runs | stand-in (Wine) | stand-in (JVM) |
-| Sound | runs | compiles | compiles |
-| App windows, viewer | stand-in (Sway) | stand-in (Wine) | compiles |
-| Sign and stop while controlled | stand-in (Sway) | stand-in (Wine) | compiles |
+| Files | runs | stand-in (Wine) | stand-in (emulator), to the phone |
+| Sound | runs | compiles | stand-in (emulator), never listened to |
+| App windows, viewer | stand-in (Sway) | stand-in (Wine) | stand-in (emulator), viewer compiles |
+| Sign and stop while controlled | stand-in (Sway) | stand-in (Wine) | sign: stand-in (emulator), stop: compiles |
 | Start by itself | compiles | stand-in (Wine) | compiles |
 | Own relay | runs | compiles | compiles |
 | Wake on LAN | runs, packet only | stand-in (Wine) | compiles |
 | Lock screen and admin prompts | none | none | see below |
 | Install script | runs, on Ubuntu | unbuilt | stand-in |
 
-The Android app has never been built by Gradle: `android/app/build.gradle.kts` is
-**unbuilt**, and its resources were linked only against Android 6's.
+Gradle builds the Android app and the phase 0 app on Linux, and lint finds no
+errors. On an emulated Android 13 farhand paired by its QR code and showed its
+screen with the helper and without. On an emulated Android 17, which had no
+network, it started and took its setup, and phase 0 captured and touched. The
+emulator is far too slow to say anything about speed.
 
 Speed, measured on Sway with software codecs on four shared cores, from a key
 at the viewer to the changed picture there: 47 ms typical and 54 ms for the

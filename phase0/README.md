@@ -100,4 +100,4 @@ It removes the app, its accessibility entry and the helper.
 - Windows side: built with the GNU toolchain. Window, clicks and connection ran under Wine with a stand-in for
   ffmpeg, so Windows capture and NVENC have never run.
 - Phone side: compiled against Android's API list, and its network and timing code ran against the PC program.
-  The app itself has never been built with Gradle or run on a phone.
+  Built with Gradle, its capture and touch tests ran on emulated Android 13 and 17. It has never run on a phone.
