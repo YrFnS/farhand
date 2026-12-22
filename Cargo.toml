@@ -2,6 +2,7 @@
 resolver = "3"
 members = [
     "crates/core",
+    "crates/media",
     "crates/platform",
     "crates/proto",
 ]
@@ -23,8 +24,11 @@ bytes = "1.12"
 # base64url for the pairing link; iroh already brings it.
 data-encoding = "2.11"
 farhand-core = { path = "crates/core" }
+farhand-media = { path = "crates/media" }
 farhand-platform = { path = "crates/platform" }
 farhand-proto = { path = "crates/proto" }
+# Encoding and decoding: the raw FFmpeg API, which graphics card frames need.
+ffmpeg-sys-next = { version = "9.1", default-features = false, features = ["avcodec", "swscale"] }
 # How much room a disk has left. std can't say, and core has no unsafe code.
 fs4 = { version = "1.1", default-features = false }
 # The system's random source, for the private key and the pairing secrets.
@@ -51,6 +55,8 @@ thiserror = "2.0"
 tokio = { version = "1.55", features = ["io-util", "macros", "rt-multi-thread", "sync", "time"] }
 # Its cancellation tokens.
 tokio-util = "0.7"
+# Direct3D 11, to hand captured textures to the encoder without a copy.
+windows = { version = "0.101", default-features = false, features = ["std"] }
 
 [workspace.lints.rust]
 unsafe_op_in_unsafe_fn = "deny"
