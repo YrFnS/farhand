@@ -45,6 +45,8 @@ getrandom = "0.4"
 if-addrs = "0.15"
 # QUIC between public keys, over the home network, VPNs or a relay.
 iroh = { version = "1.7", default-features = false, features = ["portmapper", "tls-ring-ml-kem"] }
+# iroh's own relay server, for tests against a real one.
+iroh-relay = { version = "1.7", default-features = false, features = ["server", "test-utils"] }
 # Kotlin and Rust calling each other. 0.22 checks exceptions and frames itself.
 jni = "0.22"
 # Finds devices on the home network. It speaks standard mDNS on every
@@ -97,6 +99,9 @@ windows = { version = "0.101", default-features = false, features = [
     "Win32_Graphics_Dxgi_Common",
     "Win32_Graphics_Gdi",
     "Win32_Media_Audio",
+    "Win32_NetworkManagement_IpHelper",
+    "Win32_NetworkManagement_Ndis",
+    "Win32_Networking_WinSock",
     "Win32_Security",
     "Win32_System_Com",
     "Win32_System_Com_StructuredStorage",
@@ -142,3 +147,4 @@ lto = true
 strip = true
 # panic stays "unwind": the guards that release held keys and buttons run
 # during unwinding.
+

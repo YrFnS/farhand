@@ -28,4 +28,9 @@ tokio.workspace = true
 tokio-util.workspace = true
 
 [dev-dependencies]
+iroh-relay.workspace = true
 tempfile.workspace = true
+
+# Puts a device into a made-up network of its own.
+[target.'cfg(target_os = "linux")'.dev-dependencies]
+rustix = { workspace = true, features = ["thread"] }

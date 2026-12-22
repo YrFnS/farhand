@@ -14,6 +14,7 @@ farhand-proto.workspace = true
 
 [target.'cfg(target_os = "linux")'.dependencies]
 gbm.workspace = true
+if-addrs.workspace = true
 memmap2.workspace = true
 pipewire.workspace = true
 rustix.workspace = true

@@ -9,6 +9,7 @@ use farhand_platform::{
 };
 use farhand_proto::{
     AudioParams, ClipboardContent, Codec, InputEvent, Screen, ScreenId, VideoParams, VideoRequest,
+    WakeTarget,
 };
 
 use super::log::Log;
@@ -36,6 +37,7 @@ pub(super) struct FakeSystem {
     pub clipboard: Arc<FakeClipboard>,
     /// Input gets lost once, as when a desktop switches.
     pub lose_input: Arc<AtomicBool>,
+    pub wake: Mutex<Vec<WakeTarget>>,
 }
 
 /// The knobs of the made-up camera.
@@ -68,6 +70,7 @@ impl FakeSystem {
                 broken: AtomicBool::new(false),
             }),
             lose_input: Arc::new(AtomicBool::new(false)),
+            wake: Mutex::new(Vec::new()),
             log,
         }
     }
@@ -125,6 +128,10 @@ impl HostBackend for FakeSystem {
 
     fn clipboard(&self) -> Option<Arc<dyn Clipboard>> {
         Some(Arc::clone(&self.clipboard) as Arc<dyn Clipboard>)
+    }
+
+    fn wake_targets(&self) -> Vec<WakeTarget> {
+        lock(&self.wake).clone()
     }
 }
 

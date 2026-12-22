@@ -17,7 +17,7 @@ use crate::shared::Shared;
 use crate::util::{clean_name, lock};
 use crate::video::receive::VideoIn;
 use crate::wire::{self, Close, frame, read_message, write_bytes, write_message};
-use crate::{Error, Result, Role, ViewerEvents, audio, sync};
+use crate::{Error, Result, Role, ViewerEvents, audio, reach, sync};
 
 /// Two pictures' streams while one replaces the other, the same for sound,
 /// and copies.
@@ -140,7 +140,8 @@ impl Viewer {
                 | HostMessage::Audio(_)
                 | HostMessage::AudioStopped { .. }
                 | HostMessage::Pong { .. }
-                | HostMessage::Refused { .. },
+                | HostMessage::Refused { .. }
+                | HostMessage::Reach(_),
             )
             | Err(FrameError::TooLarge(_) | FrameError::Malformed(_)) => Err(EndReason::Failed),
         }
@@ -176,6 +177,7 @@ impl Viewer {
             reason = streams::two_way(&self.shared, session) => reason,
             reason = self.measure(session) => reason,
             reason = sync::send(&self.shared, session) => reason,
+            reason = reach::tell(&self.shared, &self.handle.control, ViewerMessage::Reach) => reason,
             reason = super::remember_later(&self.shared, session) => reason,
         };
         session.end(reason);
@@ -220,6 +222,10 @@ impl Viewer {
                 }
                 HostMessage::Refused { reason } => Call::Refused(reason),
                 HostMessage::End(reason) => return reason,
+                HostMessage::Reach(told) => {
+                    reach::heard(&self.shared, session.device, told);
+                    continue;
+                }
             };
             self.calls.send(call).await;
         }

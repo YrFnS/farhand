@@ -1,3 +1,4 @@
+use crate::reach::MOST_RELAYS;
 use crate::util::MAX_NAME;
 use crate::{Error, RelayMode, Result, Settings};
 
@@ -42,6 +43,7 @@ impl Settings {
         match &self.relay {
             RelayMode::Off | RelayMode::Public => Ok(()),
             RelayMode::Own(urls) if urls.is_empty() => no("add the address of a relay"),
+            RelayMode::Own(urls) if urls.len() > MOST_RELAYS => no("4 relays are the most"),
             RelayMode::Own(urls) => urls.iter().try_for_each(|url| relay_url(url).map(drop)),
         }
     }
@@ -51,6 +53,10 @@ pub(crate) fn relay_url(text: &str) -> Result<iroh::RelayUrl> {
     text.parse::<iroh::RelayUrl>()
         .ok()
         .filter(|url| matches!(url.scheme(), "https" | "http") && url.host_str().is_some())
+        // Only the host and the port count. The rest is a mistake, and a
+        // password in there would be told to every paired device.
+        .filter(|url| url.path() == "/" && url.query().is_none() && url.fragment().is_none())
+        .filter(|url| url.username().is_empty() && url.password().is_none())
         .ok_or_else(|| {
             Error::BadSetting(format!(
                 "\"{text}\" isn't a relay's address, which looks like https://relay.example.org"

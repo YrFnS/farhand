@@ -4,6 +4,7 @@ use farhand_platform::HostBackend;
 use farhand_proto::{DeviceId, DeviceInfo, Platform};
 use iroh::Endpoint;
 use tokio::runtime::Handle;
+use tokio::sync::watch;
 use tokio_util::sync::CancellationToken;
 use tokio_util::task::TaskTracker;
 
@@ -26,8 +27,9 @@ pub(crate) struct Shared {
     pub clock: Clock,
     pub store: Arc<Store>,
     pub endpoint: Endpoint,
+    /// The relays in use. Turning them on or off waits for a restart.
+    pub relay: watch::Sender<RelayMode>,
     /// What the network was started with. A change waits for a restart.
-    pub relay: RelayMode,
     pub port: u16,
     pub backend: Arc<dyn HostBackend>,
     pub events: EventSender,

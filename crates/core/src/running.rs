@@ -4,6 +4,7 @@ use std::sync::Arc;
 use std::time::Duration;
 
 use tokio::runtime::Runtime;
+use tokio::sync::watch;
 use tokio::time::timeout;
 use tokio_util::sync::CancellationToken;
 use tokio_util::task::TaskTracker;
@@ -18,7 +19,7 @@ use crate::shared::Shared;
 use crate::store::Store;
 use crate::sync::Clipboards;
 use crate::transfers::Transfers;
-use crate::{Error, NodeConfig, Result, accept, disk, endpoint, identity};
+use crate::{Error, NodeConfig, Result, accept, disk, endpoint, identity, relays};
 
 pub(crate) struct Running {
     pub shared: Arc<Shared>,
@@ -32,7 +33,7 @@ pub(crate) struct Running {
 const MOMENT: Duration = Duration::from_secs(1);
 
 impl Running {
-    pub(crate) fn start(config: NodeConfig) -> Result<Self> {
+    pub(crate) fn start(config: NodeConfig, adjust: endpoint::Adjust) -> Result<Self> {
         disk::private_dir(&config.data_dir)?;
         let key = identity::load(&config.data_dir)?;
         let id = identity::device_id(&key);
@@ -49,7 +50,7 @@ impl Running {
         let events = EventThread::start(config.events).map_err(no_threads)?;
 
         let (endpoint, nearby) = runtime.block_on(async {
-            let endpoint = endpoint::bind(key, &settings).await?;
+            let endpoint = endpoint::bind(key, &settings, adjust).await?;
             let port = endpoint
                 .bound_sockets()
                 .first()
@@ -67,7 +68,7 @@ impl Running {
             clock: Clock::new(),
             store: Arc::new(store),
             endpoint,
-            relay: settings.relay,
+            relay: watch::Sender::new(settings.relay),
             port: settings.port,
             backend: config.backend,
             events: events.sender(),
@@ -85,6 +86,7 @@ impl Running {
             shared.events.notice(notice);
         }
         shared.spawn(accept::run(Arc::clone(&shared)));
+        shared.spawn(relays::run(Arc::clone(&shared)));
         Ok(Self {
             shared,
             events,

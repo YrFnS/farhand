@@ -13,8 +13,8 @@
 //!   Proof(joiner)                     ------------>  checks it, or counts a
 //!                                                    wrong try and hangs up
 //!   checks it                         <------------  Proof(offerer)
-//!   DeviceInfo                        ------------>  saves the pairing
-//!   saves the pairing                 <------------  DeviceInfo
+//!   DeviceInfo, Reach                 ------------>  saves the pairing
+//!   saves the pairing                 <------------  DeviceInfo, Reach
 //!   closes with `Paired`              ------------>
 //! ```
 //!

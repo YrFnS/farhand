@@ -1,6 +1,6 @@
 use serde::{Deserialize, Serialize};
 
-use crate::{AudioParams, DeviceInfo, Rights, Screen, ScreenId, VideoParams, VideoRequest};
+use crate::{AudioParams, DeviceInfo, Reach, Rights, Screen, ScreenId, VideoParams, VideoRequest};
 
 /// The first message on every stream but the control stream, which is the
 /// first one the viewer opens. The order here is the order of importance:
@@ -45,6 +45,8 @@ pub enum ViewerMessage {
         viewer_us: u64,
     },
     Bye,
+    /// Right after the welcome, and again when it changes.
+    Reach(Reach),
 }
 
 /// Host to viewer, on the control stream.
@@ -80,6 +82,8 @@ pub enum HostMessage {
         reason: String,
     },
     End(EndReason),
+    /// Right after the welcome, and again when it changes.
+    Reach(Reach),
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]

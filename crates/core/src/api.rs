@@ -2,7 +2,7 @@ use std::path::PathBuf;
 
 use farhand_proto::{
     AudioParams, DeviceId, DeviceInfo, EndReason, PacketHeader, Platform, Rights, Screen,
-    VideoParams,
+    VideoParams, WakeTarget,
 };
 use serde::{Deserialize, Serialize};
 
@@ -18,6 +18,13 @@ pub struct PairedDevice {
     pub addresses: Vec<String>,
     /// Seconds since 1970, when it was last connected.
     pub last_seen: Option<u64>,
+    /// The relays it said it waits at.
+    #[serde(default)]
+    pub relays: Vec<String>,
+    /// What `Node::wake` needs. Empty for a device that can't be woken, or
+    /// hasn't said how yet.
+    #[serde(default)]
+    pub wake: Vec<WakeTarget>,
 }
 
 /// A device on the home network that says it runs farhand. Nothing proves
