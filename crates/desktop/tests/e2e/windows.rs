@@ -71,7 +71,7 @@ fn two_pcs_pair_connect_and_forget_through_their_windows() {
     at_viewer.click(906.0, 41.0);
     moment();
     // The field for a link, whether or not a device is nearby.
-    at_viewer.click(500.0, 475.0);
+    at_viewer.click(500.0, 506.0);
     at_viewer.key(Key::CONTROL_LEFT, true);
     at_viewer.tap(Key::V);
     at_viewer.key(Key::CONTROL_LEFT, false);
