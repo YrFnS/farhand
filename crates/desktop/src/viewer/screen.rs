@@ -64,6 +64,8 @@ pub struct Screen {
     pub(super) mouse: super::mouse::Mouse,
     pub(super) backoff: Backoff,
     pub(super) retry_at: Option<Instant>,
+    /// The network ended it, nobody else.
+    pub(super) broken: bool,
     pub(super) toast_until: Option<Instant>,
 }
 
@@ -110,6 +112,7 @@ impl Screen {
             mouse: Default::default(),
             backoff: Backoff::default(),
             retry_at: None,
+            broken: false,
             toast_until: None,
         };
         screen.start_ui();

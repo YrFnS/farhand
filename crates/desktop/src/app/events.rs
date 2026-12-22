@@ -35,7 +35,11 @@ impl App {
                 self.offer = None;
                 self.show_offer(Instant::now());
             }
-            Event::DevicesChanged | Event::NearbyChanged => self.show_devices(),
+            Event::DevicesChanged => self.show_devices(),
+            Event::NearbyChanged => {
+                self.show_devices();
+                self.look_for_lost();
+            }
             Event::SessionStarted(status) => {
                 self.sessions.retain(|session| session.id != status.id);
                 self.sessions.push(status);
@@ -62,6 +66,17 @@ impl App {
                 self.show_transfers();
             }
             Event::Notice(text) => self.say(text, true),
+        }
+    }
+
+    /// A device that a viewer waits for may have come back.
+    fn look_for_lost(&mut self) {
+        let Ok(net) = &self.net else {
+            return;
+        };
+        let nearby: Vec<_> = net.nearby().iter().map(|near| near.id).collect();
+        for id in self.viewers.waiting_for(&nearby) {
+            self.viewers.connect(id, net);
         }
     }
 

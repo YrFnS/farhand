@@ -119,6 +119,14 @@ impl Viewers {
         (due, self.open.values().any(Screen::waits))
     }
 
+    /// Those whose device broke off and is among these.
+    pub fn waiting_for(&self, devices: &[DeviceId]) -> Vec<WindowId> {
+        let waiting = self.open.iter().filter(|(_, screen)| {
+            screen.broken && screen.session_id().is_none() && devices.contains(&screen.device)
+        });
+        waiting.map(|(id, _)| *id).collect()
+    }
+
     pub fn draw_overlays(&self) {
         for screen in self.open.values() {
             screen.draw_overlay();

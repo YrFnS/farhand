@@ -8,7 +8,7 @@ pub struct Backoff {
     tries: usize,
 }
 
-const WAITS: [u64; 10] = [1, 2, 3, 5, 10, 15, 30, 30, 60, 60];
+const WAITS: [u64; 14] = [1, 1, 2, 2, 3, 3, 5, 5, 10, 10, 30, 30, 60, 60];
 
 impl Backoff {
     pub fn next(&mut self) -> Option<Duration> {
