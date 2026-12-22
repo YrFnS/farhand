@@ -48,7 +48,10 @@ pub(crate) async fn run(shared: Arc<Shared>) {
         };
         let (task, strikes) = (Arc::clone(&shared), Arc::clone(&strikes));
         shared.spawn(async move {
-            let conn = handshake(incoming).await;
+            let conn = tokio::select! {
+                () = task.stop.cancelled() => return,
+                conn = handshake(incoming) => conn,
+            };
             drop(place);
             let strike = || {
                 if let Some(ip) = address {

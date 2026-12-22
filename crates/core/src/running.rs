@@ -68,6 +68,7 @@ impl Running {
             store: Arc::new(store),
             endpoint,
             relay: settings.relay,
+            port: settings.port,
             backend: config.backend,
             events: events.sender(),
             nearby,

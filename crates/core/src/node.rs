@@ -65,7 +65,7 @@ impl Node {
         if announced(&before) != announced(&now) {
             self.shared.nearby.announce(announced(&now).as_deref());
         }
-        Ok(before.port != now.port || self.shared.relay != now.relay)
+        Ok(self.shared.port != now.port || self.shared.relay != now.relay)
     }
 
     /// Opens pairing, in place of an offer that is still open.

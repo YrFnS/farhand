@@ -28,6 +28,7 @@ pub(crate) struct Shared {
     pub endpoint: Endpoint,
     /// What the network was started with. A change waits for a restart.
     pub relay: RelayMode,
+    pub port: u16,
     pub backend: Arc<dyn HostBackend>,
     pub events: EventSender,
     pub nearby: Nearby,

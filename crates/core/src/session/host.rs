@@ -3,7 +3,7 @@
 use std::sync::Arc;
 
 use farhand_proto::{
-    EndReason, FrameError, HostMessage, PROTOCOL, Rights, StreamKind, ViewerMessage,
+    EndReason, FrameError, HostMessage, PROTOCOL, Rights, Screen, StreamKind, ViewerMessage,
 };
 use iroh::endpoint::{Connection, RecvStream, SendStream};
 use tokio::sync::mpsc;
@@ -95,29 +95,35 @@ async fn enter(
         }
     }
     let rights = *session.rights.borrow();
+    let screens = screens(shared, rights).await;
     let welcome = HostMessage::Welcome {
         protocol: PROTOCOL,
         info: shared.info(),
         rights,
-        screens: screens(shared, rights).await,
+        screens: screens.clone(),
     };
     let _ = send.set_priority(crate::wire::CONTROL_PRIORITY);
     write_message(&mut send, &welcome)
         .await
         .map_err(|_| EndReason::Failed)?;
-    Ok(Entered { send, recv, rights })
+    Ok(Entered {
+        send,
+        recv,
+        rights,
+        screens,
+    })
 }
 
-/// The control stream of a device that was let in, and the rights it was
-/// told of.
+/// The control stream of a device that was let in, and what it was told.
 struct Entered {
     send: SendStream,
     recv: RecvStream,
     rights: Rights,
+    screens: Vec<Screen>,
 }
 
 /// Which screens there are is for those who may see them.
-async fn screens(shared: &Shared, rights: Rights) -> Vec<farhand_proto::Screen> {
+async fn screens(shared: &Shared, rights: Rights) -> Vec<Screen> {
     if !rights.view {
         return Vec::new();
     }
@@ -143,7 +149,7 @@ async fn serve(shared: &Arc<Shared>, session: &Arc<Session>, entered: Entered) -
     // Everything that writes here waits when the network does.
     let (control, messages) = mpsc::channel(64);
     let writer = tokio::spawn(write_control(entered.send, messages));
-    let host = Host::new(shared, session, control);
+    let host = Host::new(shared, session, control, entered.screens);
     crate::endpoint::allow_streams(
         &session.conn,
         ONE_WAY_STREAMS,
@@ -171,6 +177,7 @@ impl Host {
         shared: &Arc<Shared>,
         session: &Arc<Session>,
         control: mpsc::Sender<HostMessage>,
+        screens: Vec<Screen>,
     ) -> Self {
         let line = Line {
             conn: session.conn.clone(),
@@ -186,7 +193,8 @@ impl Host {
             rights: session.rights.subscribe(),
             control: control.clone(),
             line: line.clone(),
-            screens: Vec::new(),
+            screens,
+            shape: None,
         };
         let audio = Arc::new(Wanted::new());
         let audio_thread = AudioThread {

@@ -6,7 +6,7 @@ use std::sync::atomic::Ordering;
 use std::time::{Duration, Instant};
 
 use farhand_platform::{Error, HostBackend, VideoSource};
-use farhand_proto::{HostMessage, Rights, Screen, VideoRequest};
+use farhand_proto::{HostMessage, Rights, Screen, VideoParams, VideoRequest};
 use tokio::sync::{mpsc, watch};
 
 use super::MAX_PICTURE;
@@ -42,6 +42,8 @@ pub(crate) struct VideoThread {
     pub line: Line,
     /// The screens as the viewer knows them.
     pub screens: Vec<Screen>,
+    /// The shape of the last picture.
+    pub shape: Option<VideoParams>,
 }
 
 /// Why a source is no longer read.
@@ -259,14 +261,20 @@ impl VideoThread {
     fn open<'a>(
         &mut self,
         out: &'a mut Option<VideoOut>,
-        params: farhand_proto::VideoParams,
+        params: VideoParams,
         time: Duration,
     ) -> Result<&'a mut VideoOut, SendFailed> {
         if out.is_none() {
             if !self.tell(HostMessage::Video(params)) {
                 return Err(SendFailed::Ended);
             }
-            self.tell_screens();
+            if self
+                .shape
+                .replace(params)
+                .is_some_and(|last| last != params)
+            {
+                self.tell_screens();
+            }
             self.restart_flow();
         }
         match out {

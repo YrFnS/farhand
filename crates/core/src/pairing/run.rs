@@ -45,7 +45,11 @@ pub(crate) async fn answer(shared: &Arc<Shared>, conn: Connection, id: DeviceId)
             paired(shared, device);
             shared.events.send(Event::PairingClosed);
             // The other side hangs up once it has saved the pairing too.
-            let _ = tokio::time::timeout(Duration::from_secs(3), conn.closed()).await;
+            tokio::select! {
+                () = shared.stop.cancelled() => {}
+                _ = conn.closed() => {}
+                () = tokio::time::sleep(Duration::from_secs(3)) => {}
+            }
             Close::Paired.close(&conn);
             return true;
         }

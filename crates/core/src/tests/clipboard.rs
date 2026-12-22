@@ -101,8 +101,10 @@ fn the_right_and_the_setting_hold_on_each_side() {
         turned_down(guard, 2);
         guard.change(|settings| settings.sync_clipboard = true);
     }
-    both_ways("open");
-    eventually(|| got(&host) == [text("viewer open")] && got(&viewer) == [text("host open")]);
+    host.system.clipboard.copy(text("host open"));
+    eventually(|| got(&viewer) == [text("host open")]);
+    viewer.system.clipboard.copy(text("viewer open"));
+    eventually(|| got(&host) == [text("viewer open")]);
 }
 
 #[test]
