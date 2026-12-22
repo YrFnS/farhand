@@ -133,7 +133,7 @@ impl Converter {
             }
             #[cfg(windows)]
             (Feed::D3d11, Pixels::Texture(texture)) => {
-                d3d11::Processor::new(frame, texture, size).map(Self::Texture)
+                d3d11::Processor::new(frame, texture, size, 0).map(Self::Texture)
             }
             #[cfg(windows)]
             (Feed::Qsv, Pixels::Texture(texture)) => {

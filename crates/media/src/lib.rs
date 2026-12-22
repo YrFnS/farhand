@@ -53,6 +53,8 @@ mod vaapi;
 
 #[cfg(test)]
 mod choice_tests;
+#[cfg(all(test, windows))]
+mod d3d11_tests;
 #[cfg(all(test, target_os = "linux"))]
 mod drm_tests;
 #[cfg(test)]

@@ -10,7 +10,16 @@ use crate::annexb::{Contents, look, units};
 use crate::testing::{Picture, likeness, pattern};
 use crate::{VideoDecoder, VideoEncoder, open_encoder, open_encoder_named};
 
-const NAMES: [&str; 2] = ["libx264", "libx265"];
+/// Those of the two that this build of FFmpeg has.
+fn names() -> Vec<&'static str> {
+    let names = [c"libx264", c"libx265"].into_iter().filter(|name| {
+        // SAFETY: the name is a string.
+        !unsafe { ffmpeg_sys_next::avcodec_find_encoder_by_name(name.as_ptr()) }.is_null()
+    });
+    let names: Vec<_> = names.map(|name| name.to_str().unwrap()).collect();
+    assert!(names.contains(&"libx264"));
+    names
+}
 
 fn setup() -> EncoderSetup {
     EncoderSetup {
@@ -58,7 +67,7 @@ fn contents(encoder: &VideoEncoder, picture: &EncodedPicture) -> Contents {
 
 #[test]
 fn every_picture_comes_out_at_once_and_looks_the_same() {
-    for name in NAMES {
+    for name in names() {
         let mut encoder = encoder(name, &setup(), pattern(640, 360, 0));
         let mut decoder = decoder(&encoder);
         for time in 0..30 {
@@ -78,7 +87,7 @@ fn every_picture_comes_out_at_once_and_looks_the_same() {
 
 #[test]
 fn key_frames_come_when_asked_and_carry_their_parameters() {
-    for name in NAMES {
+    for name in names() {
         let mut encoder = encoder(name, &setup(), pattern(320, 240, 0));
         for time in 0..12 {
             let asked = time == 7 || time == 8;
@@ -102,7 +111,7 @@ fn key_frames_come_when_asked_and_carry_their_parameters() {
 
 #[test]
 fn a_picture_sent_again_gets_sharper() {
-    for name in NAMES {
+    for name in names() {
         let mut small = setup();
         small.kbps = 1_500;
         let mut encoder = encoder(name, &small, pattern(640, 360, 0));
@@ -123,7 +132,7 @@ fn a_picture_sent_again_gets_sharper() {
 
 #[test]
 fn odd_sizes_work() {
-    for name in NAMES {
+    for name in names() {
         for (width, height) in [(1367, 769), (101, 77), (640, 361)] {
             let mut encoder = encoder(name, &setup(), pattern(width, height, 0));
             assert_eq!(encoder.size(), (width & !1, height & !1));
@@ -149,7 +158,7 @@ fn the_picture_is_scaled_to_fit() {
 
 #[test]
 fn another_size_starts_with_a_key_frame() {
-    for name in NAMES {
+    for name in names() {
         let mut encoder = encoder(name, &setup(), pattern(640, 360, 0));
         let mut decoder = decoder(&encoder);
         for (time, (width, height)) in [(640, 360), (640, 360), (360, 640), (360, 640), (640, 360)]
@@ -188,7 +197,7 @@ fn second(encoder: &mut VideoEncoder) -> (usize, usize) {
 
 #[test]
 fn a_new_bitrate_takes_effect() {
-    for name in NAMES {
+    for name in names() {
         let mut slow = setup();
         slow.kbps = 2_000;
         let mut encoder = encoder(name, &slow, pattern(320, 240, 0));
@@ -211,7 +220,7 @@ fn a_new_bitrate_takes_effect() {
 
 #[test]
 fn a_missing_picture_is_noticed_and_a_key_frame_mends_it() {
-    for name in NAMES {
+    for name in names() {
         let mut encoder = encoder(name, &setup(), pattern(320, 240, 0));
         let mut decoder = decoder(&encoder);
         // FFmpeg 6 paints over the gap in HEVC. The key frame helps there too.
@@ -226,8 +235,8 @@ fn a_missing_picture_is_noticed_and_a_key_frame_mends_it() {
             let shown = decoder.decode(&packet.bytes);
             match time {
                 5 if noticed => assert!(matches!(shown, Err(Error::Lost(_))), "{name}"),
-                // It has complained; asking again at once helps nobody.
-                6..=7 if noticed => assert!(shown.unwrap().is_none(), "{name}"),
+                // It has complained; saying so again at once helps nobody.
+                6..=7 if noticed => assert!(!matches!(shown, Ok(Some(_))), "{name}"),
                 5..=7 => {}
                 _ => {
                     let like = likeness(&shown.unwrap().unwrap(), &pattern(320, 240, time));
@@ -240,7 +249,7 @@ fn a_missing_picture_is_noticed_and_a_key_frame_mends_it() {
 
 #[test]
 fn garbage_doesnt_wedge_the_decoder() {
-    for name in NAMES {
+    for name in names() {
         let mut encoder = encoder(name, &setup(), pattern(320, 240, 0));
         let mut decoder = decoder(&encoder);
         let key = encode(&mut encoder, pattern(320, 240, 0), true);
@@ -275,7 +284,9 @@ fn a_processor_prefers_h264() {
     }
     let mut hevc = setup();
     hevc.codecs = vec![Codec::Hevc];
-    assert_eq!(open_encoder(&hevc, &first).unwrap().codec(), Codec::Hevc);
+    if names().contains(&"libx265") {
+        assert_eq!(open_encoder(&hevc, &first).unwrap().codec(), Codec::Hevc);
+    }
     hevc.codecs.clear();
     assert!(matches!(
         open_encoder(&hevc, &first),

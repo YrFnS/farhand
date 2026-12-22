@@ -23,10 +23,6 @@ use windows::core::{BOOL, Interface};
 use crate::ff::{AvFrame, BufferRef, check};
 use crate::hardware::{self, Kind};
 
-/// Intel's library wants to know all pictures from the start. This is the
-/// last picture, the next one and what the encoder still holds, twice.
-const PICTURES: c_int = 6;
-
 pub(crate) struct Processor {
     device: ID3D11VideoDevice,
     context: ID3D11VideoContext1,
@@ -65,19 +61,25 @@ fn wrap(texture: &GpuTexture) -> Result<(ID3D11Device, BufferRef)> {
 }
 
 impl Processor {
-    pub fn new(frame: &Frame, texture: &GpuTexture, (width, height): (u32, u32)) -> Result<Self> {
+    /// `count` is how many pictures to make at once. 0 makes them one by one,
+    /// so that each is a texture of its own in every version of FFmpeg.
+    pub fn new(
+        frame: &Frame,
+        texture: &GpuTexture,
+        (width, height): (u32, u32),
+        count: c_int,
+    ) -> Result<Self> {
         let (device, wrapped) = wrap(texture)?;
         let kind = Kind {
             format: ff::AVPixelFormat::AV_PIX_FMT_D3D11,
             content: ff::AVPixelFormat::AV_PIX_FMT_NV12,
             width,
             height,
-            count: PICTURES,
+            count,
         };
         let frames = hardware::frames(&wrapped, &kind, |context| {
             let inner = context.hwctx.cast::<ff::AVD3D11VAFramesContext>();
-            // The video processor draws into it. With this flag FFmpeg makes
-            // each texture on its own, not as slices of one.
+            // The video processor draws into it.
             // SAFETY: for this kind of device `hwctx` is that struct.
             unsafe { (*inner).BindFlags = D3D11_BIND_RENDER_TARGET.0 as u32 };
         })?;
@@ -141,7 +143,12 @@ impl Processor {
         };
         let to = hardware::frame(&self.frames)?;
         // For AV_PIX_FMT_D3D11, `data[0]` is the texture and `data[1]` the
-        // slice, which is 0 here because each texture stands alone.
+        // slice. An output view of the plain kind has only the first slice.
+        if !to.get().data[1].is_null() {
+            return Err(Error::Unsupported(
+                "the pictures aren't on their own".into(),
+            ));
+        }
         let target = to.get().data[0].cast();
         let input_shape = D3D11_VIDEO_PROCESSOR_INPUT_VIEW_DESC {
             FourCC: 0,

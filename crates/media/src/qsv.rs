@@ -14,12 +14,20 @@ pub(crate) struct Processor {
     frames: BufferRef,
 }
 
+/// FFmpeg before 8 describes only pictures that are all made at once. These
+/// are the last one, the next one and what the encoder still holds, twice.
+const PICTURES: c_int = 6;
+
 const MAP: c_int = ff::AV_HWFRAME_MAP_READ as c_int | ff::AV_HWFRAME_MAP_DIRECT as c_int;
 
 impl Processor {
     pub fn new(frame: &Frame, texture: &GpuTexture, size: (u32, u32)) -> Result<Self> {
+        Self::with(frame, texture, size, 0).or_else(|_| Self::with(frame, texture, size, PICTURES))
+    }
+
+    fn with(frame: &Frame, texture: &GpuTexture, size: (u32, u32), count: c_int) -> Result<Self> {
         const DOING: &str = "use Intel's encoder on the screen's graphics card";
-        let inner = d3d11::Processor::new(frame, texture, size)?;
+        let inner = d3d11::Processor::new(frame, texture, size, count)?;
         let textures = inner.frames();
         let mut device = std::ptr::null_mut();
         let mut frames = std::ptr::null_mut();

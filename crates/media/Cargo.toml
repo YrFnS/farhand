@@ -13,9 +13,16 @@ farhand-platform.workspace = true
 farhand-proto.workspace = true
 ffmpeg-sys-next.workspace = true
 
+[target.'cfg(target_os = "linux")'.dependencies]
+ffmpeg-sys-next = { workspace = true, features = ["avfilter"] }
+
 [target.'cfg(windows)'.dependencies]
 windows = { workspace = true, features = [
     "Win32_Foundation",
     "Win32_Graphics_Direct3D11",
     "Win32_Graphics_Dxgi_Common",
 ] }
+
+# The tests make a Direct3D device; the crate itself uses the capture's.
+[target.'cfg(windows)'.dev-dependencies]
+windows = { workspace = true, features = ["Win32_Graphics_Direct3D"] }

@@ -35,8 +35,12 @@ impl OpusSource {
     pub fn new(capture: Box<dyn SoundCapture>, kbps: u32) -> Result<Self> {
         quiet();
         // FFmpeg's own encoder is a stand-in for builds without libopus: it
-        // sounds worse and makes packets of 20 ms.
+        // sounds worse, makes packets of 20 ms and keeps one or two back.
         let encoder = open_encoder(c"libopus", kbps).or_else(|_| open_encoder(c"opus", kbps))?;
+        Self::with(capture, encoder)
+    }
+
+    pub(crate) fn with(capture: Box<dyn SoundCapture>, encoder: Context) -> Result<Self> {
         let length = usize::try_from(encoder.get().frame_size).unwrap_or(0);
         Ok(Self {
             capture,
@@ -248,7 +252,7 @@ unsafe fn append(frame: &ff::AVFrame, samples: &mut Vec<f32>) -> Result<()> {
     Ok(())
 }
 
-fn open_encoder(name: &std::ffi::CStr, kbps: u32) -> Result<Context> {
+pub(crate) fn open_encoder(name: &std::ffi::CStr, kbps: u32) -> Result<Context> {
     // SAFETY: `name` is a string.
     let found = unsafe { ff::avcodec_find_encoder_by_name(name.as_ptr()) };
     if found.is_null() {

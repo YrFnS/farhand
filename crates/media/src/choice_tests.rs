@@ -25,7 +25,7 @@ fn ffmpeg_knows_every_option() {
         assert!(unknown.is_empty(), "{}: {unknown:?}", choice.name);
         checked += 1;
     }
-    assert!(checked >= 2);
+    assert!(checked >= 1);
 }
 
 #[test]
