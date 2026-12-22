@@ -64,8 +64,8 @@ internal class GestureHand(private val context: Context) : Hand {
             SystemKey.QuickSettings -> act(AccessibilityService.GLOBAL_ACTION_QUICK_SETTINGS)
             SystemKey.Lock -> act(AccessibilityService.GLOBAL_ACTION_LOCK_SCREEN)
             SystemKey.Power ->
-                if (Wake.isOn(context)) act(AccessibilityService.GLOBAL_ACTION_LOCK_SCREEN) else Wake.screen(context)
-            SystemKey.Wake -> Wake.screen(context)
+                if (Wake.isOn(context)) act(AccessibilityService.GLOBAL_ACTION_LOCK_SCREEN) else Wake.now(context)
+            SystemKey.Wake -> Wake.now(context)
             // `PhoneInput` turns the volume itself, and Ctrl+Alt+Del is for Windows.
             SystemKey.VolumeUp, SystemKey.VolumeDown, SystemKey.Mute, SystemKey.SecureAttention -> Unit
         }
@@ -101,7 +101,10 @@ internal class GestureHand(private val context: Context) : Hand {
         val going = next.any { it.continues }
         for (stroke in next) gesture.addStroke(describe(stroke, going))
         busy = TouchService.running?.dispatchGesture(gesture.build(), ended, handler) ?: false
-        if (!busy) lost()
+        if (!busy) {
+            HostReport.note("touch", "Android didn't take a gesture")
+            lost()
+        }
     }
 
     private fun describe(stroke: GestureChain.Stroke, going: Boolean): StrokeDescription {
@@ -146,8 +149,17 @@ internal class GestureHand(private val context: Context) : Hand {
 
     private fun service(): TouchService = TouchService.running ?: throw noHand()
 
+    /** An exception on this thread would end the whole app. */
     private fun onThread(work: () -> Unit) {
-        handler.post(work)
+        handler.post {
+            try {
+                work()
+            } catch (e: RuntimeException) {
+                HostReport.note("touch", e)
+                busy = false
+                lost()
+            }
+        }
     }
 
     /** Android refuses a gesture that leaves the screen. */

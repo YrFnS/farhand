@@ -38,6 +38,7 @@ internal class PhoneVideo(
         source.next(timeoutUs)
     } catch (e: BackendException) {
         if (!fromHelper) throw e
+        HostReport.note("the helper's screen", e)
         source.close()
         fromHelper = false
         source = shared()
@@ -73,7 +74,8 @@ internal class PhoneVideo(
         val wire = link.connect(Channel.Video) ?: return shared()
         return try {
             RemoteVideo(wire, request).also { fromHelper = true }
-        } catch (_: BackendException) {
+        } catch (e: BackendException) {
+            HostReport.note("the helper's screen", e)
             wire.close()
             shared()
         }
@@ -91,7 +93,8 @@ internal object PhoneSound {
         link.connect(Channel.Audio)?.let { wire ->
             try {
                 return RemoteAudio(wire)
-            } catch (_: BackendException) {
+            } catch (e: BackendException) {
+                HostReport.note("the helper's sound", e)
                 wire.close()
             }
         }

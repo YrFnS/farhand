@@ -22,12 +22,17 @@ import java.util.concurrent.atomic.AtomicBoolean
  * - [HostSetup]: what the owner can still switch on, and how.
  * - [HostStart]: starting at boot.
  * - [appOpened]: for the clipboard.
+ * - [report]: what to send to whoever mends farhand.
  */
 class PhoneBackend(context: Context) : HostBackend {
     private val context: Context = context.applicationContext
     private val link = HelperLink.of(this.context)
     private val screen = PhoneScreen(this.context)
     private val clipboard = PhoneClipboard(this.context, link)
+
+    init {
+        HostReport.watchCrashes(this.context)
+    }
 
     /** What works now. Cheap enough to ask for whenever a screen is shown. */
     val status: HostStatus
@@ -59,6 +64,9 @@ class PhoneBackend(context: Context) : HostBackend {
     /** Hands on what is on the clipboard now, for a button. Only while farhand is in front. */
     fun sendClipboard(): Boolean = clipboard.sendNow()
 
+    /** Not on the main thread: Android takes a moment to describe its encoders. */
+    fun report(): String = HostReport.text(context, status)
+
     /** Ends the helper until the setup script starts it again. */
     fun stopHelper() = link.quit()
 
@@ -69,15 +77,27 @@ class PhoneBackend(context: Context) : HostBackend {
 
     override fun openVideo(request: VideoRequest): VideoSource {
         val use = begin()
-        val source = use.orEnd { PhoneVideo(context, request, link) }
+        val (source, awake) = use.orEnd("the screen") {
+            val video = PhoneVideo(context, request, link)
+            // Opening it has woken the phone, in most cases. A dark screen gives no picture, and
+            // the viewer would wait for one without a word.
+            try {
+                if (!Wake.isOn(context)) Wake.now(context)
+            } catch (e: BackendException) {
+                video.close()
+                throw e
+            }
+            video to Wake.keepOn(context)
+        }
         return object : VideoSource by source {
-            override fun close() = use.after(source)
+            override fun next(timeoutUs: Long) = noted("the screen") { source.next(timeoutUs) }
+            override fun close() = awake.use { use.after(source) }
         }
     }
 
     override fun openInput(): InputSink {
         val use = begin()
-        val source = use.orEnd { PhoneInput(context, link) }
+        val source = use.orEnd("touch") { PhoneInput(context, link) }
         return object : InputSink by source {
             override fun close() = use.after(source)
         }
@@ -85,8 +105,9 @@ class PhoneBackend(context: Context) : HostBackend {
 
     override fun openAudio(): AudioSource {
         val use = begin()
-        val source = use.orEnd { PhoneSound.open(context, link) }
+        val source = use.orEnd("the sound") { PhoneSound.open(context, link) }
         return object : AudioSource by source {
+            override fun next(timeoutUs: Long) = noted("the sound") { source.next(timeoutUs) }
             override fun close() = use.after(source)
         }
     }
@@ -113,8 +134,8 @@ class PhoneBackend(context: Context) : HostBackend {
     private class Use {
         private val over = AtomicBoolean()
 
-        fun <T> orEnd(open: () -> T): T = try {
-            open()
+        fun <T> orEnd(what: String, open: () -> T): T = try {
+            noted(what, open)
         } catch (e: Exception) {
             end()
             throw e
@@ -130,4 +151,18 @@ class PhoneBackend(context: Context) : HostBackend {
             if (!over.getAndSet(true)) HostNotice.end()
         }
     }
+}
+
+/** Remembers a failure for the report, and puts one that Android didn't explain into words. */
+private inline fun <T> noted(what: String, work: () -> T): T = try {
+    work()
+} catch (e: BackendException) {
+    HostReport.note(what, e)
+    throw e
+} catch (e: RuntimeException) {
+    HostReport.note(what, e)
+    throw BackendException(
+        BackendException.Kind.Failed,
+        "Something went wrong with $what on the phone (${HostReport.describe(e)}).",
+    )
 }

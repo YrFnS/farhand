@@ -34,7 +34,15 @@ internal class CopyButton(private val service: TouchService) {
         val manager = service.getSystemService(WindowManager::class.java)
         val view = object : View(service) {
             override fun onWindowFocusChanged(focused: Boolean) {
-                if (focused) main.post { read(); close() }
+                if (!focused) return
+                main.post {
+                    try {
+                        read()
+                    } catch (e: RuntimeException) {
+                        HostReport.note("the copy button", e)
+                    }
+                    close()
+                }
             }
         }
         val place = WindowManager.LayoutParams(
@@ -48,7 +56,14 @@ internal class CopyButton(private val service: TouchService) {
             PixelFormat.TRANSLUCENT,
         ).apply { gravity = Gravity.TOP or Gravity.START }
         window = view
-        manager.addView(view, place)
+        try {
+            manager.addView(view, place)
+        } catch (e: RuntimeException) {
+            // The service was switched off a moment ago, or this phone allows no such window.
+            HostReport.note("the copy button", e)
+            window = null
+            return
+        }
         main.postDelayed(::close, PATIENCE_MILLIS)
     }
 
@@ -60,7 +75,11 @@ internal class CopyButton(private val service: TouchService) {
     private fun close() {
         val view = window ?: return
         window = null
-        service.getSystemService(WindowManager::class.java).removeView(view)
+        try {
+            service.getSystemService(WindowManager::class.java).removeView(view)
+        } catch (_: IllegalArgumentException) {
+            // Android took it away together with the service.
+        }
     }
 
     internal companion object {
