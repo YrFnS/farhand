@@ -1,0 +1,6 @@
+# Shells and phones stop at a CR, also when the file comes from Windows.
+*.sh text eol=lf
+gradlew text eol=lf
+*.ps1 text eol=crlf
+# As they are, which is with a CR.
+*.bat -text
