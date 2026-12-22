@@ -12,6 +12,8 @@ import com.yrfns.farhand.viewer.fitted
 import com.yrfns.farhand.viewer.opusDelay
 import com.yrfns.farhand.viewer.opusHead
 import com.yrfns.farhand.viewer.panelRate
+import com.yrfns.farhand.viewer.parameterSets
+import java.nio.ByteBuffer
 import kotlin.math.abs
 import kotlin.math.min
 import kotlin.random.Random
@@ -20,6 +22,7 @@ fun main() {
     viewChecks()
     backoffChecks()
     videoChecks()
+    startChecks()
     soundChecks()
     finish()
 }
@@ -168,6 +171,42 @@ private fun videoChecks() {
         same(60f, panelRate(60, listOf(60f)))
         same(144f, panelRate(144, listOf(60f, 120f)))
         same(59.94f, panelRate(60, listOf(59.94f)))
+    }
+}
+
+private fun startChecks() {
+    fun unit(vararg bytes: Int, long: Boolean = true) =
+        (if (long) byteArrayOf(0) else byteArrayOf()) + byteArrayOf(0, 0, 1) + ByteArray(bytes.size) { bytes[it].toByte() }
+    fun sets(codec: Codec, vararg units: ByteArray): List<List<Int>>? {
+        // Not at the start of its buffer, like what the core hands over may be.
+        val all = units.fold(ByteArray(5)) { a, b -> a + b }
+        val data = ByteBuffer.allocateDirect(all.size + 3).put(all).flip().position(5) as ByteBuffer
+        val found = parameterSets(codec, data)
+        same(5, data.position(), "the picture is still whole;")
+        return found?.map { set -> List(set.remaining()) { set.get(it).toInt() and 0xFF } }
+    }
+    val one = listOf(0, 0, 0, 1)
+    check("start: H.264 has its two sets apart, without what is around them") {
+        same(
+            listOf(one + listOf(0x67, 100, 0, 3, 7), one + listOf(0x68, 9)),
+            sets(
+                Codec.H264, unit(0x09, 0x10), unit(0x67, 100, 0, 3, 7), unit(0x68, 9, long = false),
+                unit(0x06, 5, 1, 0x80), unit(0x65, 1, 2, 3),
+            ),
+        )
+    }
+    check("start: HEVC has all three in one, in their order") {
+        same(
+            listOf(one + listOf(0x40, 1, 5) + one + listOf(0x42, 1, 6) + one + listOf(0x44, 1, 7)),
+            sets(Codec.Hevc, unit(0x44, 1, 7), unit(0x40, 1, 5), unit(0x42, 1, 6), unit(0x26, 1, 0, 0)),
+        )
+    }
+    check("start: a key frame that lacks one gives none") {
+        same(null, sets(Codec.H264, unit(0x67, 1), unit(0x65, 1)))
+        same(null, sets(Codec.H264, unit(0x65, 1), unit(0x67, 1), unit(0x68, 1)))
+        same(null, sets(Codec.Hevc, unit(0x42, 1, 6), unit(0x44, 1, 7), unit(0x26, 1)))
+        same(null, sets(Codec.H264))
+        same(null, sets(Codec.H264, byteArrayOf(0, 0, 1)))
     }
 }
 
