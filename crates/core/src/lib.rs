@@ -8,6 +8,8 @@
 #![forbid(unsafe_code)]
 
 mod api;
+#[allow(dead_code, reason = "the session's streams call it")]
+mod clipboard;
 mod error;
 #[allow(dead_code, unused_imports, reason = "the session's streams call it")]
 mod files;
