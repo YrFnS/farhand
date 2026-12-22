@@ -16,6 +16,7 @@ fn ordinary_paths_pass() {
         "COM10",
         "nullable/lpt.txt",
         "日本/🎉.png",
+        "تقرير\u{200F} (1).pdf",
         " leading space",
         long.as_str(),
     ] {
@@ -59,6 +60,8 @@ fn paths_that_leave_the_folder_or_break_a_system_are_refused() {
         "a\u{7f}",
         "a\u{85}b",
         "a.txt:hidden",
+        "photo\u{202E}gpj.exe",
+        "photo\u{2067}gpj.exe",
         "a::$DATA",
         "what?.txt",
         "a*b",
@@ -118,6 +121,7 @@ fn a_cleaned_name_always_passes_and_a_good_one_stays() {
         "x. ",
         ".farhand-partial",
         "a\u{FFFD}b",
+        "photo\u{202E}gpj.exe",
         &long,
         &long_dots,
     ] {

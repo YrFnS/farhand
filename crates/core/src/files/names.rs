@@ -70,9 +70,13 @@ fn flaw(name: &str) -> Option<&'static str> {
 }
 
 /// `:` also names drives and hidden streams on Windows, and `\` is a
-/// separator there.
+/// separator there. The last two groups turn the letters after them around,
+/// so that a program's name shows as a picture's. The plain direction marks
+/// can't do that, and Arabic and Hebrew names may need them.
 fn is_bad(c: char) -> bool {
-    c.is_control() || matches!(c, '<' | '>' | ':' | '"' | '/' | '\\' | '|' | '?' | '*')
+    c.is_control()
+        || matches!(c, '<' | '>' | ':' | '"' | '/' | '\\' | '|' | '?' | '*')
+        || matches!(c, '\u{202A}'..='\u{202E}' | '\u{2066}'..='\u{2069}')
 }
 
 fn is_reserved(name: &str) -> bool {
