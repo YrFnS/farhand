@@ -9,12 +9,12 @@ plugins {
 val oldestAndroid = 33
 
 /** The newest stable NDK, which the core is linked with. */
-val ndk = "29.0.14206865"
+val newestNdk = "29.0.14206865"
 
 android {
     namespace = "com.yrfns.farhand"
     compileSdk { version = release(37) { minorApiLevel = 2 } }
-    ndkVersion = ndk
+    ndkVersion = newestNdk
 
     defaultConfig {
         applicationId = "com.yrfns.farhand"
@@ -33,6 +33,11 @@ android {
         }
     }
 
+    lint {
+        // `gradlew lint` runs it. Its opinion mustn't stop a build for the owner's own phone.
+        checkReleaseBuilds = false
+    }
+
     compileOptions {
         sourceCompatibility = JavaVersion.VERSION_17
         targetCompatibility = JavaVersion.VERSION_17
@@ -45,7 +50,7 @@ androidComponents {
         val rust = tasks.register<BuildRust>("buildRust$name") {
             repo = rootProject.layout.projectDirectory.dir("..")
             sdk = sdkComponents.sdkDirectory
-            ndkVersion = ndk
+            ndkVersion = newestNdk
             api = oldestAndroid
             release = variant.buildType == "release"
             // -Pfarhand.abis=arm64-v8a,x86_64 also builds for emulators.
