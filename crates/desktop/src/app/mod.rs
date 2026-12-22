@@ -96,6 +96,10 @@ impl Events for ToApp {
     }
 }
 
+/// What is read off this PC's clipboard at most. The setting, which the core
+/// checks, can't be larger.
+const LARGEST_COPY: usize = 256 * 1024 * 1024;
+
 /// Where this app keeps its things.
 fn folder(demo: bool) -> Result<PathBuf, String> {
     if demo {
@@ -143,7 +147,7 @@ pub fn run(instance: Instance, background: bool, demo: bool) -> Result<(), Strin
         },
         app_version: env!("CARGO_PKG_VERSION").into(),
         first_settings: first_settings(),
-        backend: backend::host(),
+        backend: backend::host(LARGEST_COPY),
         events: Arc::new(ToApp),
     };
     let net = Net::start(config, demo)

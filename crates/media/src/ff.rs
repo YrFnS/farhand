@@ -138,6 +138,10 @@ impl Drop for BufferRef {
 /// An encoder or a decoder.
 pub(crate) struct Context(NonNull<ff::AVCodecContext>);
 
+// SAFETY: FFmpeg ties none of it to a thread. It only forbids two threads at
+// once, and the methods that change it take `&mut self`.
+unsafe impl Send for Context {}
+
 impl Context {
     pub fn new(codec: *const ff::AVCodec) -> Result<Self> {
         // SAFETY: `codec` comes from one of FFmpeg's find functions.
@@ -184,6 +188,10 @@ impl Drop for Context {
 
 /// Encoded data.
 pub(crate) struct Packet(NonNull<ff::AVPacket>);
+
+// SAFETY: FFmpeg ties none of it to a thread. It only forbids two threads at
+// once, and the methods that change it take `&mut self`.
+unsafe impl Send for Packet {}
 
 impl Packet {
     pub fn new() -> Result<Self> {

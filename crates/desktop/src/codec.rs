@@ -7,27 +7,28 @@ use farhand_proto::Codec;
 /// Adds one packet's samples (left, right, left, right) to the end.
 pub type DecodeSound = Box<dyn FnMut(&[u8], &mut Vec<f32>) -> Result<()> + Send>;
 
-/// Which formats this PC can show, in the order that `wanted` has.
+/// Which formats this PC can show, in the order that `wanted` has. FFmpeg
+/// decodes both without help from a graphics card.
 pub fn decodable(wanted: &[Codec]) -> Vec<Codec> {
     wanted.to_vec()
 }
 
 #[cfg(not(feature = "demo"))]
 mod made {
-    use farhand_platform::Error;
+    use farhand_media::{OpusDecoder, VideoDecoder};
 
     use super::{DecodeSound, Decoder, Result};
 
-    fn missing() -> Error {
-        Error::Unsupported("this build of farhand can't show pictures or play sound".into())
-    }
-
     pub fn pictures() -> Result<Box<dyn Decoder>> {
-        Err(missing())
+        Ok(Box::new(VideoDecoder::new()?))
     }
 
     pub fn sound() -> Result<DecodeSound> {
-        Err(missing())
+        let mut decoder = OpusDecoder::new()?;
+        Ok(Box::new(move |packet, samples| {
+            samples.extend(decoder.decode(packet));
+            Ok(())
+        }))
     }
 }
 
