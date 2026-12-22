@@ -14,3 +14,5 @@ mod touch;
 
 #[cfg(windows)]
 pub use sink::WindowsInput;
+#[cfg(windows)]
+pub use system::nudge;
