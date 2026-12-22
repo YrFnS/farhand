@@ -254,6 +254,8 @@ internal class ShellHand(private val clipboard: ShellClipboard) {
                 HostReport.note("waking the phone", e)
             } catch (e: RuntimeException) {
                 HostReport.note("waking the phone", e)
+            } catch (e: LinkageError) {
+                HostReport.note("waking the phone", e)
             }
         }
 
