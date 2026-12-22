@@ -12,14 +12,35 @@ repository = "https://github.com/YrFnS/farhand"
 publish = false
 
 [workspace.dependencies]
+# BLAKE3: files are checked with it, and pairing derives its proofs with it.
+blake3 = "1.8"
+# iroh's own buffer type: a picture goes to the network without a copy.
+bytes = "1.12"
+# base64url for the pairing link; iroh already brings it.
+data-encoding = "2.11"
 farhand-core = { path = "crates/core" }
 farhand-platform = { path = "crates/platform" }
 farhand-proto = { path = "crates/proto" }
+# The system's random source, for the private key and the pairing secrets.
+getrandom = "0.4"
+# QUIC between public keys, over the home network, VPNs or a relay.
+iroh = { version = "1.7", default-features = false, features = ["portmapper", "tls-ring-ml-kem"] }
+# Finds devices on the home network. It speaks standard mDNS on every
+# interface and falls silent once it has asked, which spares phones' batteries.
+mdns-sd = { version = "0.23", default-features = false, features = ["async"] }
 # The wire format: small, and the same bytes on every device.
 postcard = { version = "1.2", default-features = false, features = ["use-std"] }
 serde = { version = "1.0", features = ["derive"] }
 serde_json = "1.0"
+# The password-authenticated key exchange behind pairing.
+spake2 = { version = "0.4", features = ["getrandom"] }
+# Folders for tests that clean up after themselves.
+tempfile = "3"
 thiserror = "2.0"
+# iroh's runtime.
+tokio = { version = "1.55", features = ["io-util", "macros", "rt-multi-thread", "sync", "time"] }
+# Its cancellation tokens.
+tokio-util = "0.7"
 
 [workspace.lints.rust]
 unsafe_op_in_unsafe_fn = "deny"
