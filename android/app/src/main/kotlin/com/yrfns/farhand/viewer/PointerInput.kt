@@ -31,6 +31,10 @@ class PointerInput(
     private var mouseButtons = 0
     private var penButton: PointerButton? = null
 
+    /** When the back button of a mouse last changed. Android makes a Back of its own from it. */
+    var mouseBackAt = 0L
+        private set
+
     var mode = TouchMode.Direct
         set(value) {
             if (field == value) return
@@ -110,6 +114,7 @@ class PointerInput(
     private fun mouse(buttons: Int) {
         val changed = buttons xor mouseButtons
         mouseButtons = buttons
+        if (changed and MotionEvent.BUTTON_BACK != 0) mouseBackAt = android.os.SystemClock.uptimeMillis()
         for ((bit, button) in BUTTONS) if (changed and bit != 0) hands.button(button, buttons and bit != 0)
     }
 
@@ -141,8 +146,6 @@ class PointerInput(
             MotionEvent.ACTION_CANCEL -> TouchPhase.Cancel
             else -> return
         }
-        // Moves come at once and not in step with the phone's own screen.
-        if (event.actionMasked == MotionEvent.ACTION_DOWN) view.requestUnbufferedDispatch(event)
         val fingers = List(event.pointerCount) { Finger(event.getPointerId(it), event.getX(it), event.getY(it)) }
         reader.touch(Touches(phase, event.eventTime, event.getPointerId(event.actionIndex), fingers))
         setAlarm()

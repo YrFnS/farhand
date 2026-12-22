@@ -5,6 +5,7 @@ import android.content.ActivityNotFoundException
 import android.content.Context
 import android.content.Intent
 import android.net.Uri
+import android.os.Bundle
 import android.os.CancellationSignal
 import android.os.OperationCanceledException
 import android.view.WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON
@@ -41,9 +42,15 @@ class SendActivity : FarhandActivity() {
     private val device
         get() = intent.takeIf { componentName.className == SendActivity::class.java.name }?.getStringExtra(DEVICE)
 
+    override fun onCreate(savedInstanceState: Bundle?) {
+        super.onCreate(savedInstanceState)
+        // Android ended the app under the file picker. What was picked still comes.
+        picked = savedInstanceState != null
+    }
+
     override fun onOpen() {
         files = shared()
-        text = if (files.isEmpty() && intent.action == Intent.ACTION_SEND) intent.getStringExtra(Intent.EXTRA_TEXT) else null
+        text = if (files.isEmpty() && intent.action == Intent.ACTION_SEND) intent.getCharSequenceExtra(Intent.EXTRA_TEXT)?.toString() else null
         if (device != null) pick() else choose()
     }
 

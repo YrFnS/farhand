@@ -53,7 +53,11 @@
             </intent-filter>
         </activity>
         <activity android:name=".home.DeviceActivity" android:exported="false" />
-        <activity android:name=".pair.PairActivity" android:exported="false" />
+        <!-- A turned phone must not end the code that the other device is about to read. -->
+        <activity
+            android:name=".pair.PairActivity"
+            android:configChanges="orientation|screenSize|smallestScreenSize|screenLayout"
+            android:exported="false" />
         <activity
             android:name=".settings.SettingsActivity"
             android:exported="false"
@@ -63,13 +67,14 @@
             android:exported="false"
             android:launchMode="singleTop" />
 
-        <!-- Turning the phone must neither end a session nor stop files from being copied. -->
+        <!-- The viewer turns even where the owner locked the rotation: a PC's screen is wide.
+             Turning the phone must neither end a session nor stop files from being copied. -->
         <activity
             android:name=".viewer.ViewerActivity"
             android:configChanges="orientation|screenSize|smallestScreenSize|screenLayout|density|keyboard|keyboardHidden|navigation|uiMode|fontScale|locale|layoutDirection|colorMode|touchscreen"
             android:exported="false"
             android:launchMode="singleTop"
-            android:screenOrientation="fullUser"
+            android:screenOrientation="fullSensor"
             android:theme="@style/Theme.Farhand.Viewer"
             android:windowSoftInputMode="adjustResize|stateHidden" />
         <activity

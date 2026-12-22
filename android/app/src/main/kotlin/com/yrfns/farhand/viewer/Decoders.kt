@@ -4,6 +4,7 @@ import android.media.MediaCodecInfo
 import android.media.MediaCodecInfo.CodecCapabilities
 import android.media.MediaCodecList
 import android.media.MediaFormat
+import android.view.Display
 import com.yrfns.farhand.core.Codec
 import kotlin.math.abs
 import kotlin.math.roundToInt
@@ -17,19 +18,24 @@ object Decoders {
         }
     }
 
+    /** Called ahead of time and off the main thread, so that connecting doesn't wait for it. */
+    fun load() {
+        all.size
+    }
+
     fun mime(codec: Codec): String = when (codec) {
         Codec.H264 -> MediaFormat.MIMETYPE_VIDEO_AVC
         Codec.Hevc -> MediaFormat.MIMETYPE_VIDEO_HEVC
     }
 
-    /** The best decoder for a picture: in hardware first, then one that answers at once. */
-    fun pick(codec: Codec, width: Int, height: Int): MediaCodecInfo? =
+    /** The decoders for a picture, the best first: in hardware first, then one that answers at once. */
+    fun ranked(codec: Codec, width: Int, height: Int): List<MediaCodecInfo> =
         all.getValue(codec).filter { it.fits(codec, width, height) }
-            .maxByOrNull { (if (it.isHardwareAccelerated) 2 else 0) + (if (it.lowLatency(codec)) 1 else 0) }
+            .sortedByDescending { (if (it.isHardwareAccelerated) 2 else 0) + (if (it.lowLatency(codec)) 1 else 0) }
 
     /** What to ask a host for, the best first. */
     fun order(preferred: List<Codec>, width: Int, height: Int): List<Codec> {
-        val picks = Codec.entries.associateWith { pick(it, width, height) }
+        val picks = Codec.entries.associateWith { ranked(it, width, height).firstOrNull() }
         return codecOrder(
             preferred,
             hardware = picks.filterValues { it?.isHardwareAccelerated == true }.keys,
@@ -59,6 +65,14 @@ object Decoders {
 fun codecOrder(preferred: List<Codec>, hardware: Set<Codec>, software: Set<Codec>): List<Codec> {
     val order = preferred.filter { it in hardware } + preferred.filter { it in software && it !in hardware }
     return order.distinct().ifEmpty { listOf(Codec.H264) }
+}
+
+/** What this phone's screen can do at the size it has now. */
+fun panelRates(display: Display?): List<Float> {
+    val now = display?.mode ?: return listOf(60f)
+    return display.supportedModes
+        .filter { it.physicalWidth == now.physicalWidth && it.physicalHeight == now.physicalHeight }
+        .map { it.refreshRate }.ifEmpty { listOf(now.refreshRate) }
 }
 
 /**

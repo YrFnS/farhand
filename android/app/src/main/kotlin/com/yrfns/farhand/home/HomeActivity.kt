@@ -20,6 +20,7 @@ import com.yrfns.farhand.R
 import com.yrfns.farhand.core.PairedDevice
 import com.yrfns.farhand.core.Role
 import com.yrfns.farhand.files.TransfersActivity
+import com.yrfns.farhand.node.LocalNetwork
 import com.yrfns.farhand.node.NodeEvent
 import com.yrfns.farhand.node.NodeHolder
 import com.yrfns.farhand.pair.PairActivity
@@ -62,20 +63,23 @@ class HomeActivity : FarhandActivity() {
 
     /** Builds the page anew, but not under a finger when nothing on it changed. */
     private fun refresh() {
-        val steps = app.host.missing()
+        // This one is needed for every direction, the others only to have this phone controlled.
+        val (network, steps) = app.host.missing().partition { it.permission == LocalNetwork.PERMISSION }
         val routes = app.host.routes()
         val now = listOf(
             (holder.state as? NodeHolder.State.Failed)?.reason ?: holder.state::class,
             holder.devices, holder.nearby, holder.sessions, app.prefs.reachable, app.lock.possible, notices(), sleeps(),
-            app.host.problem(), steps.map { it.title + it.reason }, routes.map { it.name + it.detail + it.works },
+            app.host.problem(), (network + steps).map { it.title + it.reason },
+            routes.map { it.name + it.detail + it.works },
         )
         if (now == shown) return
         shown = now
         body.removeAllViews()
         controlled()
         devices()
-        missing(steps)
+        missing(network)
         thisPhone(routes)
+        if (steps.isNotEmpty()) body.card(getString(R.string.to_be_controlled)) { steps.forEach { step(it) } }
     }
 
     private fun controlled() {
@@ -124,12 +128,14 @@ class HomeActivity : FarhandActivity() {
         val noLock = !app.lock.possible
         if (steps.isEmpty() && notices() && !noLock && !sleeps()) return
         body.card(getString(R.string.to_set_up)) {
+            steps.forEach { step(it) }
             if (!notices()) {
                 val page = Intent(ACTION_APP_NOTIFICATION_SETTINGS).putExtra(EXTRA_APP_PACKAGE, packageName)
-                val step = HostGate.Step(
-                    getString(R.string.allow_notices), getString(R.string.allow_notices_why), POST_NOTIFICATIONS, page,
+                step(
+                    HostGate.Step(
+                        getString(R.string.allow_notices), getString(R.string.allow_notices_why), POST_NOTIFICATIONS, page,
+                    ),
                 )
-                row(step.title, step.reason) { ask(step) }
             }
             if (noLock) {
                 row(getString(R.string.no_screen_lock), getString(R.string.no_screen_lock_why)) {
@@ -141,11 +147,12 @@ class HomeActivity : FarhandActivity() {
                     launch(Intent(ACTION_IGNORE_BATTERY_OPTIMIZATION_SETTINGS))
                 }
             }
-            steps.forEach { step ->
-                val press = { ask(step) }.takeIf { step.permission != null || step.intent != null }
-                row(step.title, step.reason, press)
-            }
         }
+    }
+
+    private fun ViewGroup.step(step: HostGate.Step) {
+        val press = { ask(step) }.takeIf { step.permission != null || step.intent != null }
+        row(step.title, step.reason, press)
     }
 
     private fun thisPhone(routes: List<HostGate.Route>) {

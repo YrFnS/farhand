@@ -9,6 +9,7 @@ import android.view.Surface
 import com.yrfns.farhand.core.Codec
 import com.yrfns.farhand.core.VideoParams
 import com.yrfns.farhand.viewer.Decoders.lowLatency
+import java.io.IOException
 import java.nio.ByteBuffer
 import kotlin.concurrent.thread
 import kotlin.math.max
@@ -68,12 +69,12 @@ class VideoPlayer(private val panelRates: List<Float>, private val events: Event
         setRate()
     }
 
-    fun picture(seq: Long, key: Boolean, data: ByteBuffer) = synchronized(lock) {
+    fun picture(seq: Long, key: Boolean, data: ByteBuffer): Unit = synchronized(lock) {
         val params = params ?: return
         val surface = surface ?: return
         if (decoder?.broken == true) failed(params.codec)
         if (waitForKey && !key) return askForKey()
-        val decoder = decoder ?: open(params, surface) ?: return failed(params.codec)
+        val decoder = decoder ?: open(params, surface, data) ?: return failed(params.codec)
         last = seq
         if (decoder.feed((before + seq) * STEP_US, key, data)) {
             waitForKey = false
@@ -85,10 +86,14 @@ class VideoPlayer(private val panelRates: List<Float>, private val events: Event
         }
     }
 
-    private fun open(params: VideoParams, surface: Surface): Decoder? {
+    /** Each failure makes the next try a more careful one. `first` is the key frame it starts with. */
+    private fun open(params: VideoParams, surface: Surface, first: ByteBuffer): Decoder? {
         val new = try {
-            Decoder(params, surface)
+            Decoder(params, surface, parameterSets(params.codec, first).orEmpty(), failures)
         } catch (e: RuntimeException) {
+            Log.w(TAG, "no ${params.codec} decoder for ${params.width}x${params.height}: ${e.javaClass.simpleName}")
+            null
+        } catch (e: IOException) {
             Log.w(TAG, "no ${params.codec} decoder for ${params.width}x${params.height}: ${e.javaClass.simpleName}")
             null
         }
@@ -137,27 +142,39 @@ class VideoPlayer(private val panelRates: List<Float>, private val events: Event
         if (seq >= 0) events.shown(seq)
     }
 
-    private inner class Decoder(params: VideoParams, surface: Surface) : AutoCloseable {
+    private inner class Decoder(
+        params: VideoParams,
+        surface: Surface,
+        sets: List<ByteBuffer>,
+        attempt: Int,
+    ) : AutoCloseable {
         private val codec: MediaCodec
         @Volatile private var closed = false
         @Volatile var broken = false
             private set
 
+        /** When the first picture went in, or 0. */
+        @Volatile private var fedAt = 0L
+
         init {
-            val info = Decoders.pick(params.codec, params.width, params.height)
+            val all = Decoders.ranked(params.codec, params.width, params.height)
+            val info = all.getOrNull(if (attempt < LAST_ATTEMPT) 0 else 1) ?: all.firstOrNull()
                 ?: throw IllegalStateException("none fits")
             val plain = MediaFormat.createVideoFormat(Decoders.mime(params.codec), params.width, params.height).apply {
                 // Raw 4:2:0 is the most an encoded picture could ever take.
                 val raw = params.width.toLong() * params.height * 3 / 2
                 setInteger(MediaFormat.KEY_MAX_INPUT_SIZE, raw.coerceIn(1L shl 20, 8L shl 20).toInt())
+                sets.forEachIndexed { index, set -> setByteBuffer("csd-$index", set) }
             }
             val quick = MediaFormat(plain).apply {
                 setInteger(MediaFormat.KEY_PRIORITY, 0)
                 setInteger(MediaFormat.KEY_OPERATING_RATE, max(params.fps, 120))
                 if (info.lowLatency(params.codec)) setInteger(MediaFormat.KEY_LOW_LATENCY, 1)
             }
-            // Some decoders refuse hints that others need. Without them it is later but there.
-            codec = start(info.name, quick, surface) ?: start(info.name, plain, surface)
+            // Some decoders refuse hints that others need, or take them and then show nothing.
+            // Without them it is later but there.
+            codec = (if (attempt == 0) start(info.name, quick, surface) else null)
+                ?: start(info.name, plain, surface)
                 ?: throw IllegalStateException("none starts")
         }
 
@@ -186,6 +203,7 @@ class VideoPlayer(private val panelRates: List<Float>, private val events: Event
                 if (fits) buffer.put(data)
                 val flags = if (key) MediaCodec.BUFFER_FLAG_KEY_FRAME else 0
                 codec.queueInputBuffer(index, 0, if (fits) size else 0, timeUs, flags)
+                if (fedAt == 0L) fedAt = System.nanoTime()
                 fits
             }
         } catch (e: IllegalStateException) {
@@ -196,10 +214,20 @@ class VideoPlayer(private val panelRates: List<Float>, private val events: Event
         private fun run() {
             android.os.Process.setThreadPriority(android.os.Process.THREAD_PRIORITY_DISPLAY)
             val info = MediaCodec.BufferInfo()
+            var asked = 0
+            var silent = true
             try {
-                while (!closed) {
+                while (!closed && !broken) {
                     var index = codec.dequeueOutputBuffer(info, WAIT_US)
-                    if (index < 0) continue
+                    if (index < 0) {
+                        if (silent && waited() > (asked + 1) * SILENCE_NANOS) {
+                            // Nothing may move over there, so what wakes it has to be asked for.
+                            if (++asked > MOST_ASKED) broken = true
+                            events.keyFrameNeeded()
+                        }
+                        continue
+                    }
+                    silent = false
                     while (true) {
                         val newer = codec.dequeueOutputBuffer(info, 0)
                         if (newer < 0) break
@@ -214,9 +242,14 @@ class VideoPlayer(private val panelRates: List<Float>, private val events: Event
             }
         }
 
+        /** How long ago the first picture went in. */
+        private fun waited() = fedAt.let { if (it == 0L) 0L else System.nanoTime() - it }
+
         private fun broke(e: IllegalStateException) {
             Log.w(TAG, "the decoder failed: ${(e as? MediaCodec.CodecException)?.diagnosticInfo ?: e.javaClass.simpleName}")
             broken = true
+            // On a still screen no other picture would come to start a new decoder with.
+            events.keyFrameNeeded()
         }
 
         override fun close() {
@@ -241,5 +274,10 @@ class VideoPlayer(private val panelRates: List<Float>, private val events: Event
         const val ASK_NANOS = 300_000_000L
         const val GOOD_NANOS = 10_000_000_000L
         const val MOST_FAILURES = 3
+        /** From this try on, another of the phone's decoders gets a chance. */
+        const val LAST_ATTEMPT = MOST_FAILURES - 1
+        /** A decoder that takes pictures and gives none back is asked for more, then given up. */
+        const val SILENCE_NANOS = 500_000_000L
+        const val MOST_ASKED = 4
     }
 }

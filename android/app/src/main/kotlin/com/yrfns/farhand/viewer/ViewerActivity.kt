@@ -2,6 +2,7 @@ package com.yrfns.farhand.viewer
 
 import android.content.Context
 import android.content.Intent
+import android.media.AudioManager
 import android.net.ConnectivityManager
 import android.os.Bundle
 import android.os.SystemClock
@@ -30,6 +31,7 @@ import com.yrfns.farhand.files.SendActivity
 import com.yrfns.farhand.input.GestureSizes
 import com.yrfns.farhand.input.StickyKeys
 import com.yrfns.farhand.input.TouchMode
+import com.yrfns.farhand.node.LocalNetwork
 import com.yrfns.farhand.node.NodeEvent
 import com.yrfns.farhand.node.NodeHolder
 import com.yrfns.farhand.ui.FarhandActivity
@@ -65,6 +67,7 @@ class ViewerActivity : FarhandActivity(), ViewerLink.Listener {
         // Made anew after Android ended the app. Whoever comes back starts from the list.
         if (savedInstanceState != null) return finish()
         window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
+        volumeControlStream = AudioManager.STREAM_MUSIC
         window.attributes = window.attributes.apply {
             layoutInDisplayCutoutMode = WindowManager.LayoutParams.LAYOUT_IN_DISPLAY_CUTOUT_MODE_ALWAYS
         }
@@ -72,7 +75,7 @@ class ViewerActivity : FarhandActivity(), ViewerLink.Listener {
     }
 
     override fun onOpen() {
-        val rates = panelRates()
+        val rates = panelRates(display)
         link = ViewerLink(holder, getSystemService(ConnectivityManager::class.java), device, rates, this)
         stage = Stage(this) { link.surface(it?.surface) }
         val sticky = StickyKeys { usage, down -> link.input { key(usage, down) } }
@@ -114,7 +117,7 @@ class ViewerActivity : FarhandActivity(), ViewerLink.Listener {
         keyRow.addOnLayoutChangeListener { _, _, top, _, bottom, _, oldTop, _, oldBottom ->
             if (bottom - top != oldBottom - oldTop) stage.post(::cover)
         }
-        keyboard.requestFocus()
+        whole.requestApplyInsets()
         fullScreen()
     }
 
@@ -136,6 +139,8 @@ class ViewerActivity : FarhandActivity(), ViewerLink.Listener {
     }
 
     override fun onShow() {
+        // Out of sight behind the lock it lost the focus.
+        keyboard.requestFocus()
         if (link.connected || link.state is ViewerLink.State.Ended) link.resume() else connect()
     }
 
@@ -191,6 +196,8 @@ class ViewerActivity : FarhandActivity(), ViewerLink.Listener {
 
     private fun back() {
         val now = SystemClock.uptimeMillis()
+        // The other device got that one.
+        if (::pointer.isInitialized && now - pointer.mouseBackAt < MOUSE_BACK_MILLIS) return
         if (!::link.isInitialized || now - backAt < BACK_MILLIS || link.state != ViewerLink.State.Live) return finish()
         backAt = now
         toolbar.open()
@@ -206,11 +213,16 @@ class ViewerActivity : FarhandActivity(), ViewerLink.Listener {
                 veil.show(getString(R.string.connecting_to, name), getString(R.string.connecting_help), close)
             is ViewerLink.State.Waiting -> {
                 val what = if (state.lost) R.string.connection_lost else R.string.no_answer
-                veil.show(getString(what, name), getString(R.string.trying_again), close)
+                val why = if (LocalNetwork.missing(this)) R.string.network_needed else R.string.trying_again
+                veil.show(getString(what, name), getString(why), close)
             }
             is ViewerLink.State.Ended ->
                 veil.show(endText(state.reason, name), null, Veil.Choice(R.string.connect_again, link::again), close)
-            ViewerLink.State.Live -> trouble(if (hands.screen == null) getString(R.string.no_screens) else null)
+            ViewerLink.State.Live -> when {
+                hands.screen == null -> trouble(getString(R.string.no_screens))
+                // A phone may first have to ask its owner, and black tells nobody that.
+                else -> veil.show(getString(R.string.waiting_for_picture), getString(R.string.waiting_help), close)
+            }
         }
         if (state != ViewerLink.State.Live) {
             statsView.visibility = View.GONE
@@ -230,7 +242,7 @@ class ViewerActivity : FarhandActivity(), ViewerLink.Listener {
     private fun newQuality(settings: com.yrfns.farhand.core.Settings): Quality {
         val bounds = windowManager.maximumWindowMetrics.bounds
         val sides = listOf(bounds.width(), bounds.height()).sorted()
-        return Quality(settings, longSide = sides[1], shortSide = sides[0], fastest = panelRates().max())
+        return Quality(settings, longSide = sides[1], shortSide = sides[0], fastest = panelRates(display).max())
     }
 
     override fun rights(rights: Rights) = buttons.rights(rights)
@@ -371,17 +383,10 @@ class ViewerActivity : FarhandActivity(), ViewerLink.Listener {
         TouchMode.Touch -> R.string.mode_touch_help
     }
 
-    /** What the panel can do at the size it has now. */
-    private fun panelRates(): List<Float> {
-        val now = display?.mode ?: return listOf(60f)
-        return display?.supportedModes.orEmpty()
-            .filter { it.physicalWidth == now.physicalWidth && it.physicalHeight == now.physicalHeight }
-            .map { it.refreshRate }.ifEmpty { listOf(now.refreshRate) }
-    }
-
     companion object {
         private const val DEVICE = "device"
         private const val BACK_MILLIS = 3_000L
+        private const val MOUSE_BACK_MILLIS = 500L
 
         fun intent(context: Context, device: String): Intent =
             Intent(context, ViewerActivity::class.java).putExtra(DEVICE, device)

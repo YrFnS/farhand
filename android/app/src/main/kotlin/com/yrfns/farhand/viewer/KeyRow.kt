@@ -39,6 +39,8 @@ class KeyRow(
 
     init {
         orientation = VERTICAL
+        // A thumb between two keys must not press what is under them over there.
+        isClickable = true
         setBackgroundColor(context.getColor(R.color.viewer_panel))
         word.visibility = GONE
         word.setPaddingRelative(context.dp(12), context.dp(6), context.dp(12), 0)

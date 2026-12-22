@@ -10,6 +10,7 @@ import android.view.inputmethod.CorrectionInfo
 import android.view.inputmethod.ExtractedText
 import android.view.inputmethod.ExtractedTextRequest
 import android.view.inputmethod.InputMethodManager
+import android.view.inputmethod.SurroundingText
 import android.view.inputmethod.TextAttribute
 
 /**
@@ -25,10 +26,17 @@ class RemoteInputConnection(
     private val manager = view.context.getSystemService(InputMethodManager::class.java)
     private var batches = 0
 
+    /** False once another connection writes into [typing]. Android closes the old one only then. */
+    private var current = true
+
     /** Never used: what would write into it is answered below. */
     private val nothing = Editable.Factory.getInstance().newEditable("")
 
     override fun getEditable(): Editable = nothing
+
+    fun replaced() {
+        current = false
+    }
 
     override fun beginBatchEdit(): Boolean {
         batches++
@@ -71,10 +79,23 @@ class RemoteInputConnection(
         return deleteSurroundingText(units + beforeLength - known, afterLength)
     }
 
+    override fun replaceText(
+        start: Int,
+        end: Int,
+        text: CharSequence,
+        newCursorPosition: Int,
+        textAttribute: TextAttribute?,
+    ) = edit { replace(start, end, text.toString()) }
+
     /** The cursor can't be put anywhere but at the end, which is where it is. */
     override fun setSelection(start: Int, end: Int) = edit { finish() }
 
     override fun getTextBeforeCursor(length: Int, flags: Int): CharSequence = typing.text.takeLast(length.coerceAtLeast(0))
+    override fun getSurroundingText(beforeLength: Int, afterLength: Int, flags: Int): SurroundingText {
+        val before = getTextBeforeCursor(beforeLength, flags)
+        return SurroundingText(before, before.length, before.length, typing.text.length - before.length)
+    }
+
     override fun getTextAfterCursor(length: Int, flags: Int): CharSequence = ""
     override fun getSelectedText(flags: Int): CharSequence? = null
     override fun getCursorCapsMode(reqModes: Int): Int = 0
@@ -116,6 +137,7 @@ class RemoteInputConnection(
     }
 
     private fun press(usage: Int) {
+        if (!current) return
         edit { finish() }
         typing.forget()
         target.key(usage)
@@ -124,9 +146,11 @@ class RemoteInputConnection(
 
     /** Runs an edit, and starts the keyboard afresh when a shortcut took its letters away. */
     private fun edit(change: Typing.() -> Unit): Boolean {
-        val shortcut = target.modified
+        if (!current) return false
+        val before = typing.shortcuts
         typing.change()
-        if (shortcut) manager.restartInput(view)
+        // Only then: a new start makes keyboards finish their word, which comes through here too.
+        if (typing.shortcuts != before) manager.restartInput(view)
         if (batches == 0) tell()
         return true
     }

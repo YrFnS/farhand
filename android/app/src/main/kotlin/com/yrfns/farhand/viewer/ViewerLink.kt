@@ -23,6 +23,7 @@ import com.yrfns.farhand.core.Viewer
 import com.yrfns.farhand.core.ViewerEvents
 import com.yrfns.farhand.node.NodeHolder
 import java.nio.ByteBuffer
+import kotlin.concurrent.thread
 
 /**
  * The connection behind the viewer's screen: one session after the other, for as long as the
@@ -93,6 +94,7 @@ class ViewerLink(
     }
 
     init {
+        thread(name = "decoders") { Decoders.load() }
         // Any network at all: devices may meet on a Wi-Fi without internet, or over a VPN.
         val any = NetworkRequest.Builder().removeCapability(NetworkCapabilities.NET_CAPABILITY_NOT_VPN).build()
         network.registerNetworkCallback(any, networkBack)
@@ -129,8 +131,8 @@ class ViewerLink(
         call {
             it.releaseAll()
             it.stopVideo()
-            it.setAudio(false)
         }
+        sound(false)
         main.postDelayed(giveUpRest, REST_MILLIS)
     }
 
@@ -170,7 +172,10 @@ class ViewerLink(
         show()
     }
 
-    fun sound(on: Boolean) = call { it.setAudio(on) }
+    fun sound(on: Boolean) {
+        call { it.setAudio(on) }
+        if (!on) speaker.close()
+    }
 
     private fun connect() {
         main.removeCallbacks(connectAgain)

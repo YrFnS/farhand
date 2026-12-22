@@ -198,6 +198,10 @@ private fun typing() {
     typed("one emoji for another", "😁", 1) { commit("😀"); recompose(0, 2); commit("😁") }
     typed("lines and tabs are keys", "a\nb\tc", 0) { commit("a\nb\tc") }
     typed("backspace after a click elsewhere", "olda", 1, before = "old") { commit("ab"); forget(); backspace() }
+    typed("a spelling helper changing a word in the middle", "the cat sat", 10) {
+        commit("teh cat sat"); compose(""); replace(0, 3, "the")
+    }
+    typed("a spelling helper that counts wrongly", "ab", 0) { commit("a"); replace(5, 9, "b") }
     check("typing: a long text keeps only its end") {
         val field = Field()
         val typing = Typing(field)
@@ -214,6 +218,11 @@ private fun typing() {
         typing.compose("C")
         same(listOf(Usage.letter('c'), Usage.letter('c')), field.keys)
         same("", field.text)
+        same(2, typing.shortcuts)
+        // Keyboards do this whenever they start anew. If it counted, they would start for ever.
+        typing.finish()
+        typing.compose("")
+        same(2, typing.shortcuts)
     }
     check("typing: Ctrl in the middle of a word sends the word first") {
         val field = Field()
