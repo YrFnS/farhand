@@ -33,13 +33,13 @@ Android 13 on a PC, without a graphics card or a video chip.
 | Capture kept on the graphics card | compiles | compiles | compiles |
 | Encoding and decoding on the processor | runs | stand-in (Wine) | none |
 | Encoding and decoding on the graphics card | compiles | compiles | compiles |
-| Mouse and keyboard | stand-in (Sway) | stand-in (Wine) | compiles |
+| Mouse and keyboard | stand-in (Sway) | stand-in (Wine) | stand-in (emulator) |
 | Touch | as the mouse | compiles | stand-in (emulator) |
-| Clipboard | stand-in (Sway) | stand-in (Wine) | compiles |
-| Files | runs | stand-in (Wine) | stand-in (emulator), to the phone |
+| Clipboard | stand-in (Sway) | stand-in (Wine) | stand-in (emulator) |
+| Files | runs | stand-in (Wine) | stand-in (emulator) |
 | Sound | runs | compiles | stand-in (emulator), never listened to |
-| App windows, viewer | stand-in (Sway) | stand-in (Wine) | stand-in (emulator), viewer compiles |
-| Sign and stop while controlled | stand-in (Sway) | stand-in (Wine) | sign: stand-in (emulator), stop: compiles |
+| App windows, viewer | stand-in (Sway) | stand-in (Wine) | stand-in (emulator) |
+| Sign and stop while controlled | stand-in (Sway) | stand-in (Wine) | stand-in (emulator) |
 | Start by itself | compiles | stand-in (Wine) | compiles |
 | Own relay | runs | compiles | compiles |
 | Wake on LAN | runs, packet only | stand-in (Wine) | compiles |
@@ -49,8 +49,16 @@ Android 13 on a PC, without a graphics card or a video chip.
 Gradle builds the Android app and the phase 0 app on Linux, and lint finds no
 errors. On an emulated Android 13 farhand paired by its QR code and showed its
 screen with the helper and without. On an emulated Android 17, which had no
-network, it started and took its setup, and phase 0 captured and touched. The
-emulator is far too slow to say anything about speed.
+network, it started and took its setup, and phase 0 captured and touched.
+
+Two emulated phones and the PC app on Sway found each other on a network of
+their own. A phone controlled the PC, and one phone the other: pairing by code,
+picture, touch, trackpad, mouse, typing with a test keyboard, clipboard, files
+both ways, sound and stopping at either end. The emulator is far too slow to say
+anything about speed. Its encoder missed the 1.5 seconds that a phone's encoder
+has for a picture, so the controlled phone had a screen of 270 by 570. With two
+phones at once its Android ended its own sound service whenever the helper asked
+for sound; without the helper sound arrived.
 
 Speed, measured on Sway with software codecs on four shared cores, from a key
 at the viewer to the changed picture there: 47 ms typical and 54 ms for the
@@ -72,7 +80,8 @@ What each test decides. Both ways stay in the code until it has run.
 | `scripts/windows.ps1 -Check` | Desktop Duplication into NVENC | find out which step, from its file |
 | A week of use on Wi-Fi | QUIC stays | WebRTC under the same `Viewer` and `Node` |
 
-These numbers are guesses until then: the stall limits in `core/src/video`,
+These numbers are guesses until then: the stall limits in `core/src/video`
+and of the phone's encoder in `Pace.kt`,
 two pictures under way, the echo times in `core/src/clipboard.rs`, gesture
 times in the phone's viewer.
 
