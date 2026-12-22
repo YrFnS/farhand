@@ -1,0 +1,26 @@
+[package]
+name = "farhand-windows"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+publish.workspace = true
+
+[lints]
+workspace = true
+
+# Elsewhere the crate is empty, so it depends on nothing there.
+[target.'cfg(windows)'.dependencies]
+farhand-platform.workspace = true
+farhand-proto.workspace = true
+png.workspace = true
+windows.workspace = true
+
+# The tables and the arithmetic are tested on every system.
+[dev-dependencies]
+farhand-platform.workspace = true
+farhand-proto.workspace = true
+png.workspace = true
+
+# With its macros, to stand in for a Windows that hands out pictures.
+[target.'cfg(windows)'.dev-dependencies]
+windows-core.workspace = true

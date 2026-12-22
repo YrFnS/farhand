@@ -1,0 +1,40 @@
+//! Windows 10 (21H2) and 11: the screen, the hands on it, the clipboard and
+//! the sound. Elsewhere this crate is empty, but for the arithmetic when it
+//! is being tested.
+#![cfg(any(windows, test))]
+
+mod capture;
+mod clipboard;
+#[cfg(windows)]
+mod clock;
+#[cfg(windows)]
+mod com;
+#[cfg(windows)]
+mod desktop;
+#[cfg(windows)]
+mod dpi;
+#[cfg(windows)]
+mod errors;
+mod geometry;
+mod input;
+mod keys;
+#[cfg(windows)]
+mod monitor_names;
+mod quiet;
+#[cfg(windows)]
+mod screens;
+#[cfg(windows)]
+mod sound;
+
+#[cfg(windows)]
+pub use capture::WindowsCapture;
+#[cfg(windows)]
+pub use clipboard::WindowsClipboard;
+#[cfg(windows)]
+pub use desktop::WindowsDesktop;
+#[cfg(windows)]
+pub use dpi::use_real_pixels;
+#[cfg(windows)]
+pub use input::WindowsInput;
+#[cfg(windows)]
+pub use sound::WindowsSound;

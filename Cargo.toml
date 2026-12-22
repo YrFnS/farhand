@@ -6,6 +6,7 @@ members = [
     "crates/media",
     "crates/platform",
     "crates/proto",
+    "crates/windows",
 ]
 # Throwaway tests with their own lock file.
 exclude = ["phase0"]
@@ -29,6 +30,7 @@ farhand-linux = { path = "crates/linux" }
 farhand-media = { path = "crates/media" }
 farhand-platform = { path = "crates/platform" }
 farhand-proto = { path = "crates/proto" }
+farhand-windows = { path = "crates/windows" }
 # Encoding and decoding: the raw FFmpeg API, which graphics card frames need.
 ffmpeg-sys-next = { version = "9.1", default-features = false, features = ["avcodec", "swscale"] }
 # How much room a disk has left. std can't say, and core has no unsafe code.
@@ -50,6 +52,8 @@ memmap2 = "0.9.12"
 noq-proto = { version = "1.7", default-features = false }
 # Linux: what the PC plays.
 pipewire = "0.10.1"
+# Clipboard pictures travel as PNG files, and Windows programs keep pixels.
+png = "0.18"
 # The wire format: small, and the same bytes on every device.
 postcard = { version = "1.2", default-features = false, features = ["use-std"] }
 # Linux: the system calls std has no names for, without unsafe.
@@ -72,6 +76,8 @@ wayland-protocols-misc = { version = "0.3.12", features = ["client"] }
 wayland-protocols-wlr = { version = "0.3.12", features = ["client"] }
 # Direct3D 11, to hand captured textures to the encoder without a copy.
 windows = { version = "0.101", default-features = false, features = ["std"] }
+# Part of the one above. Its macros let a test play Windows' side.
+windows-core = "0.101"
 # Linux: keyboard layouts, the way every Wayland program reads them.
 xkbcommon = { version = "0.9", default-features = false }
 
