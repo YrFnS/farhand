@@ -23,6 +23,8 @@ farhand-platform = { path = "crates/platform" }
 farhand-proto = { path = "crates/proto" }
 # The system's random source, for the private key and the pairing secrets.
 getrandom = "0.4"
+# The addresses this device has; mdns-sd already brings it.
+if-addrs = "0.15"
 # QUIC between public keys, over the home network, VPNs or a relay.
 iroh = { version = "1.7", default-features = false, features = ["portmapper", "tls-ring-ml-kem"] }
 # Finds devices on the home network. It speaks standard mDNS on every

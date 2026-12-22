@@ -15,6 +15,7 @@ data-encoding.workspace = true
 farhand-platform.workspace = true
 farhand-proto.workspace = true
 getrandom.workspace = true
+if-addrs.workspace = true
 iroh.workspace = true
 mdns-sd.workspace = true
 noq-proto.workspace = true

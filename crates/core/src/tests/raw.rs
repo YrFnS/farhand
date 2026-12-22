@@ -1,7 +1,6 @@
 //! A device that doesn't play by the rules: the network without the core.
 
 use std::net::SocketAddr;
-use std::sync::Arc;
 use std::time::Duration;
 
 use farhand_proto::{
@@ -19,9 +18,7 @@ use crate::endpoint;
 use crate::wire::{read_message, write_message};
 
 pub(super) fn addresses(device: &Device) -> Vec<SocketAddr> {
-    let shared = Arc::clone(device.node.shared());
-    let runtime = shared.runtime.clone();
-    let addresses = runtime.block_on(endpoint::own_addresses(&shared.endpoint, PATIENCE));
+    let addresses = endpoint::own_addresses(&device.node.shared().endpoint);
     assert!(!addresses.is_empty(), "this machine has no address at all");
     addresses
 }

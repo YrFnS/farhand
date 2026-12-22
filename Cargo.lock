@@ -636,6 +636,7 @@ dependencies = [
  "farhand-platform",
  "farhand-proto",
  "getrandom 0.4.4",
+ "if-addrs",
  "iroh",
  "mdns-sd",
  "noq-proto",

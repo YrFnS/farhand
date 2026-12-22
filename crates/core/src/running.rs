@@ -50,8 +50,6 @@ impl Running {
 
         let (endpoint, nearby) = runtime.block_on(async {
             let endpoint = endpoint::bind(key, &settings).await?;
-            // So that a pairing code opened right away has addresses in it.
-            endpoint::own_addresses(&endpoint, MOMENT).await;
             let port = endpoint
                 .bound_sockets()
                 .first()

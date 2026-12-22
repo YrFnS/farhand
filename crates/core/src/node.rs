@@ -17,7 +17,7 @@ use crate::running::Running;
 use crate::session::handle::ViewerHandle;
 use crate::session::{self, viewer};
 use crate::shared::Shared;
-use crate::{Error, Result, Settings, addresses, endpoint, pairing, transfers};
+use crate::{Error, Result, Settings, endpoint, pairing, transfers};
 
 pub struct NodeConfig {
     /// Holds the private key, the paired devices and the settings. Only this
@@ -77,12 +77,12 @@ impl Node {
     pub(crate) fn open_pairing_for(&self, seconds: u32) -> Result<PairingOffer> {
         let time = Duration::from_secs(seconds.into());
         let (number, passwords) = self.shared.offers.open(time)?;
-        let address = self.shared.endpoint.addr();
+        let relay = self.shared.endpoint.addr().relay_urls().next().cloned();
         let link = PairingLink {
             id: self.shared.id,
             secret: passwords.secret,
-            addresses: addresses::best(address.ip_addrs().copied()),
-            relay: address.relay_urls().next().cloned(),
+            addresses: endpoint::own_addresses(&self.shared.endpoint),
+            relay,
         };
         let shared = Arc::clone(&self.shared);
         self.shared.spawn(async move {

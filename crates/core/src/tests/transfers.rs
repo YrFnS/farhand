@@ -151,6 +151,47 @@ fn cancelling_works_in_line_and_under_way() {
 }
 
 #[test]
+fn taking_the_right_away_stops_a_file_and_so_does_the_stop_key() {
+    let (host, viewer) = pair();
+    let folder = downloads(&host);
+    let big = file(&viewer, "big", 60 << 20);
+    let small = file(&viewer, "small", 10);
+    let running = |device: &Device| {
+        device.events.wait(|event| {
+            let is = matches!(event, Event::Transfer(status) if status.name == "big");
+            is.then_some(())
+        });
+    };
+    let id = viewer
+        .node
+        .send_files(host.id(), vec![big.clone()])
+        .unwrap()[0];
+    running(&host);
+    let rights = Rights {
+        files: false,
+        ..Rights::ALL
+    };
+    host.node.set_rights(viewer.id(), rights).unwrap();
+    assert!(matches!(result(&viewer, id), TransferState::Failed(_)));
+    last(&host, |status| status.name == "big");
+    host.wait_ended();
+
+    // After the stop key the rest doesn't come over a new connection.
+    host.node.set_rights(viewer.id(), Rights::ALL).unwrap();
+    host.events.clear();
+    let mut paths = vec![big; 4];
+    paths.push(small);
+    let ids = viewer.node.send_files(host.id(), paths).unwrap();
+    running(&host);
+    host.node.stop_all();
+    for id in ids {
+        assert!(matches!(result(&viewer, id), TransferState::Failed(_)));
+    }
+    assert!(!folder.join("big").exists() && !folder.join("small").exists());
+    assert!(host.node.sessions().is_empty());
+}
+
+#[test]
 fn no_folder_no_files() {
     let (host, viewer) = pair();
     let path = file(&viewer, "a", 10);

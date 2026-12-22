@@ -122,20 +122,30 @@ pub(crate) fn allow_streams(conn: &Connection, uni: u32, bi: u32) {
     conn.set_max_concurrent_bi_streams(VarInt::from_u32(bi));
 }
 
-/// Where this device can be reached. It takes a moment after the start until
-/// the system has said which addresses there are.
-pub(crate) async fn own_addresses(endpoint: &Endpoint, time: Duration) -> Vec<SocketAddr> {
-    let addresses = || addresses::best(endpoint.addr().ip_addrs().copied());
-    let known = async {
-        loop {
-            let addresses = addresses();
-            if !addresses.is_empty() {
-                return addresses;
-            }
-            tokio::time::sleep(Duration::from_millis(20)).await;
-        }
-    };
-    tokio::time::timeout(time, known).await.unwrap_or_default()
+/// Where this device can be reached at this moment. The system is asked each
+/// time, because on Android nobody tells iroh when the network changes. What
+/// iroh knows on top is the address outside, where a relay told it.
+pub(crate) fn own_addresses(endpoint: &Endpoint) -> Vec<SocketAddr> {
+    let sockets = endpoint.bound_sockets();
+    let ips = if_addrs::get_if_addrs().unwrap_or_default();
+    let here = ips.iter().flat_map(|interface| {
+        let ip = interface.ip();
+        let sockets = sockets.iter();
+        sockets
+            .filter(move |socket| socket.is_ipv4() == ip.is_ipv4())
+            .map(move |socket| SocketAddr::new(ip, socket.port()))
+    });
+    let addresses = addresses::best(here.chain(endpoint.addr().ip_addrs().copied()));
+    #[cfg(test)]
+    if addresses.is_empty() {
+        // Wine may show no network at all, and still have one.
+        return sockets
+            .iter()
+            .filter(|socket| socket.is_ipv4())
+            .map(|socket| SocketAddr::from((Ipv4Addr::LOCALHOST, socket.port())))
+            .collect();
+    }
+    addresses
 }
 
 /// Everything there is to try for reaching a device.

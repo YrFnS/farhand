@@ -118,6 +118,29 @@ fn a_question_goes_away_with_the_one_who_asked() {
 }
 
 #[test]
+fn unattended_access_is_a_yes_and_unpairing_a_no() {
+    let (host, viewer) = pair();
+    attended(&host, &viewer);
+    let view = Arc::new(View::new());
+    let looking = viewer.node.connect(host.id(), view.clone()).unwrap();
+    approval(&host);
+    host.node.set_rights(viewer.id(), Rights::ALL).unwrap();
+    view.log
+        .wait(|seen| matches!(seen, Seen::Welcome(..)).then_some(()));
+    drop(looking);
+    host.wait_ended();
+
+    attended(&host, &viewer);
+    host.events.clear();
+    let view = Arc::new(View::new());
+    let _looking = viewer.node.connect(host.id(), view.clone()).unwrap();
+    let asked = approval(&host);
+    host.node.unpair(viewer.id()).unwrap();
+    assert_eq!(view.wait_ended(), EndReason::Unpaired);
+    approval_is_over(&host, asked);
+}
+
+#[test]
 fn stop_all_ends_only_what_is_hosted() {
     let (host, viewer) = pair();
     let (_a, on_host) = viewer.look_at(&host);
