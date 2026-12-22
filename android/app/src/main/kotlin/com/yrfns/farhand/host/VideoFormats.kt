@@ -3,13 +3,18 @@ package com.yrfns.farhand.host
 import android.media.MediaCodecInfo
 import android.media.MediaCodecInfo.CodecCapabilities
 import android.media.MediaCodecInfo.EncoderCapabilities
+import android.media.MediaCodecInfo.VideoCapabilities
 import android.media.MediaCodecList
 import android.media.MediaFormat
 import com.yrfns.farhand.core.Codec
 
 /** One of this phone's encoders, and what it says it can do. */
-internal class EncoderChoice(val codec: Codec, val name: String, private val caps: CodecCapabilities) {
-    private val video = caps.videoCapabilities
+internal class EncoderChoice(
+    val codec: Codec,
+    val name: String,
+    private val video: VideoCapabilities,
+    private val encoder: EncoderCapabilities?,
+) {
     val alignWidth: Int = video.widthAlignment
     val alignHeight: Int = video.heightAlignment
 
@@ -39,7 +44,7 @@ internal class EncoderChoice(val codec: Codec, val name: String, private val cap
         format.setInteger(MediaFormat.KEY_LATENCY, 1)
         format.setInteger(MediaFormat.KEY_MAX_B_FRAMES, 0)
         format.setInteger(MediaFormat.KEY_PREPEND_HEADER_TO_SYNC_FRAMES, 1)
-        if (caps.encoderCapabilities.isBitrateModeSupported(EncoderCapabilities.BITRATE_MODE_CBR)) {
+        if (encoder?.isBitrateModeSupported(EncoderCapabilities.BITRATE_MODE_CBR) == true) {
             format.setInteger(MediaFormat.KEY_BITRATE_MODE, EncoderCapabilities.BITRATE_MODE_CBR)
         }
         return format
@@ -70,7 +75,8 @@ internal class EncoderChoice(val codec: Codec, val name: String, private val cap
 
         /** Null for one that Android lists and then can't describe. The others still work. */
         private fun choice(codec: Codec, info: MediaCodecInfo): EncoderChoice? = try {
-            EncoderChoice(codec, info.name, info.getCapabilitiesForType(mime(codec)))
+            val caps = info.getCapabilitiesForType(mime(codec))
+            caps.videoCapabilities?.let { EncoderChoice(codec, info.name, it, caps.encoderCapabilities) }
         } catch (e: RuntimeException) {
             HostReport.note("encoder ${info.name}", e)
             null
