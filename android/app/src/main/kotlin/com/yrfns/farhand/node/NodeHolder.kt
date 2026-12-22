@@ -18,6 +18,7 @@ import com.yrfns.farhand.core.SessionStatus
 import com.yrfns.farhand.core.Settings
 import com.yrfns.farhand.core.TransferStatus
 import com.yrfns.farhand.settings.AppPrefs
+import com.yrfns.farhand.settings.checkName
 import java.io.File
 import java.util.concurrent.Executors
 
@@ -188,7 +189,9 @@ class NodeHolder(private val context: Context, private val host: HostGate, priva
     }
 
     private fun firstSettings(): Settings {
-        val name = Global.getString(context.contentResolver, Global.DEVICE_NAME) ?: Build.MODEL
+        // The core takes no name that is empty or too long, and then wouldn't start.
+        val name = listOf(Global.getString(context.contentResolver, Global.DEVICE_NAME), Build.MODEL)
+            .firstNotNullOfOrNull { checkName(it.orEmpty()) } ?: "Android"
         // The core writes here and TransferBook moves what is whole to the public Downloads.
         val received = received(context).apply { mkdirs() }
         return Node.defaultSettings().copy(deviceName = name, downloadDir = received.path)
