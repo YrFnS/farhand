@@ -1,0 +1,97 @@
+import { ScrollView, LineEdit, ComboBox } from "std-widgets.slint";
+import { Theme } from "theme.slint";
+import { Btn, Kind, Card, Title, Section, Body, Hint } from "widgets.slint";
+import { Data, Act } from "data.slint";
+
+export component PairPage inherits Rectangle {
+    // The nearby device the code is for.
+    in-out property <string> target;
+    callback back();
+    ScrollView {
+        VerticalLayout {
+            padding: 24px;
+            spacing: 12px;
+            alignment: start;
+            HorizontalLayout {
+                spacing: 8px;
+                Btn { icon: @image-url("icons/back.svg"); label: "Back"; kind: Kind.quiet; clicked => { root.back(); } }
+                Title { text: "Pair a device"; horizontal-stretch: 1; vertical-alignment: center; }
+            }
+            Section { text: "Show a code here"; }
+            Card {
+                HorizontalLayout {
+                    padding: 18px;
+                    spacing: 20px;
+                    if Data.offer.open : VerticalLayout {
+                        alignment: start;
+                        horizontal-stretch: 0;
+                        Rectangle {
+                            width: 184px;
+                            height: 184px;
+                            background: white;
+                            border-radius: 8px;
+                            Image { source: Data.offer.qr; width: 168px; height: 168px; image-rendering: pixelated; accessible-label: "Pairing QR code"; }
+                        }
+                    }
+                    VerticalLayout {
+                        alignment: start;
+                        spacing: 10px;
+                        horizontal-stretch: 1;
+                        if !Data.offer.open : Body { text: "Let another device pair with this PC"; font-weight: 600; }
+                        Hint { text: Data.offer.open ? "Scan the picture with farhand on a phone, or type the code on a nearby device." : "This shows a picture to scan and a code to type. They work for a short time and for one device."; }
+                        if Data.offer.open : Text { text: Data.offer.code; font-size: 34px; font-weight: 700; color: Theme.text; letter-spacing: 2px; }
+                        if Data.offer.open : Hint { text: Data.offer.left; }
+                        HorizontalLayout {
+                            alignment: start;
+                            spacing: 8px;
+                            if !Data.offer.open : Btn { text: "Show a code"; kind: Kind.primary; clicked => { Act.open-pairing(); } }
+                            if Data.offer.open : Btn { text: "Copy link"; icon: @image-url("icons/link.svg"); clicked => { Act.copy-link(); } }
+                            if Data.offer.open : Btn { text: "Stop"; clicked => { Act.close-pairing(); } }
+                        }
+                    }
+                }
+            }
+            Section { text: "Type the code of a nearby device"; }
+            Card {
+                VerticalLayout {
+                    padding: 18px;
+                    spacing: 10px;
+                    if Data.nearby.length == 0 : Hint { text: "No unpaired device is on this network right now. Open farhand there, or use a pairing link."; }
+                    if Data.nearby.length > 0 : HorizontalLayout {
+                        spacing: 8px;
+                        alignment: start;
+                        for near in Data.nearby : Btn {
+                            text: near.name;
+                            kind: root.target == near.id ? Kind.primary : Kind.plain;
+                            clicked => { root.target = near.id; code.focus(); }
+                        }
+                    }
+                    HorizontalLayout {
+                        spacing: 10px;
+                        code := LineEdit { placeholder-text: "8-digit code"; horizontal-stretch: 1; enabled: Data.nearby.length > 0; accepted(text) => { go.clicked(); } }
+                        go := Btn {
+                            text: "Pair";
+                            kind: Kind.primary;
+                            enabled: root.target != "" && code.text != "" && !Data.pairing-busy;
+                            clicked => { if (self.enabled) { Act.pair-code(root.target, code.text); code.text = ""; } }
+                        }
+                    }
+                }
+            }
+            Section { text: "Paste a pairing link"; }
+            Card {
+                HorizontalLayout {
+                    padding: 18px;
+                    spacing: 10px;
+                    link := LineEdit { placeholder-text: "farhand link from the other device"; horizontal-stretch: 1; accepted(text) => { use.clicked(); } }
+                    use := Btn {
+                        text: "Pair";
+                        kind: Kind.primary;
+                        enabled: link.text != "" && !Data.pairing-busy;
+                        clicked => { if (self.enabled) { Act.pair-link(link.text); link.text = ""; } }
+                    }
+                }
+            }
+        }
+    }
+}

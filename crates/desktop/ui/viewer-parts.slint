@@ -1,0 +1,58 @@
+export component ViewBtn inherits Rectangle {
+    in property <image> icon;
+    in property <string> word;
+    in property <string> tip;
+    in property <bool> on;
+    in property <bool> turned;
+    callback clicked();
+    width: root.word != "" ? label.preferred-width + 16px : 34px;
+    height: 34px;
+    border-radius: 7px;
+    background: root.on ? #ffffff38 : touch.has-hover ? #ffffff1f : transparent;
+    accessible-role: button;
+    accessible-label: root.tip;
+    accessible-action-default => { root.clicked(); }
+    if root.word == "" : Image { source: root.icon; width: 19px; height: 19px; colorize: white; transform-rotation: root.turned ? -90deg : 0deg; }
+    label := Text { text: root.word; color: white; font-size: 12px; font-weight: 600; }
+    touch := TouchArea { clicked => { root.clicked(); } }
+}
+
+export component Choice inherits Rectangle {
+    in property <string> text;
+    in property <bool> on;
+    callback clicked();
+    height: 32px;
+    horizontal-stretch: 1;
+    border-radius: 7px;
+    background: root.on ? #eef2f3 : touch.has-hover ? #ffffff2e : #ffffff17;
+    accessible-role: radio-button;
+    accessible-checkable: true;
+    accessible-checked: root.on;
+    accessible-label: root.text;
+    accessible-action-default => { root.clicked(); }
+    Text { text: root.text; color: root.on ? #172023 : white; font-weight: 600; width: parent.width - 12px; horizontal-alignment: center; overflow: elide; }
+    touch := TouchArea { clicked => { root.clicked(); } }
+}
+
+export component MessageCard inherits Rectangle {
+    in property <string> message;
+    in property <string> hint;
+    in property <bool> can-retry;
+    callback retry();
+    callback leave();
+    height: inner.min-height;
+    background: #1f2427;
+    border-radius: 12px;
+    inner := VerticalLayout {
+        padding: 22px;
+        spacing: 10px;
+        Text { text: root.message; color: white; font-size: 17px; font-weight: 650; wrap: word-wrap; }
+        if root.hint != "" : Text { text: root.hint; color: #b9c4c8; wrap: word-wrap; }
+        HorizontalLayout {
+            padding-top: 6px;
+            spacing: 8px;
+            if root.can-retry : Choice { text: "Try now"; on: true; clicked => { root.retry(); } }
+            Choice { text: "Close"; clicked => { root.leave(); } }
+        }
+    }
+}

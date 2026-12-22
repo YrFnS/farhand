@@ -1,0 +1,174 @@
+import { ViewBtn, Choice, MessageCard } from "viewer-parts.slint";
+
+export struct ViewScreen { id: int, name: string }
+
+// Drawn over the remote picture. Everything it doesn't cover is transparent,
+// and `hits` says which places are its own.
+export component ViewerUi inherits Window {
+    in property <string> name;
+    in property <string> platform;
+    in property <[ViewScreen]> screens;
+    in-out property <int> screen;
+    in-out property <int> size-choice;
+    in-out property <int> fps;
+    in-out property <int> mbps;
+    in property <[int]> fps-choices: [30, 60, 90, 120];
+    in property <[int]> mbps-choices: [5, 10, 20, 30, 60];
+    in property <bool> sound;
+    in property <bool> grabbed;
+    in property <bool> pointer-locked;
+    in property <bool> stats;
+    in property <bool> fullscreen;
+    in property <bool> can-control;
+    in property <bool> can-send;
+    in property <string> stats-text;
+    in property <string> toast;
+    in property <string> message;
+    in property <string> message-hint;
+    in property <bool> can-retry;
+
+    in-out property <bool> open;
+    // 0 is none, 1 the screens, 2 the quality.
+    in-out property <int> panel;
+
+    callback pick-screen(int);
+    callback quality();
+    callback toggle(string);
+    callback system(string);
+    callback send-file();
+    callback retry();
+    callback leave();
+
+    background: transparent;
+    default-font-size: 13px;
+
+    pure function inside(x: length, y: length, left: length, top: length, wide: length, high: length) -> bool {
+        return x >= left && y >= top && x < left + wide && y < top + high;
+    }
+    public pure function hits(x: length, y: length) -> bool {
+        return inside(x, y, handle.x, 0px, handle.width, handle.height + 4px)
+            || (root.open && inside(x, y, bar.x, bar.y, bar.width, bar.height))
+            || (root.open && root.panel != 0 && inside(x, y, sheet.x, sheet.y, sheet.width, sheet.height))
+            || (root.message != "" && inside(x, y, card.x, card.y, card.width, card.height));
+    }
+
+    handle := Rectangle {
+        x: (root.width - self.width) / 2;
+        y: 0px;
+        width: 64px;
+        height: 14px;
+        border-bottom-left-radius: 8px;
+        border-bottom-right-radius: 8px;
+        background: grip.has-hover ? #15181aee : #15181a99;
+        visible: !root.open;
+        Rectangle { width: 26px; height: 3px; border-radius: 1.5px; background: #ffffffcc; }
+        grip := TouchArea { enabled: !root.open; clicked => { root.open = true; } }
+    }
+
+    bar := Rectangle {
+        x: max(0px, (root.width - self.width) / 2);
+        y: 0px;
+        width: min(root.width, tools.min-width);
+        height: 44px;
+        visible: root.open;
+        clip: true;
+        background: #15181af2;
+        border-bottom-left-radius: 10px;
+        border-bottom-right-radius: 10px;
+        tools := HorizontalLayout {
+            padding: 5px;
+            padding-left: 14px;
+            spacing: 2px;
+            Text { text: root.name; color: white; font-weight: 600; vertical-alignment: center; overflow: elide; min-width: 60px; max-width: 180px; }
+            Rectangle { width: 8px; }
+            if root.screens.length > 1 : ViewBtn { icon: @image-url("icons/screens.svg"); tip: "Screens"; on: root.panel == 1; clicked => { root.panel = root.panel == 1 ? 0 : 1; } }
+            ViewBtn { icon: @image-url("icons/settings.svg"); tip: "Quality"; on: root.panel == 2; clicked => { root.panel = root.panel == 2 ? 0 : 2; } }
+            ViewBtn { icon: root.sound ? @image-url("icons/sound.svg") : @image-url("icons/mute.svg"); tip: root.sound ? "Sound is on" : "Sound is off"; clicked => { root.toggle("sound"); } }
+            if root.can-send : ViewBtn { icon: @image-url("icons/send.svg"); tip: "Send files"; clicked => { root.send-file(); } }
+            if root.can-control : ViewBtn { icon: @image-url("icons/keyboard.svg"); tip: "System shortcuts go there"; on: root.grabbed; clicked => { root.toggle("grab"); } }
+            if root.can-control && root.platform != "android" : ViewBtn { icon: @image-url("icons/mouse.svg"); tip: "Game mouse"; on: root.pointer-locked; clicked => { root.toggle("pointer"); } }
+            ViewBtn { icon: @image-url("icons/stats.svg"); tip: "Speed and delay"; on: root.stats; clicked => { root.toggle("stats"); } }
+            ViewBtn { icon: @image-url("icons/full.svg"); tip: "Full screen (F11)"; on: root.fullscreen; clicked => { root.toggle("full"); } }
+            if root.can-control && root.platform == "android" : Rectangle { width: 1px; HorizontalLayout { padding-top: 8px; padding-bottom: 8px; Rectangle { background: #ffffff33; } } }
+            if root.can-control && root.platform == "android" : ViewBtn { icon: @image-url("icons/back.svg"); tip: "Back"; clicked => { root.system("back"); } }
+            if root.can-control && root.platform == "android" : ViewBtn { icon: @image-url("icons/home.svg"); tip: "Home"; clicked => { root.system("home"); } }
+            if root.can-control && root.platform == "android" : ViewBtn { icon: @image-url("icons/recents.svg"); tip: "Recent apps"; clicked => { root.system("recents"); } }
+            if root.can-control && root.platform == "android" : ViewBtn { icon: @image-url("icons/power.svg"); tip: "Power"; clicked => { root.system("power"); } }
+            if root.can-control && root.platform == "windows" : ViewBtn { word: "Ctrl+Alt+Del"; tip: "Send Ctrl+Alt+Del"; clicked => { root.system("attention"); } }
+            Rectangle { width: 8px; }
+            ViewBtn { icon: @image-url("icons/chevron.svg"); turned: true; tip: "Hide this bar"; clicked => { root.open = false; root.panel = 0; } }
+            ViewBtn { icon: @image-url("icons/close.svg"); tip: "Disconnect"; clicked => { root.leave(); } }
+        }
+    }
+
+    sheet := Rectangle {
+        x: max(8px, (root.width - self.width) / 2);
+        y: 50px;
+        width: min(root.width - 16px, 440px);
+        height: inner.min-height;
+        visible: root.open && root.panel != 0;
+        background: #15181af2;
+        border-radius: 10px;
+        inner := VerticalLayout {
+            padding: 14px;
+            spacing: 8px;
+            if root.panel == 1 : VerticalLayout {
+                spacing: 4px;
+                for item in root.screens : Choice { text: item.name; on: root.screen == item.id; clicked => { root.pick-screen(item.id); } }
+            }
+            if root.panel == 2 : VerticalLayout {
+                spacing: 8px;
+                Text { text: "Largest size"; color: #b9c4c8; }
+                HorizontalLayout {
+                    spacing: 4px;
+                    Choice { text: "Full"; on: root.size-choice == 0; clicked => { root.size-choice = 0; root.quality(); } }
+                    Choice { text: "1440p"; on: root.size-choice == 1; clicked => { root.size-choice = 1; root.quality(); } }
+                    Choice { text: "1080p"; on: root.size-choice == 2; clicked => { root.size-choice = 2; root.quality(); } }
+                    Choice { text: "720p"; on: root.size-choice == 3; clicked => { root.size-choice = 3; root.quality(); } }
+                }
+                Text { text: "Most pictures a second"; color: #b9c4c8; }
+                HorizontalLayout {
+                    spacing: 4px;
+                    for n in root.fps-choices : Choice { text: n; on: root.fps == n; clicked => { root.fps = n; root.quality(); } }
+                }
+                Text { text: "Most data, in Mbit/s"; color: #b9c4c8; }
+                HorizontalLayout {
+                    spacing: 4px;
+                    for n in root.mbps-choices : Choice { text: n; on: root.mbps == n; clicked => { root.mbps = n; root.quality(); } }
+                }
+            }
+        }
+    }
+
+    if root.stats && root.stats-text != "" : Rectangle {
+        x: 10px;
+        y: root.height - self.height - 10px;
+        width: 210px;
+        height: numbers.min-height;
+        background: #15181acc;
+        border-radius: 8px;
+        numbers := VerticalLayout { padding: 9px; Text { text: root.stats-text; color: white; font-size: 12px; } }
+    }
+
+    if root.toast != "" : Rectangle {
+        x: (root.width - self.width) / 2;
+        y: root.height - self.height - 26px;
+        width: min(root.width - 24px, words.preferred-width);
+        height: words.min-height;
+        background: #15181af2;
+        border-radius: 9px;
+        words := HorizontalLayout { padding: 11px; padding-left: 16px; padding-right: 16px; Text { text: root.toast; color: white; wrap: word-wrap; } }
+    }
+
+    card := MessageCard {
+        visible: root.message != "";
+        x: (root.width - self.width) / 2;
+        y: (root.height - self.height) / 2;
+        width: min(root.width - 24px, 400px);
+        message: root.message;
+        hint: root.message-hint;
+        can-retry: root.can-retry;
+        retry => { root.retry(); }
+        leave => { root.leave(); }
+    }
+}

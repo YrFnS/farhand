@@ -1,0 +1,55 @@
+import { ScrollView } from "std-widgets.slint";
+import { Theme } from "theme.slint";
+import { Btn, Kind, Card, Title, Body, Hint, Bar } from "widgets.slint";
+import { Data, Act } from "data.slint";
+
+export component TransfersPage inherits Rectangle {
+    ScrollView {
+        VerticalLayout {
+            padding: 24px;
+            spacing: 12px;
+            alignment: start;
+            HorizontalLayout {
+                Title { text: "Transfers"; horizontal-stretch: 1; }
+                if Data.transfers.length > 0 : Btn { text: "Clear finished"; clicked => { Act.clear-transfers(); } }
+            }
+            if Data.transfers.length == 0 : Card {
+                VerticalLayout {
+                    padding: 28px;
+                    spacing: 8px;
+                    Body { text: "Nothing sent or received yet"; font-weight: 600; horizontal-alignment: center; }
+                    Hint { text: Data.windows ? "Drop files on this window, or press the send button beside a device." : "Press the send button beside a device, or run farhand send."; horizontal-alignment: center; }
+                }
+            }
+            for item in Data.transfers : Card {
+                HorizontalLayout {
+                    padding: 14px;
+                    spacing: 14px;
+                    VerticalLayout {
+                        alignment: center;
+                        Image {
+                            source: @image-url("icons/send.svg");
+                            width: 20px;
+                            height: 20px;
+                            colorize: Theme.muted;
+                            transform-rotation: item.sending ? 0deg : 180deg;
+                        }
+                    }
+                    VerticalLayout {
+                        alignment: center;
+                        spacing: 6px;
+                        horizontal-stretch: 1;
+                        Body { text: item.name; overflow: elide; font-weight: 600; vertical-alignment: top; }
+                        if item.running : Bar { value: item.progress; }
+                        Hint { text: item.detail; color: item.failed ? Theme.danger : Theme.muted; }
+                    }
+                    VerticalLayout {
+                        alignment: center;
+                        if item.running : Btn { text: "Cancel"; clicked => { Act.cancel-transfer(item.id); } }
+                        if item.place != "" : Btn { icon: @image-url("icons/folder.svg"); label: "Show in its folder"; clicked => { Act.show-folder(item.place); } }
+                    }
+                }
+            }
+        }
+    }
+}

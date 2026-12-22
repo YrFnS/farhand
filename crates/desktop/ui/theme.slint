@@ -1,0 +1,25 @@
+import { Palette } from "std-widgets.slint";
+
+export global Theme {
+    // 0 follows the system, 1 is light, 2 is dark.
+    public function choose(choice: int) {
+        Palette.color-scheme = choice == 1 ? ColorScheme.light : choice == 2 ? ColorScheme.dark : ColorScheme.unknown;
+    }
+    out property <bool> dark: Palette.foreground == #FFFFFF;
+    out property <color> page: dark ? #15181a : #f4f6f7;
+    out property <color> side: dark ? #1a1e20 : #eaeef0;
+    out property <color> card: dark ? #1f2427 : #ffffff;
+    out property <color> line: dark ? #30373a : #dde3e6;
+    out property <color> text: dark ? #eef2f3 : #172023;
+    out property <color> muted: dark ? #9aa7ac : #5b686d;
+    out property <color> hover: dark ? #ffffff12 : #0000000d;
+    out property <brush> accent: Palette.accent-background;
+    out property <brush> on-accent: Palette.accent-foreground;
+    out property <color> danger: dark ? #ff8178 : #c0342b;
+    out property <color> danger-fill: #c8392f;
+    out property <color> good: dark ? #59cf9a : #17834f;
+    out property <color> warn: dark ? #f0b35a : #9a5b00;
+    out property <length> small: 12px;
+    out property <length> body: 14px;
+    out property <length> big: 22px;
+}

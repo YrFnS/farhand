@@ -1,0 +1,198 @@
+import { Theme } from "theme.slint";
+
+export enum Kind { plain, primary, danger, quiet }
+
+export component Btn inherits Rectangle {
+    in property <string> text;
+    in property <image> icon;
+    in property <Kind> kind: Kind.plain;
+    in property <bool> enabled: true;
+    in property <string> label: text;
+    callback clicked();
+    private property <bool> filled: kind == Kind.primary || kind == Kind.danger;
+    private property <brush> ink: kind == Kind.primary ? Theme.on-accent : kind == Kind.danger ? #ffffff : Theme.text;
+
+    height: 34px;
+    min-width: max(34px, row.min-width);
+    horizontal-stretch: 0;
+    vertical-stretch: 0;
+    border-radius: 7px;
+    border-width: kind == Kind.plain ? 1px : 0px;
+    border-color: Theme.line;
+    background: kind == Kind.primary ? Theme.accent : kind == Kind.danger ? Theme.danger-fill
+        : kind == Kind.plain ? Theme.card : transparent;
+    opacity: root.enabled ? 1 : 0.45;
+    accessible-role: button;
+    accessible-label: root.label;
+    accessible-enabled: root.enabled;
+    accessible-action-default => { touch.clicked(); }
+    forward-focus: focus;
+
+    Rectangle {
+        border-radius: parent.border-radius;
+        background: touch.pressed ? Theme.hover.darker(0.2) : (touch.has-hover && root.enabled) ? (root.filled ? #ffffff22 : Theme.hover) : transparent;
+    }
+    if focus.has-focus : Rectangle {
+        x: -2px; y: -2px;
+        width: root.width + 4px; height: root.height + 4px;
+        border-radius: 9px;
+        border-width: 2px;
+        border-color: Theme.text;
+    }
+    row := HorizontalLayout {
+        padding-left: root.text == "" ? 8px : 14px;
+        padding-right: self.padding-left;
+        spacing: 7px;
+        alignment: center;
+        if root.icon.width > 0 : VerticalLayout {
+            alignment: center;
+            Image { source: root.icon; width: 18px; height: 18px; colorize: root.ink; }
+        }
+        if root.text != "" : Text {
+            text: root.text;
+            color: root.ink;
+            font-size: Theme.body;
+            font-weight: root.filled ? 600 : 500;
+            vertical-alignment: center;
+        }
+    }
+    touch := TouchArea {
+        enabled: root.enabled;
+        clicked => { root.clicked(); }
+    }
+    focus := FocusScope {
+        enabled: root.enabled;
+        width: 0px;
+        key-pressed(event) => {
+            if (event.text == Key.Return || event.text == Key.Space) { root.clicked(); return accept; }
+            return reject;
+        }
+    }
+}
+
+export component Card inherits Rectangle {
+    background: Theme.card;
+    border-radius: 10px;
+    border-width: 1px;
+    border-color: Theme.line;
+}
+
+export component Title inherits Text {
+    color: Theme.text;
+    font-size: Theme.big;
+    font-weight: 650;
+}
+
+export component Section inherits Text {
+    color: Theme.muted;
+    font-size: Theme.small;
+    font-weight: 600;
+}
+
+export component Body inherits Text {
+    color: Theme.text;
+    font-size: Theme.body;
+    vertical-alignment: center;
+}
+
+export component Hint inherits Text {
+    color: Theme.muted;
+    font-size: Theme.small;
+    wrap: word-wrap;
+}
+
+// One setting: what it is, what it does, and the control at the right.
+export component Row inherits Rectangle {
+    in property <string> name;
+    in property <string> hint;
+    in property <bool> last;
+    vertical-stretch: 0;
+    HorizontalLayout {
+        padding: 12px;
+        padding-left: 16px;
+        padding-right: 16px;
+        spacing: 16px;
+        VerticalLayout {
+            alignment: center;
+            spacing: 2px;
+            horizontal-stretch: 1;
+            Body { text: root.name; vertical-alignment: top; }
+            if root.hint != "" : Hint { text: root.hint; }
+        }
+        VerticalLayout {
+            alignment: center;
+            horizontal-stretch: 0;
+            @children
+        }
+    }
+    if !root.last : Rectangle { y: parent.height - 1px; height: 1px; x: 16px; width: parent.width - 32px; background: Theme.line; }
+}
+
+export component Toggle inherits Rectangle {
+    in property <bool> checked;
+    in property <string> label;
+    in property <bool> enabled: true;
+    callback toggled(bool);
+    width: 42px;
+    height: 24px;
+    border-radius: 12px;
+    opacity: root.enabled ? 1 : 0.45;
+    background: root.checked ? Theme.accent : transparent;
+    border-width: root.checked ? 0px : 1.5px;
+    border-color: Theme.muted;
+    accessible-role: switch;
+    accessible-checkable: true;
+    accessible-checked: root.checked;
+    accessible-label: root.label;
+    accessible-action-default => { root.toggled(!root.checked); }
+    forward-focus: focus;
+    Rectangle {
+        x: root.checked ? 21px : 5px;
+        width: root.checked ? 16px : 14px;
+        height: self.width;
+        border-radius: self.width / 2;
+        background: root.checked ? Theme.on-accent : Theme.muted;
+        animate x { duration: 120ms; easing: ease-out; }
+    }
+    if focus.has-focus : Rectangle {
+        x: -3px; y: -3px;
+        width: root.width + 6px; height: root.height + 6px;
+        border-radius: 15px;
+        border-width: 2px;
+        border-color: Theme.text;
+    }
+    TouchArea { enabled: root.enabled; clicked => { root.toggled(!root.checked); } }
+    focus := FocusScope {
+        enabled: root.enabled;
+        width: 0px;
+        key-pressed(event) => {
+            if (event.text == Key.Return || event.text == Key.Space) { root.toggled(!root.checked); return accept; }
+            return reject;
+        }
+    }
+}
+
+export component Badge inherits Rectangle {
+    in property <string> text;
+    in property <color> ink: Theme.muted;
+    height: 22px;
+    border-radius: 11px;
+    background: root.ink.with-alpha(0.14);
+    horizontal-stretch: 0;
+    vertical-stretch: 0;
+    HorizontalLayout {
+        padding-left: 9px;
+        padding-right: 9px;
+        Text { text: root.text; color: root.ink; font-size: Theme.small; font-weight: 600; vertical-alignment: center; }
+    }
+}
+
+export component Bar inherits Rectangle {
+    in property <float> value;
+    in property <brush> ink: Theme.accent;
+    height: 6px;
+    border-radius: 3px;
+    background: Theme.line;
+    clip: true;
+    Rectangle { x: 0; width: parent.width * clamp(root.value, 0, 1); background: root.ink; border-radius: 3px; }
+}

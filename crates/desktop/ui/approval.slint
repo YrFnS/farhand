@@ -1,0 +1,31 @@
+import { Theme } from "theme.slint";
+import { Btn, Kind, Body, Hint, Bar } from "widgets.slint";
+
+export component Approval inherits Window {
+    in property <string> name;
+    in property <int> left;
+    in property <int> of;
+    in property <int> waiting;
+    callback answer(bool);
+    public function theme(choice: int) { Theme.choose(choice); }
+    title: "farhand: allow this device?";
+    icon: @image-url("../assets/icon.png");
+    always-on-top: true;
+    background: Theme.page;
+    width: 400px;
+    height: 212px;
+    VerticalLayout {
+        padding: 22px;
+        spacing: 10px;
+        Text { text: root.name; color: Theme.text; font-size: 20px; font-weight: 650; overflow: elide; }
+        Body { text: "wants to connect to this PC. Allow it only if you started this yourself."; wrap: word-wrap; vertical-alignment: top; }
+        Rectangle { vertical-stretch: 1; }
+        Bar { value: root.of > 0 ? root.left / root.of : 0; }
+        Hint { text: "The answer is no in " + root.left + (root.left == 1 ? " second" : " seconds") + (root.waiting > 0 ? ". " + root.waiting + " more waiting" : ""); }
+        HorizontalLayout {
+            spacing: 10px;
+            Btn { text: "Deny"; horizontal-stretch: 1; clicked => { root.answer(false); } }
+            Btn { text: "Allow"; kind: Kind.primary; horizontal-stretch: 1; clicked => { root.answer(true); } }
+        }
+    }
+}

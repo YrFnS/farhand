@@ -1,0 +1,171 @@
+import { ScrollView, LineEdit } from "std-widgets.slint";
+import { Theme } from "theme.slint";
+import { Btn, Kind, Card, Title, Section, Body, Hint, Row, Toggle, Badge } from "widgets.slint";
+import { Data, Act, Device } from "data.slint";
+
+component Picture inherits Rectangle {
+    in property <string> platform;
+    width: 42px;
+    height: 42px;
+    border-radius: 10px;
+    background: Theme.hover;
+    Image {
+        source: root.platform == "android" ? @image-url("icons/phone.svg") : @image-url("icons/pc.svg");
+        width: 22px;
+        height: 22px;
+        colorize: Theme.text;
+    }
+}
+
+component DeviceCard inherits Card {
+    in property <Device> device;
+    callback details();
+    height: 74px;
+    HorizontalLayout {
+        padding: 14px;
+        spacing: 14px;
+        VerticalLayout { alignment: center; Picture { platform: root.device.platform; } }
+        VerticalLayout {
+            alignment: center;
+            spacing: 3px;
+            horizontal-stretch: 1;
+            Body { text: root.device.name; font-weight: 600; overflow: elide; vertical-alignment: top; }
+            HorizontalLayout {
+                spacing: 6px;
+                VerticalLayout {
+                    alignment: center;
+                    Rectangle { width: 7px; height: 7px; border-radius: 3.5px; background: root.device.nearby ? Theme.good : Theme.muted; }
+                }
+                Hint { text: root.device.status; wrap: no-wrap; overflow: elide; horizontal-stretch: 1; }
+            }
+        }
+        VerticalLayout {
+            alignment: center;
+            HorizontalLayout {
+                spacing: 8px;
+                Btn { text: "Connect"; kind: Kind.primary; clicked => { Act.connect(root.device.id); } }
+                Btn { icon: @image-url("icons/send.svg"); label: "Send files to " + root.device.name; clicked => { Act.send-files(root.device.id); } }
+                Btn { icon: @image-url("icons/chevron.svg"); label: "Rights and name of " + root.device.name; kind: Kind.quiet; clicked => { root.details(); } }
+            }
+        }
+    }
+}
+
+export component DevicesPage inherits Rectangle {
+    callback pair();
+    callback details(int);
+    callback pair-near(string);
+    ScrollView {
+        VerticalLayout {
+            padding: 24px;
+            spacing: 12px;
+            alignment: start;
+            HorizontalLayout {
+                Title { text: "Devices"; horizontal-stretch: 1; }
+                Btn { text: "Pair a device"; icon: @image-url("icons/plus.svg"); clicked => { root.pair(); } }
+            }
+            if Data.sessions.length > 0 : Section { text: "Connected now"; }
+            for session in Data.sessions : Card {
+                HorizontalLayout {
+                    padding: 14px;
+                    spacing: 14px;
+                    VerticalLayout {
+                        alignment: center;
+                        spacing: 3px;
+                        horizontal-stretch: 1;
+                        Body { text: session.name; font-weight: 600; overflow: elide; }
+                        Hint { text: session.detail; }
+                    }
+                    Btn { text: session.hosting ? "Stop" : "Disconnect"; kind: session.hosting ? Kind.danger : Kind.plain; clicked => { Act.end-session(session.id); } }
+                }
+            }
+            if Data.sessions.length > 0 && Data.devices.length > 0 : Section { text: "Paired"; }
+            for device[i] in Data.devices : DeviceCard {
+                device: device;
+                details => { root.details(i); }
+            }
+            if Data.devices.length == 0 : Card {
+                VerticalLayout {
+                    padding: 28px;
+                    spacing: 10px;
+                    alignment: center;
+                    Body { text: "No device is paired yet"; font-weight: 600; horizontal-alignment: center; }
+                    Hint { text: "Open farhand on your phone or other PC, then pair it with this one. After that either can control the other."; horizontal-alignment: center; }
+                    HorizontalLayout {
+                        alignment: center;
+                        Btn { text: "Pair a device"; kind: Kind.primary; clicked => { root.pair(); } }
+                    }
+                }
+            }
+            if Data.nearby.length > 0 : Section { text: "Nearby, not paired"; }
+            for near in Data.nearby : Card {
+                HorizontalLayout {
+                    padding: 12px;
+                    padding-left: 16px;
+                    spacing: 14px;
+                    Body { text: near.name; horizontal-stretch: 1; overflow: elide; }
+                    Btn { text: "Pair"; clicked => { root.pair-near(near.id); } }
+                }
+            }
+        }
+    }
+}
+
+export component DetailsPage inherits Rectangle {
+    in property <Device> device;
+    callback back();
+    private property <bool> sure;
+    ScrollView {
+        VerticalLayout {
+            padding: 24px;
+            spacing: 12px;
+            alignment: start;
+            HorizontalLayout {
+                spacing: 8px;
+                Btn { icon: @image-url("icons/back.svg"); label: "Back"; kind: Kind.quiet; clicked => { root.back(); } }
+                Title { text: root.device.name; horizontal-stretch: 1; overflow: elide; vertical-alignment: center; }
+                Btn { text: "Connect"; kind: Kind.primary; clicked => { Act.connect(root.device.id); } }
+            }
+            Hint { text: root.device.status; }
+            Section { text: "What it may do on this PC"; }
+            Card {
+                VerticalLayout {
+                    Row { name: "See the screen"; hint: "It can watch everything on this PC's screens and hear its sound.";
+                        Toggle { label: "See the screen"; checked: root.device.view; toggled(on) => { Act.set-right(root.device.id, 0, on); } } }
+                    Row { name: "Control mouse and keyboard"; hint: "It can click, type and open anything, as if it sat here.";
+                        Toggle { label: "Control"; checked: root.device.control; toggled(on) => { Act.set-right(root.device.id, 1, on); } } }
+                    Row { name: "Share the clipboard"; hint: "What you copy on one side can be pasted on the other while connected.";
+                        Toggle { label: "Clipboard"; checked: root.device.clipboard; toggled(on) => { Act.set-right(root.device.id, 2, on); } } }
+                    Row { name: "Send files here"; hint: "They land in your download folder and never replace a file.";
+                        Toggle { label: "Files"; checked: root.device.files; toggled(on) => { Act.set-right(root.device.id, 3, on); } } }
+                    Row { name: "Connect without asking"; hint: "It gets in while nobody is here to say yes. When off, this PC asks each time."; last: true;
+                        Toggle { label: "Unattended"; checked: root.device.unattended; toggled(on) => { Act.set-right(root.device.id, 4, on); } } }
+                }
+            }
+            Section { text: "Name"; }
+            Card {
+                HorizontalLayout {
+                    padding: 14px;
+                    spacing: 10px;
+                    name := LineEdit { text: root.device.name; horizontal-stretch: 1; accepted(text) => { Act.rename(root.device.id, text); } }
+                    Btn { text: "Rename"; enabled: name.text != "" && name.text != root.device.name; clicked => { Act.rename(root.device.id, name.text); } }
+                }
+            }
+            Section { text: "Forget"; }
+            Card {
+                Row {
+                    name: root.sure ? "Forget " + root.device.name + "?" : "Forget this device";
+                    hint: "Ends its sessions. It can't connect again until you pair it again.";
+                    last: true;
+                    HorizontalLayout {
+                        spacing: 8px;
+                        if root.sure : Btn { text: "Keep"; clicked => { root.sure = false; } }
+                        Btn { text: "Forget"; kind: root.sure ? Kind.danger : Kind.plain; clicked => {
+                            if (root.sure) { root.sure = false; Act.forget(root.device.id); root.back(); } else { root.sure = true; }
+                        } }
+                    }
+                }
+            }
+        }
+    }
+}

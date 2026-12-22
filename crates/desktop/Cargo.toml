@@ -1,0 +1,95 @@
+[package]
+name = "farhand-desktop"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+publish.workspace = true
+build = "build.rs"
+
+[[bin]]
+name = "farhand"
+path = "src/main.rs"
+
+[features]
+# Pretend devices and a moving test picture, for work on the windows. Never
+# in a build that people get.
+demo = []
+
+[lints]
+workspace = true
+
+[dependencies]
+# A frame's constants as bytes, without unsafe code.
+bytemuck = { version = "1.25", features = ["derive"] }
+# Sound out, on ALSA and WASAPI.
+cpal = "0.18"
+# Where each system keeps a program's data and a person's downloads.
+dirs = "7.0"
+farhand-core.workspace = true
+farhand-platform.workspace = true
+farhand-proto.workspace = true
+# Slint's own window system layer, so that the viewer's window can live in the
+# same event loop with a graphics surface of its own. Pinned, as Slint asks.
+i-slint-backend-winit = { version = "=1.19.1", default-features = false }
+i-slint-core = { version = "=1.19.1", default-features = false }
+# Waits for the graphics card's one-time answers at start.
+pollster = "1.0"
+# The QR code for pairing.
+qrcode = { version = "0.15", default-features = false }
+# winit's handles, for the two places that need the system's own.
+raw-window-handle = "0.6"
+# The system's own file dialog.
+rfd = { version = "0.18", default-features = false, features = ["xdg-portal"] }
+serde.workspace = true
+serde_json.workspace = true
+# Windows, tray icon and widgets.
+slint = { version = "~1.19", default-features = false, features = [
+  "accessibility",
+  "backend-winit",
+  "compat-1-18",
+  "compat-1-2",
+  "renderer-software",
+  "std",
+  "system-tray",
+] }
+# The viewer's picture where there is no graphics card. Slint already uses it.
+softbuffer = "0.4"
+thiserror.workspace = true
+# The viewer's picture, on Vulkan, Direct3D 12 or OpenGL.
+wgpu = { version = "31.0", default-features = false, features = [
+  "dx12",
+  "gles",
+  "std",
+  "vulkan",
+  "wgsl",
+] }
+# The version Slint uses.
+winit = { version = "0.30", default-features = false }
+
+[target.'cfg(target_os = "linux")'.dependencies]
+# Asks the compositor to let a viewer have the shortcuts, on winit's own
+# connection.
+wayland-client = { version = "0.31", features = ["system"] }
+wayland-protocols = { version = "0.32", features = ["client", "unstable"] }
+
+[target.'cfg(windows)'.dependencies]
+# A named pipe that only this person's account can open.
+interprocess = "2.4"
+# The stop key, the keyboard hook and the console.
+windows = { version = "0.62", features = [
+  "Win32_Foundation",
+  "Win32_System_Console",
+  "Win32_System_LibraryLoader",
+  "Win32_System_Threading",
+  "Win32_UI_Input_KeyboardAndMouse",
+  "Win32_UI_WindowsAndMessaging",
+] }
+# The security text for that pipe.
+widestring = "1.2"
+# Start at login: the Run key, without unsafe code.
+windows-registry = "0.101"
+
+[build-dependencies]
+slint-build = "~1.19"
+# The icon and the manifest inside farhand.exe.
+winresource = "0.1"

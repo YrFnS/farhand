@@ -1,0 +1,133 @@
+import { Palette } from "std-widgets.slint";
+import { Theme } from "theme.slint";
+import { Btn, Kind, Card, Body, Hint, Badge } from "widgets.slint";
+import { Data, Act } from "data.slint";
+import { DevicesPage, DetailsPage } from "devices.slint";
+import { PairPage } from "pair.slint";
+import { TransfersPage } from "transfers.slint";
+import { SettingsPage } from "settings.slint";
+import { AboutPage } from "about.slint";
+
+export { Theme }
+export * from "data.slint";
+export { Strip } from "strip.slint";
+export { Approval } from "approval.slint";
+export { Tray } from "tray.slint";
+export { ViewerUi, ViewScreen } from "viewer.slint";
+
+component Tab inherits Rectangle {
+    in property <image> icon;
+    in property <string> text;
+    in property <bool> here;
+    callback clicked();
+    height: 38px;
+    border-radius: 8px;
+    background: root.here ? Theme.card : touch.has-hover ? Theme.hover : transparent;
+    accessible-role: tab;
+    accessible-label: root.text;
+    accessible-action-default => { root.clicked(); }
+    HorizontalLayout {
+        padding-left: 12px;
+        spacing: 11px;
+        VerticalLayout { alignment: center; Image { source: root.icon; width: 19px; height: 19px; colorize: root.here ? Theme.text : Theme.muted; } }
+        Body { text: root.text; color: root.here ? Theme.text : Theme.muted; font-weight: root.here ? 600 : 500; horizontal-stretch: 1; }
+    }
+    touch := TouchArea { clicked => { root.clicked(); } }
+}
+
+export component MainWindow inherits Window {
+    // Devices, transfers, settings, about; then one device's page and pairing.
+    in-out property <int> page;
+    in-out property <int> chosen;
+    public function theme(choice: int) { Theme.choose(choice); }
+    title: "farhand";
+    icon: @image-url("../assets/icon.png");
+    preferred-width: 900px;
+    preferred-height: 640px;
+    min-width: 620px;
+    min-height: 420px;
+    background: Theme.page;
+
+    HorizontalLayout {
+        Rectangle {
+            width: 184px;
+            background: Theme.side;
+            VerticalLayout {
+                padding: 12px;
+                padding-top: 18px;
+                spacing: 4px;
+                HorizontalLayout {
+                    padding-left: 10px;
+                    padding-bottom: 14px;
+                    spacing: 9px;
+                    alignment: start;
+                    Image { source: @image-url("../assets/icon.png"); width: 24px; height: 24px; }
+                    Text { text: "farhand"; color: Theme.text; font-size: 16px; font-weight: 700; vertical-alignment: center; }
+                }
+                Tab { icon: @image-url("icons/devices.svg"); text: "Devices"; here: root.page == 0 || root.page >= 4; clicked => { root.page = 0; } }
+                Tab { icon: @image-url("icons/transfers.svg"); text: "Transfers"; here: root.page == 1; clicked => { root.page = 1; } }
+                Tab { icon: @image-url("icons/settings.svg"); text: "Settings"; here: root.page == 2; clicked => { root.page = 2; } }
+                Rectangle { vertical-stretch: 1; }
+                Tab { icon: @image-url("icons/info.svg"); text: "About"; here: root.page == 3; clicked => { root.page = 3; } }
+            }
+        }
+        VerticalLayout {
+            horizontal-stretch: 1;
+            if Data.broken != "" : Rectangle {
+                background: Theme.danger.with-alpha(0.14);
+                vertical-stretch: 0;
+                HorizontalLayout { padding: 12px; padding-left: 24px; Hint { text: Data.broken; color: Theme.danger; } }
+            }
+            Rectangle {
+                vertical-stretch: 1;
+                clip: true;
+                if root.page == 0 : DevicesPage {
+                    pair => { root.page = 5; }
+                    details(i) => { root.chosen = i; root.page = 4; }
+                    pair-near(id) => { pair-target.id = id; root.page = 5; }
+                }
+                if root.page == 1 : TransfersPage { }
+                if root.page == 2 : SettingsPage { }
+                if root.page == 3 : AboutPage { }
+                if root.page == 4 && root.chosen < Data.devices.length : DetailsPage { device: Data.devices[root.chosen]; back => { root.page = 0; } }
+                if root.page == 5 : PairPage { target: pair-target.id; back => { Act.close-pairing(); root.page = 0; } }
+            }
+        }
+    }
+    pair-target := Rectangle { property <string> id; width: 0px; height: 0px; }
+
+    if Data.notice != "" : Rectangle {
+        x: 184px + (parent.width - 184px - self.width) / 2;
+        y: parent.height - self.height - 18px;
+        width: min(parent.width - 184px - 48px, 520px);
+        height: say.min-height;
+        background: Theme.card;
+        border-radius: 10px;
+        border-width: 1px;
+        border-color: Data.notice-bad ? Theme.danger : Theme.line;
+        say := HorizontalLayout {
+            padding: 10px;
+            padding-left: 16px;
+            spacing: 10px;
+            VerticalLayout { alignment: center; horizontal-stretch: 1; Hint { text: Data.notice; color: Theme.text; font-size: 13px; } }
+            VerticalLayout { alignment: center; Btn { icon: @image-url("icons/close.svg"); label: "Close"; kind: Kind.quiet; clicked => { Data.notice = ""; } } }
+        }
+    }
+
+    if Data.dropped != "" : Rectangle {
+        background: #00000080;
+        TouchArea { }
+        Card {
+            width: min(parent.width - 60px, 380px);
+            height: choose.min-height;
+            choose := VerticalLayout {
+                padding: 20px;
+                spacing: 10px;
+                Body { text: Data.dropped; font-weight: 600; wrap: word-wrap; }
+                if Data.devices.length == 0 : Hint { text: "Pair a device first."; }
+                for device in Data.devices : Btn { text: device.name; clicked => { Act.send-dropped(device.id); } }
+                Btn { text: "Don't send"; kind: Kind.quiet; clicked => { Act.drop-over(); } }
+            }
+        }
+    }
+}

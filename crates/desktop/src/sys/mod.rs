@@ -1,0 +1,17 @@
+//! What only one system has or does its own way.
+
+pub mod autostart;
+#[cfg(windows)]
+pub mod console;
+#[cfg(target_os = "linux")]
+#[path = "grab_linux.rs"]
+pub mod grab;
+#[cfg(windows)]
+#[path = "grab_windows.rs"]
+pub mod grab;
+#[cfg(target_os = "linux")]
+pub mod hyprland;
+#[cfg(windows)]
+pub mod keyboard;
+#[cfg(any(windows, test))]
+pub mod shortcut;
