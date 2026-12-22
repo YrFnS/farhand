@@ -9,6 +9,7 @@ use crate::input::LinuxInput;
 use crate::outputs::Names;
 use crate::place::Place;
 use crate::screens;
+use crate::sound::PipeWireSound;
 
 /// The desktop this program runs in.
 pub struct LinuxDesktop {
@@ -45,6 +46,10 @@ impl LinuxDesktop {
 
     pub fn open_input(&self) -> Result<LinuxInput> {
         LinuxInput::open(&self.place, self.names.clone())
+    }
+
+    pub fn open_sound(&self) -> Result<PipeWireSound> {
+        PipeWireSound::open(&self.place)
     }
 
     /// The same one each time, unless the desktop closed it.

@@ -46,6 +46,7 @@ impl Sway {
             place: Place {
                 wayland: folder.join("wayland-1"),
                 hyprland: None,
+                pipewire: None,
             },
             folder,
         };

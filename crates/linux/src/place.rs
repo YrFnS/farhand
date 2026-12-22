@@ -11,6 +11,8 @@ pub struct Place {
     pub wayland: PathBuf,
     /// Hyprland's own socket for questions, when this is Hyprland.
     pub hyprland: Option<PathBuf>,
+    /// `None` lets PipeWire look in the usual place.
+    pub pipewire: Option<PathBuf>,
 }
 
 impl Place {
@@ -37,7 +39,11 @@ impl Place {
         let hyprland = var("HYPRLAND_INSTANCE_SIGNATURE")
             .zip(runtime)
             .map(|(instance, runtime)| runtime.join("hypr").join(instance).join(".socket.sock"));
-        Ok(Self { wayland, hyprland })
+        Ok(Self {
+            wayland,
+            hyprland,
+            pipewire: None,
+        })
     }
 }
 

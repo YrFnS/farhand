@@ -20,6 +20,8 @@ farhand-proto = { path = "crates/proto" }
 gbm = { version = "0.18", default-features = false }
 # Linux: memory shared with the desktop, for screens without a graphics card.
 memmap2 = "0.9.12"
+# Linux: what the PC plays.
+pipewire = "0.10.1"
 # The wire format: small, and the same bytes on every device.
 postcard = { version = "1.2", default-features = false, features = ["use-std"] }
 # Linux: the system calls std has no names for, without unsafe.

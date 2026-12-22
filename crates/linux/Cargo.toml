@@ -15,6 +15,7 @@ farhand-proto.workspace = true
 [target.'cfg(target_os = "linux")'.dependencies]
 gbm.workspace = true
 memmap2.workspace = true
+pipewire.workspace = true
 rustix.workspace = true
 serde_json.workspace = true
 wayland-client.workspace = true
@@ -22,3 +23,6 @@ wayland-protocols.workspace = true
 wayland-protocols-misc.workspace = true
 wayland-protocols-wlr.workspace = true
 xkbcommon.workspace = true
+
+[target.'cfg(target_os = "linux")'.dev-dependencies]
+rustix = { workspace = true, features = ["process"] }
