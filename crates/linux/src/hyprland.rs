@@ -63,6 +63,25 @@ pub fn main_keyboard(socket: &Path) -> Option<MainKeyboard> {
     })
 }
 
+/// From 0.57 on, Hyprland turns the picture of a rotated screen upright
+/// itself. Before, as every other desktop, it hands out what the monitor
+/// gets.
+pub fn turns_pictures(socket: &Path) -> bool {
+    let Some(version) = ask(socket, "j/version") else {
+        return true;
+    };
+    let said = [text(&version, "version"), text(&version, "tag")];
+    said.iter()
+        .find_map(|said| {
+            let mut numbers = said
+                .trim_start_matches('v')
+                .split(['.', '-'])
+                .map_while(|number| number.parse::<u32>().ok());
+            Some((numbers.next()?, numbers.next()?))
+        })
+        .is_none_or(|version| version >= (0, 57))
+}
+
 #[cfg(test)]
 #[path = "hyprland_tests.rs"]
 mod tests;

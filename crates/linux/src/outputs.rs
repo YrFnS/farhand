@@ -22,6 +22,8 @@ pub struct OutputInfo {
     pub name: String,
     /// In pixels, before rotation.
     pub mode: (u32, u32),
+    /// In thousandths of a hertz, or 0 where the desktop doesn't say.
+    pub refresh: u32,
     pub transform: Transform,
     /// In the units pointers move in, after rotation.
     pub logical: Option<(u32, u32)>,
@@ -56,8 +58,9 @@ impl OutputInfo {
 
 struct Told {
     building: OutputInfo,
-    /// What the last complete description said.
+    /// What the last complete description said, and how many came.
     current: OutputInfo,
+    count: u32,
 }
 
 struct Listener(Mutex<Told>);
@@ -106,13 +109,15 @@ impl Told {
                 flags: WEnum::Value(flags),
                 width,
                 height,
-                ..
+                refresh,
             } if flags.contains(wl_output::Mode::Current) => {
                 self.building.mode = (positive(width), positive(height));
+                self.building.refresh = positive(refresh);
             }
             wl_output::Event::Name { name } => self.building.name = name,
             wl_output::Event::Done if self.current != self.building => {
                 self.current = self.building.clone();
+                self.count = self.count.wrapping_add(1);
             }
             _ => {}
         }
@@ -133,6 +138,11 @@ pub struct Output {
 impl Output {
     pub fn info(&self) -> OutputInfo {
         self.told(|told| told.current.clone())
+    }
+
+    /// Goes up when the mode, the rotation or the scale changes.
+    pub fn changes(&self) -> u32 {
+        self.told(|told| told.count)
     }
 
     fn told<T>(&self, read: impl FnOnce(&Told) -> T) -> T {
@@ -183,6 +193,13 @@ impl Outputs {
         link.sync()?;
         Ok(&self.known)
     }
+
+    pub fn is_here(output: &Output, globals: &Globals) -> bool {
+        globals
+            .all(WlOutput::interface().name)
+            .iter()
+            .any(|global| global.name == output.global)
+    }
 }
 
 fn listen(globals: &Globals, global: &Global) -> Option<Output> {
@@ -191,15 +208,18 @@ fn listen(globals: &Globals, global: &Global) -> Option<Output> {
             // Desktops from before screens had names are still told apart.
             name: format!("screen {}", global.name),
             mode: (0, 0),
+            refresh: 0,
             transform: Transform::Normal,
             logical: None,
         },
         current: OutputInfo {
             name: String::new(),
             mode: (0, 0),
+            refresh: 0,
             transform: Transform::Normal,
             logical: None,
         },
+        count: 0,
     })));
     let request = wl_registry::Request::Bind {
         name: global.name,

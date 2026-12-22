@@ -50,3 +50,20 @@ fn the_main_keyboard_is_the_persons_and_not_ours() {
     assert_eq!(keyboard.options, "grp:alt_shift_toggle");
     assert_eq!(keyboard.active, "Arabic");
 }
+
+#[test]
+fn pictures_are_upright_from_0_57_on() {
+    for (answer, upright) in [
+        (r#"{"version":"0.57.2","tag":"v0.57.2"}"#, true),
+        (r#"{"version":"0.56.9"}"#, false),
+        (r#"{"tag":"v0.45.2-12-gabc"}"#, false),
+        (r#"{"version":"1.0.0"}"#, true),
+        (r#"{"version":""}"#, true),
+    ] {
+        assert_eq!(
+            turns_pictures(&hyprland("j/version", answer)),
+            upright,
+            "{answer}"
+        );
+    }
+}

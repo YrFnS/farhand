@@ -1,8 +1,9 @@
 use std::sync::Arc;
 
-use farhand_platform::Result;
+use farhand_platform::{CaptureOptions, Result};
 use farhand_proto::Screen;
 
+use crate::capture::Capture;
 use crate::input::LinuxInput;
 use crate::outputs::Names;
 use crate::place::Place;
@@ -30,6 +31,13 @@ impl LinuxDesktop {
     /// Every screen that is on. The primary one is where the person works.
     pub fn screens(&self) -> Result<Vec<Screen>> {
         screens::list(&self.place, &self.names)
+    }
+
+    /// Pictures come on the graphics card where the desktop and the card
+    /// allow it. `memory_only` asks for main memory, for an encoder that
+    /// can't take the others.
+    pub fn open_capture(&self, options: &CaptureOptions, memory_only: bool) -> Result<Capture> {
+        Capture::open(&self.place, &self.names, options, memory_only)
     }
 
     pub fn open_input(&self) -> Result<LinuxInput> {

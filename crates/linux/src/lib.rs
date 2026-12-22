@@ -6,6 +6,7 @@
 //! empty.
 #![cfg(target_os = "linux")]
 
+mod capture;
 mod desktop;
 mod hyprland;
 mod input;
@@ -16,5 +17,6 @@ mod screens;
 mod testing;
 mod wire;
 
+pub use capture::Capture;
 pub use desktop::LinuxDesktop;
 pub use input::LinuxInput;

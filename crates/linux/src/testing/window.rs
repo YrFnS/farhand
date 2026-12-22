@@ -118,7 +118,18 @@ impl Window {
         self.link.state.size.unwrap_or((64, 64))
     }
 
-    /// Draws it in one colour, and waits until the desktop has it.
+    /// Draws every pixel as `colour(x, y)`, red in the third byte, and waits
+    /// until the desktop has it.
+    pub fn paint(&mut self, colour: impl Fn(i32, i32) -> u32) {
+        let width = self.size().0;
+        self.draw(|pixels| {
+            for (at, pixel) in (0..).zip(pixels.chunks_exact_mut(4)) {
+                pixel.copy_from_slice(&colour(at % width, at / width).to_le_bytes());
+            }
+        });
+    }
+
+    /// The same with one colour, and quicker.
     pub fn fill(&mut self, colour: u32) {
         self.draw(|pixels| {
             let row = colour.to_le_bytes().repeat(1024);
