@@ -1,3 +1,4 @@
+import java.io.ByteArrayOutputStream
 import javax.inject.Inject
 import org.gradle.process.ExecOperations
 
@@ -134,7 +135,7 @@ abstract class BuildRust @Inject constructor(private val exec: ExecOperations) :
     }
 
     private fun checkTarget(target: String, exe: String) {
-        val found = java.io.ByteArrayOutputStream()
+        val found = ByteArrayOutputStream()
         val result = try {
             exec.exec {
                 workingDir = repo.get().asFile
