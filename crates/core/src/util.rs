@@ -30,18 +30,33 @@ pub(crate) const MAX_NAME: usize = 64;
 /// A name another device gave itself, made safe to show: one line, short,
 /// and never empty.
 pub(crate) fn clean_name(name: &str) -> String {
-    let clean: String = name
-        .chars()
-        .map(|c| if c.is_whitespace() { ' ' } else { c })
-        .filter(|c| !c.is_control() && !is_direction_mark(*c))
-        .take(MAX_NAME)
-        .collect();
+    let clean = clean_line(name, MAX_NAME);
     let clean = clean.trim();
-    if clean.is_empty() {
+    if clean.chars().all(is_invisible) {
         String::from("unnamed device")
     } else {
         String::from(clean)
     }
+}
+
+/// Text from elsewhere as one line of at most `most` letters, which show in
+/// the order they have.
+pub(crate) fn clean_line(text: &str, most: usize) -> String {
+    text.chars()
+        .map(|c| if c.is_whitespace() { ' ' } else { c })
+        .filter(|c| !c.is_control() && !is_direction_mark(*c))
+        .take(most)
+        .collect()
+}
+
+/// They have their place inside a name, but alone they are none.
+fn is_invisible(c: char) -> bool {
+    matches!(
+        c,
+        '\u{AD}' | '\u{34F}' | '\u{115F}' | '\u{1160}' | '\u{17B4}' | '\u{17B5}' | '\u{180E}'
+        | '\u{200B}'..='\u{200D}' | '\u{2060}'..='\u{2064}' | '\u{2800}' | '\u{3164}'
+        | '\u{FE00}'..='\u{FE0F}' | '\u{FEFF}' | '\u{FFA0}'
+    )
 }
 
 /// Characters that make the text around them show in another order.

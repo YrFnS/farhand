@@ -46,7 +46,7 @@ pub(crate) async fn run(shared: Arc<Shared>, conn: Connection, device: PairedDev
         finish(&shared, &session, EndReason::Unpaired);
         return;
     }
-    session.rights.send_replace(shared.store.rights(device.id));
+    session.follow_store(&shared.store);
 
     let entered = tokio::select! {
         biased;

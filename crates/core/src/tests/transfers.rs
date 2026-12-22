@@ -177,6 +177,7 @@ fn taking_the_right_away_stops_a_file_and_so_does_the_stop_key() {
     host.wait_ended();
 
     // After the stop key the rest doesn't come over a new connection.
+    host.wait_alone();
     host.node.set_rights(viewer.id(), Rights::ALL).unwrap();
     host.events.clear();
     let mut paths = vec![big; 4];

@@ -24,6 +24,7 @@ import com.yrfns.farhand.node.NodeEvent
 import com.yrfns.farhand.settings.checkCode
 import com.yrfns.farhand.ui.FarhandActivity
 import com.yrfns.farhand.ui.askText
+import com.yrfns.farhand.ui.askYes
 import com.yrfns.farhand.ui.button
 import com.yrfns.farhand.ui.card
 import com.yrfns.farhand.ui.dp
@@ -211,7 +212,10 @@ class PairActivity : FarhandActivity() {
     private fun scanned(link: String) {
         if (!scanning) return
         choices()
-        if (holder.ask { it.pairWithLink(link) } != null) notice(getString(R.string.pairing))
+        // A code on a poster or a web page is as easy to scan as one's own.
+        askYes(getString(R.string.pair_scanned_title), getString(R.string.pair_scanned_text), getString(R.string.pair)) {
+            if (holder.ask { it.pairWithLink(link) } != null) notice(getString(R.string.pairing))
+        }
     }
 
     private fun stopScanning() {

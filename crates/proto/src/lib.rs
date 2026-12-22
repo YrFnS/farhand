@@ -32,3 +32,6 @@ pub const ALPN_SESSION: &[u8] = b"farhand/session/1";
 /// The name pairing is asked for by. A device answers it only while its owner
 /// has pairing open.
 pub const ALPN_PAIR: &[u8] = b"farhand/pair/1";
+
+#[cfg(test)]
+mod hostile_tests;

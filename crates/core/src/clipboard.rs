@@ -12,6 +12,7 @@ use farhand_proto::ClipboardContent;
 use tokio::io::{AsyncRead, AsyncWrite};
 
 use crate::files::wire::{read_message, write_message};
+use crate::pairing::link;
 use crate::{Error, Result};
 
 /// What postcard and the frame add to the content itself, and a little more.
@@ -91,7 +92,7 @@ impl ClipboardGuard {
         now: Instant,
     ) -> Option<ClipboardContent> {
         let print = Print::of(&content);
-        if print.is_empty() {
+        if print.is_empty() || lets_in(&content) {
             return None;
         }
         let whole = hash_all(&content);
@@ -159,6 +160,15 @@ impl State {
             set.until.get_or_insert(now + OVERTAKEN);
         }
     }
+}
+
+/// A pairing link that someone copies here lets its holder into this device.
+/// It is for the one device it is meant for, not for all that are connected.
+fn lets_in(content: &ClipboardContent) -> bool {
+    [&content.text, &content.html]
+        .into_iter()
+        .flatten()
+        .any(|text| link::is_in(text))
 }
 
 /// What is left of a copy after a system has had it: hashes of its forms, as

@@ -80,15 +80,19 @@ export component PairPage inherits Rectangle {
             }
             Section { text: "Paste a pairing link"; }
             Card {
-                HorizontalLayout {
+                VerticalLayout {
                     padding: 18px;
                     spacing: 10px;
-                    link := LineEdit { placeholder-text: "farhand link from the other device"; horizontal-stretch: 1; accepted(text) => { use.clicked(); } }
-                    use := Btn {
-                        text: "Pair";
-                        kind: Kind.primary;
-                        enabled: link.text != "" && !Data.pairing-busy;
-                        clicked => { if (self.enabled) { Act.pair-link(link.text); link.text = ""; } }
+                    Hint { text: "Only paste a link that you copied on your own device. The device that made it gets the rights you set for new devices, which can mean seeing and controlling this PC without asking."; }
+                    HorizontalLayout {
+                        spacing: 10px;
+                        link := LineEdit { placeholder-text: "farhand link from the other device"; horizontal-stretch: 1; accepted(text) => { use.clicked(); } }
+                        use := Btn {
+                            text: "Pair";
+                            kind: Kind.primary;
+                            enabled: link.text != "" && !Data.pairing-busy;
+                            clicked => { if (self.enabled) { Act.pair-link(link.text); link.text = ""; } }
+                        }
                     }
                 }
             }

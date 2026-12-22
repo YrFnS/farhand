@@ -13,6 +13,8 @@ pub mod grab;
 pub mod hyprland;
 #[cfg(windows)]
 pub mod keyboard;
+#[cfg(windows)]
+pub mod owner;
 #[cfg(any(windows, test))]
 pub mod shortcut;
 #[cfg(target_os = "linux")]

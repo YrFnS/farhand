@@ -9,7 +9,7 @@ use farhand_proto::{
 };
 
 use super::fake::FakeSystem;
-use super::log::Log;
+use super::log::{Log, eventually};
 use crate::{
     Event, Events, Node, NodeConfig, PairedDevice, Role, SessionStatus, Settings, Stats, Viewer,
     ViewerEvents,
@@ -101,6 +101,12 @@ impl Device {
         })
     }
 
+    /// Waits until nobody controls it, and nobody did a moment ago.
+    pub(super) fn wait_alone(&self) {
+        let shared = self.node.shared();
+        eventually(|| !shared.guard.hands(&shared.sessions));
+    }
+
     /// Connects and waits until the other one let it in.
     pub(super) fn look_at(&self, host: &Device) -> (Viewer, Arc<View>) {
         let view = Arc::new(View::new());
@@ -125,6 +131,8 @@ pub(super) fn pair() -> (Device, Device) {
 }
 
 pub(super) fn join(host: &Device, viewer: &Device) {
+    host.wait_alone();
+    viewer.wait_alone();
     let offer = host.node.open_pairing().unwrap();
     viewer.node.pair_with_link(&offer.link).unwrap();
     host.wait_paired();

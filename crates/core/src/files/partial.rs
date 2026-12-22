@@ -22,6 +22,10 @@ pub(super) const PRIVATE_FOLDER: &str = ".farhand-partial";
 /// Not carried on for this long, it is given up.
 pub(super) const STALE: Duration = Duration::from_secs(7 * 24 * 60 * 60);
 
+/// Left free on the disk: a full one breaks other programs, and keeps farhand
+/// from saving its own settings.
+pub(super) const SPARE_ROOM: u64 = 32 * 1024 * 1024;
+
 /// Still being written, and good to carry on.
 const PART: &str = "part";
 /// All there and about to get its name. Never carried on: after a crash it
@@ -40,6 +44,8 @@ pub(super) struct Partial {
     base: PathBuf,
     /// Boxed because it is two kilobytes that would move with every write.
     hasher: Box<Hasher>,
+    /// Always [`SPARE_ROOM`], but for a test.
+    spare: u64,
     /// Last, so that the file is closed before another may open it.
     claim: Claim,
 }
@@ -63,6 +69,7 @@ impl Partial {
             file,
             base,
             hasher: Box::new(Hasher::new()),
+            spare: SPARE_ROOM,
             claim,
         };
         Ok((partial, len))
@@ -83,7 +90,12 @@ impl Partial {
         Ok(())
     }
 
+    /// Looks at the room each time: other files come in at the same moment,
+    /// and each of them was let in for the same free room.
     pub(super) fn append(&mut self, bytes: &[u8]) -> io::Result<()> {
+        if !bytes.is_empty() && room(&self.base) < self.spare.saturating_add(bytes.len() as u64) {
+            return Err(io::ErrorKind::StorageFull.into());
+        }
         self.file.write_all(bytes)?;
         self.hasher.update(bytes);
         Ok(())
@@ -118,6 +130,19 @@ impl Partial {
         remove_if_empty(&base);
         drop(claim);
     }
+}
+
+/// Free bytes on the disk that `path`, or its folder, is on. A system that
+/// can't say gets to try.
+pub(super) fn room(path: &Path) -> u64 {
+    let folder = if path.is_dir() {
+        Some(path)
+    } else {
+        path.parent()
+    };
+    folder.map_or(u64::MAX, |folder| {
+        fs4::available_space(folder).unwrap_or(u64::MAX)
+    })
 }
 
 /// Makes the private folder and opens the file in it for reading and

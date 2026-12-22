@@ -171,6 +171,7 @@ fn view_is_checked_at_the_start_and_while_it_runs() {
     let (host, viewer) = pair();
     let blind = Rights {
         view: false,
+        control: false,
         ..Rights::ALL
     };
     host.node.set_rights(viewer.id(), blind).unwrap();
@@ -233,6 +234,7 @@ fn control_is_checked_and_what_is_held_is_released() {
         .wait(|seen| matches!(seen, Seen::Refused(_)).then_some(()));
     assert_eq!(host.system.inputs(), [key(true)]);
 
+    host.wait_alone();
     host.node.set_rights(viewer.id(), Rights::ALL).unwrap();
     view.log
         .wait(|seen| (*seen == Seen::Rights(Rights::ALL)).then_some(()));
@@ -304,4 +306,14 @@ fn a_device_can_t_open_sessions_without_end() {
         let error = tokio::time::timeout(PATIENCE, conn.closed()).await.unwrap();
         assert_eq!(Close::of(&error), Some(Close::Busy));
     });
+}
+
+#[test]
+fn unpairing_ends_a_session_also_when_it_can_t_be_saved() {
+    let (host, viewer) = pair();
+    let (_looking, view) = viewer.look_at(&host);
+    std::fs::create_dir(host.dir.path().join("data/devices.json.new")).unwrap();
+    assert!(host.node.unpair(viewer.id()).is_err());
+    assert_eq!(view.wait_ended(), EndReason::Unpaired);
+    assert!(host.node.devices().is_empty());
 }

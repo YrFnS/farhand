@@ -109,6 +109,8 @@
     <string name="pair_scan_help">Open “Pair a device” there and point this phone\'s camera at its screen.</string>
     <string name="pair_scan">Scan its code</string>
     <string name="pair_scan_now">Hold the code in the picture.</string>
+    <string name="pair_scanned_title">Is this code on your own device?</string>
+    <string name="pair_scanned_text">The device that made it gets the rights you set for new devices. That can mean seeing and controlling this phone without asking. Go on only if you opened farhand there yourself.</string>
     <string name="pair_show_title">The other device can scan or type</string>
     <string name="pair_show_help">This phone shows a code that works once and for a short time.</string>
     <string name="pair_show">Show a code</string>

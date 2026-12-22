@@ -7,6 +7,8 @@
 
 mod clipboard;
 mod fake;
+mod guard;
+mod hostile;
 mod input;
 mod log;
 mod network;

@@ -70,11 +70,17 @@ fn a_third_device_gets_only_what_was_copied_here() {
 #[test]
 fn the_right_and_the_setting_hold_on_each_side() {
     let (host, viewer) = pair();
+    // Without control, as nothing can be given to a device that has it.
+    let open = Rights {
+        control: false,
+        ..Rights::ALL
+    };
+    host.node.set_rights(viewer.id(), open).unwrap();
     let (_looking, _view) = viewer.look_at(&host);
     ready(&host, &viewer);
     let closed = Rights {
         clipboard: false,
-        ..Rights::ALL
+        ..open
     };
     let both_ways = |marker: &str| {
         host.system.clipboard.copy(text(&format!("host {marker}")));
@@ -95,7 +101,7 @@ fn the_right_and_the_setting_hold_on_each_side() {
         guard.node.set_rights(guarded.id(), closed).unwrap();
         both_ways(&format!("{step} right"));
         turned_down(guard, 1);
-        guard.node.set_rights(guarded.id(), Rights::ALL).unwrap();
+        guard.node.set_rights(guarded.id(), open).unwrap();
         guard.change(|settings| settings.sync_clipboard = false);
         both_ways(&format!("{step} setting"));
         turned_down(guard, 2);

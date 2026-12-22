@@ -4,6 +4,7 @@ pub(crate) mod approval;
 pub(crate) mod calls;
 pub(crate) mod dial;
 pub(crate) mod handle;
+pub(crate) mod heard;
 pub(crate) mod host;
 pub(crate) mod streams;
 pub(crate) mod viewer;
@@ -19,9 +20,10 @@ use tokio::sync::watch;
 use tokio_util::sync::CancellationToken;
 
 use crate::shared::Shared;
+use crate::store::Store;
 use crate::util::{lock, unix_seconds};
 use crate::wire::{Close, end_reason};
-use crate::{Event, Role, SessionId, SessionStatus, endpoint};
+use crate::{Event, Role, SessionId, SessionStatus, endpoint, guard};
 
 /// Sessions of one device, and of all, in which this device is controlled. A
 /// device that lost its connection may come back before the old one is
@@ -55,6 +57,13 @@ pub(crate) struct Session {
 }
 
 impl Session {
+    /// Takes over what the list of devices says now. It is read while nobody
+    /// else can set the rights here, so an older answer never lands on top of
+    /// a newer one.
+    pub(crate) fn follow_store(&self, store: &Store) {
+        follow(&self.rights, || store.rights(self.device));
+    }
+
     /// Ends it now. The first reason given counts.
     pub(crate) fn end(&self, reason: EndReason) {
         let _ = self.reason.set(reason);
@@ -75,8 +84,17 @@ impl Session {
     }
 
     pub(crate) fn is_open(&self) -> bool {
-        self.open.get().is_some() && !self.stop.is_cancelled()
+        self.was_open() && !self.stop.is_cancelled()
     }
+
+    /// Also while it ends.
+    pub(crate) fn was_open(&self) -> bool {
+        self.open.get().is_some()
+    }
+}
+
+fn follow(rights: &watch::Sender<Rights>, now: impl FnOnce() -> Rights) {
+    rights.send_modify(|rights| *rights = now());
 }
 
 #[derive(Default)]
@@ -145,6 +163,7 @@ impl Sessions {
 /// Everything that has to happen the same way when a session begins.
 pub(crate) fn begin(shared: &Arc<Shared>, session: &Arc<Session>) {
     let _ = session.open.set(());
+    close_pairing_from(shared, session.role);
     remember_route(shared, session);
     shared
         .events
@@ -156,12 +175,25 @@ pub(crate) fn finish(shared: &Arc<Shared>, session: &Arc<Session>, reason: EndRe
     session.end(reason);
     let reason = session.reason();
     Close::End(reason).close(&session.conn);
+    shared.guard.hands_go(session);
     shared.sessions.remove(session.id);
     if session.open.get().is_some() {
         shared.events.send(Event::SessionEnded {
             id: session.id,
             reason,
         });
+    }
+}
+
+/// A code that is open on a screen is no secret from someone who sees that
+/// screen. Call it after a device was let in to look.
+pub(crate) fn close_pairing_from(shared: &Shared, role: Role) {
+    if role == Role::Host && guard::eyes(&shared.sessions) && shared.offers.close() {
+        shared.events.send(Event::PairingClosed);
+        shared.events.notice(
+            "Pairing was closed, because another device can see this screen now, and the code \
+             with it.",
+        );
     }
 }
 
@@ -196,3 +228,7 @@ fn remember_route(shared: &Arc<Shared>, session: &Session) {
         Err(error) => shared.events.notice(error.to_string()),
     }
 }
+
+#[cfg(test)]
+#[path = "rights_tests.rs"]
+mod tests;

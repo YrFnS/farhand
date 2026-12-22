@@ -24,11 +24,10 @@ struct Question {
 }
 
 impl Approvals {
-    pub(crate) fn answer(&self, id: ApprovalId, yes: bool) {
-        if let Some(question) = lock(&self.waiting).remove(&id) {
-            // Nobody waits for it any more when the device hung up.
-            let _ = question.answer.send(yes);
-        }
+    /// Returns whether someone still waited for it.
+    pub(crate) fn answer(&self, id: ApprovalId, yes: bool) -> bool {
+        let question = lock(&self.waiting).remove(&id);
+        question.is_some_and(|question| question.answer.send(yes).is_ok())
     }
 
     /// Asks, and waits for a yes. A no and silence are both a no. Giving the

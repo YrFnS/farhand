@@ -1,9 +1,11 @@
+use std::net::UdpSocket;
 use std::time::{Duration, Instant};
 
 use iroh::Watcher;
 
-use super::raw::Caller;
-use super::setup::Device;
+use super::log::PATIENCE;
+use super::raw::{self, Caller};
+use super::setup::{Device, pair};
 use crate::wire::Close;
 
 /// With the relay off there is no server that could be asked for anything.
@@ -51,4 +53,34 @@ fn knocking_without_end_is_ignored() {
     });
     assert!(ignored, "{refused} calls went through");
     assert!(refused >= 5, "only {refused} calls went through");
+}
+
+/// Anyone on the network can send a first packet in the name of a paired
+/// device's address and leave it at that. The device itself still gets in.
+#[test]
+fn nobody_is_shut_out_by_packets_in_its_name() {
+    let (host, viewer) = pair();
+    let to = raw::addresses(&host)[0];
+    let caller = Caller::new([7; 32], &host);
+    for _ in 0..2 {
+        for _ in 0..8 {
+            // A socket that takes the packet, and one that sends it on once.
+            let ear = UdpSocket::bind((to.ip(), 0)).unwrap();
+            ear.set_read_timeout(Some(PATIENCE)).unwrap();
+            let mut packet = [0; 2048];
+            let len = caller.block_on(async {
+                let address = ear.local_addr().unwrap();
+                let calling = caller.call_at(host.id(), address);
+                let _ = tokio::time::timeout(Duration::from_millis(50), calling).await;
+                ear.recv(&mut packet).unwrap()
+            });
+            let mouth = UdpSocket::bind((to.ip(), 0)).unwrap();
+            mouth.send_to(&packet[..len], to).unwrap();
+        }
+        // Until the host has given up on them.
+        std::thread::sleep(Duration::from_millis(2100));
+    }
+    let start = Instant::now();
+    viewer.look_at(&host);
+    assert!(start.elapsed() < Duration::from_secs(2), "it had to wait");
 }

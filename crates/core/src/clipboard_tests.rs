@@ -249,3 +249,22 @@ async fn nonsense_is_refused() {
     let bad = [5, 0, 0, 0, 1, 1, 0xff, 0, 0];
     assert!(receive_content(&mut &bad[..], LIMIT).await.is_err());
 }
+
+#[test]
+fn a_pairing_link_never_leaves_by_the_clipboard() {
+    let guard = ClipboardGuard::new();
+    let link = "farhand:pair?v=1&i=AAAA&s=BBBB&a=";
+    let copies = [
+        ClipboardContent::text(link),
+        ClipboardContent::text(format!("use this: {link}\n")),
+        ClipboardContent {
+            html: Some(format!("<p>{link}</p>")),
+            ..ClipboardContent::default()
+        },
+    ];
+    for copy in copies {
+        assert_eq!(guard.outgoing(copy, 1 << 20), None);
+    }
+    let talk = ClipboardContent::text("how does farhand pair?");
+    assert_eq!(guard.outgoing(talk.clone(), 1 << 20), Some(talk));
+}

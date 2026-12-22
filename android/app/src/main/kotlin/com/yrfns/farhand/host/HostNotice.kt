@@ -115,12 +115,16 @@ object HostNotice {
     )
 }
 
-/** The notice's Stop button, and the notice being swiped away. */
+/** The notice's Stop button, the notice being swiped away, and the owner switching notices off. */
 class HostNoticeReceiver : BroadcastReceiver() {
     override fun onReceive(context: Context, intent: Intent) {
         when (intent.action) {
             STOP -> HostNotice.onStop?.invoke()
             GONE -> HostNotice.post()
+            // Whoever controls the phone can switch them off as well, and go on unseen.
+            NotificationManager.ACTION_APP_BLOCK_STATE_CHANGED,
+            NotificationManager.ACTION_NOTIFICATION_CHANNEL_BLOCK_STATE_CHANGED ->
+                if (HostNotice.wanted && !HostNotice.canShow(context)) HostNotice.onStop?.invoke()
         }
     }
 

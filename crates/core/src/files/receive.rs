@@ -7,13 +7,10 @@ use tokio::io::{AsyncRead, AsyncReadExt, AsyncWrite};
 use tokio::task::JoinHandle;
 
 use super::names::SafePath;
-use super::partial::Partial;
+use super::partial::{Partial, SPARE_ROOM, room};
 use super::wire::{broken, read_message, write_message};
 use super::{CHUNK, blocking, hash_up_to, place};
 use crate::{Error, Result};
-
-/// Left free on the disk: a full one breaks other programs.
-const SPARE_ROOM: u64 = 32 * 1024 * 1024;
 
 /// Below this, bytes wait for more before they go to the disk. It is also
 /// about what a transfer that is dropped loses.
@@ -129,9 +126,7 @@ async fn prepare(folder: &Path, path: &SafePath, offer: &FileOffer) -> io::Resul
     let (partial, len, room) = blocking(move || {
         fs::create_dir_all(&root)?;
         let (partial, len) = Partial::open(&root, &wanted)?;
-        // A system that can't say how much room there is gets to try.
-        let room = fs4::available_space(&root).unwrap_or(u64::MAX);
-        io::Result::Ok((partial, len, room))
+        io::Result::Ok((partial, len, room(&root)))
     })
     .await??;
     if (offer.size - len).saturating_add(SPARE_ROOM) > room {

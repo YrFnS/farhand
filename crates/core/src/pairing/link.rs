@@ -74,6 +74,11 @@ impl PairingLink {
     }
 }
 
+/// Whether there is a pairing link anywhere in `text`.
+pub(crate) fn is_in(text: &str) -> bool {
+    text.contains(START)
+}
+
 fn bytes<const N: usize>(text: &str) -> Option<[u8; N]> {
     BASE64URL_NOPAD
         .decode(text.as_bytes())

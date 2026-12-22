@@ -80,9 +80,11 @@ wayland-protocols = { version = "0.32", features = ["client", "unstable"] }
 farhand-windows.workspace = true
 # A named pipe that only this person's account can open.
 interprocess = "2.4"
-# The stop key, the keyboard hook and the console.
+# The stop key, the keyboard hook, the console and whose a pipe is.
 windows = { workspace = true, features = [
   "Win32_Foundation",
+  "Win32_Security",
+  "Win32_Security_Authorization",
   "Win32_System_Console",
   "Win32_System_LibraryLoader",
   "Win32_System_Threading",
