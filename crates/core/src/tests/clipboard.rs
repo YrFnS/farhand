@@ -38,8 +38,10 @@ fn copies_go_both_ways_without_an_echo() {
     eventually(|| got(&viewer) == [text("from the host")]);
     viewer.system.clipboard.copy(text("from the viewer"));
     eventually(|| got(&host) == [text("from the viewer")]);
+    let mut png = b"\x89PNG\r\n\x1a\n".to_vec();
+    png.resize(3 << 20, 9);
     let picture = ClipboardContent {
-        png: Some(vec![9; 3 << 20]),
+        png: Some(png),
         ..ClipboardContent::default()
     };
     host.system.clipboard.copy(picture.clone());

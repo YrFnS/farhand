@@ -192,10 +192,13 @@ fn start(shared: &Shared, device: DeviceId, job: &Job) -> Report {
     )
 }
 
-/// When the connection is gone, that says more than what it did to a file.
+/// What a stream's end means for people. It says little itself, but whether
+/// the connection is still there says the rest.
 pub(super) fn explain_break(session: &Session, error: &Error) -> String {
     if session.conn.close_reason().is_some() {
         String::from(BROKE_OFF)
+    } else if matches!(error, Error::Network(_)) {
+        String::from("The other device stopped it.")
     } else {
         error.to_string()
     }

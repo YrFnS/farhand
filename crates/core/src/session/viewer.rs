@@ -14,7 +14,7 @@ use super::handle::{Progress, ViewerHandle};
 use super::{FAREWELL, Session, begin, dial, finish, streams};
 use crate::endpoint::{allow_streams, route};
 use crate::shared::Shared;
-use crate::util::lock;
+use crate::util::{clean_name, lock};
 use crate::video::receive::VideoIn;
 use crate::wire::{self, Close, frame, read_message, write_bytes, write_message};
 use crate::{Error, Result, Role, ViewerEvents, audio, sync};
@@ -119,13 +119,14 @@ impl Viewer {
         match read_message(&mut recv).await {
             Ok(HostMessage::Welcome {
                 protocol,
-                info,
+                mut info,
                 rights,
                 screens,
             }) => {
                 if protocol != PROTOCOL {
                     return Err(EndReason::Version);
                 }
+                info.name = clean_name(&info.name);
                 self.calls.send(Call::Welcome(info, rights, screens)).await;
                 Ok((send, recv))
             }
