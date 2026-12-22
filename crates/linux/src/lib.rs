@@ -15,8 +15,9 @@ mod outputs;
 mod place;
 mod screens;
 mod sound;
-#[cfg(test)]
-mod testing;
+#[cfg(any(test, feature = "testing"))]
+#[allow(clippy::unwrap_used, reason = "only tests use it")]
+pub mod testing;
 mod wire;
 
 pub use capture::Capture;

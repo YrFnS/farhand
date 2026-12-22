@@ -40,7 +40,7 @@ struct Desk {
 ignore_events!(Desk: ZwlrVirtualPointerManagerV1, ZwlrVirtualPointerV1,
     ZwpVirtualKeyboardManagerV1, ZwpVirtualKeyboardV1);
 
-#[cfg(test)]
+#[cfg(any(test, feature = "testing"))]
 pub(crate) use keymap::read as read_layout;
 
 pub struct LinuxInput {
