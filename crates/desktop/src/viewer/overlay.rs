@@ -2,7 +2,9 @@
 
 use std::rc::Rc;
 
-use slint::platform::software_renderer::{MinimalSoftwareWindow, PremultipliedRgbaColor};
+use slint::platform::software_renderer::{
+    MinimalSoftwareWindow, PremultipliedRgbaColor, RepaintBufferType,
+};
 use slint::platform::{PointerEventButton, WindowEvent};
 use slint::{ComponentHandle, LogicalPosition, PhysicalSize, PlatformError};
 use winit::event::{ElementState, MouseButton, MouseScrollDelta};
@@ -90,7 +92,15 @@ impl Overlay {
             canvas.draw_layer(|layer| {
                 let size = self.window.size();
                 let whole = (size.width, size.height);
-                if layer.size != whole {
+                let empty = layer.size != whole;
+                // Slint counts on what it drew before still being there, also
+                // when a screen's scale has changed.
+                renderer.set_repaint_buffer_type(if empty {
+                    RepaintBufferType::NewBuffer
+                } else {
+                    RepaintBufferType::ReusedBuffer
+                });
+                if empty {
                     layer.size = whole;
                     layer.pixels = vec![0; whole.0 as usize * whole.1 as usize * 4];
                     layer.touch([0, 0, whole.0, whole.1]);
