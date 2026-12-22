@@ -221,7 +221,7 @@
     <string name="codec_h264">H.264 first, works everywhere</string>
     <string name="codec_h264_only">Only H.264</string>
     <string name="in_flight">Pictures on their way at once</string>
-    <string name="in_flight_why">1 is quickest at home. More is smoother over a long distance.</string>
+    <string name="in_flight_why">1 is quickest, 2 is smoother. Over a long distance farhand adds what it needs.</string>
     <string name="clipboard">Clipboard</string>
     <string name="sync_clipboard">Share what is copied</string>
     <string name="sync_clipboard_why">With connected devices that are allowed to.</string>

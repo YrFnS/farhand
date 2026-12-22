@@ -75,7 +75,7 @@ component PictureSet inherits Card {
             Number { value: Data.options.min-mbps; least: 1; most: 50; unit: "Mbit/s"; edited(v) => { Data.options.min-mbps = v; Act.apply(); } } }
         Row { name: "Format to try first"; hint: "HEVC looks better at the same speed. H.264 works on more devices.";
             ComboBox { model: ["HEVC", "H.264"]; current-index: Data.options.codec; selected => { Data.options.codec = self.current-index; Act.apply(); } } }
-        Row { name: "Pictures on their way at once"; hint: "1 is quickest at home. 3 or 4 stay smoother over a long distance."; last: true;
+        Row { name: "Pictures on their way at once"; hint: "1 is quickest, 2 is smoother. Over a long distance farhand adds what it needs."; last: true;
             Number { value: Data.options.in-flight; least: 1; most: 8; edited(v) => { Data.options.in-flight = v; Act.apply(); } } }
     }
 }
