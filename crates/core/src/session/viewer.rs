@@ -1,6 +1,7 @@
 //! The looking device's end of a session.
 
 use std::sync::Arc;
+use std::sync::atomic::Ordering;
 use std::time::Duration;
 
 use farhand_proto::{
@@ -11,7 +12,7 @@ use tokio::sync::mpsc;
 
 use super::calls::{Call, CallThreads, Calls};
 use super::handle::{Progress, ViewerHandle};
-use super::{FAREWELL, Session, begin, dial, finish, streams};
+use super::{FAREWELL, Session, begin, dial, finish, heard, streams};
 use crate::endpoint::{allow_streams, route};
 use crate::shared::Shared;
 use crate::util::{clean_name, lock};
@@ -125,6 +126,8 @@ impl Viewer {
                     return Err(EndReason::Version);
                 }
                 info.name = clean_name(&info.name);
+                info.app_version = heard::words(&info.app_version);
+                let screens = heard::screens(screens);
                 self.calls.send(Call::Welcome(info, rights, screens)).await;
                 Ok((send, recv))
             }
@@ -201,22 +204,28 @@ impl Viewer {
             };
             let call = match message {
                 HostMessage::Welcome { .. } => return EndReason::Failed,
-                HostMessage::Screens(screens) => Call::Screens(screens),
+                HostMessage::Screens(screens) => Call::Screens(heard::screens(screens)),
                 HostMessage::Rights(rights) => Call::Rights(rights),
                 // The same comes at the head of the pictures it is about, and
                 // the app hears it there, in order.
                 HostMessage::Video(_) => continue,
-                HostMessage::VideoStopped { reason, .. } => Call::VideoStopped(reason),
-                HostMessage::Audio(params) => Call::Audio(params),
+                HostMessage::VideoStopped { reason, .. } => {
+                    Call::VideoStopped(heard::words(&reason))
+                }
+                HostMessage::Audio(_) if !self.handle.audio_wanted.load(Ordering::Relaxed) => {
+                    continue;
+                }
+                HostMessage::Audio(params) if heard::is_audio(&params) => Call::Audio(params),
+                HostMessage::Audio(_) => return EndReason::Failed,
                 HostMessage::AudioStopped { reason } => {
                     self.handle.audio_known.send_replace(false);
-                    Call::AudioStopped(reason)
+                    Call::AudioStopped(heard::words(&reason))
                 }
                 HostMessage::Pong { viewer_us, host_us } => {
                     lock(&self.handle.meter).pong(viewer_us, host_us);
                     continue;
                 }
-                HostMessage::Refused { reason } => Call::Refused(reason),
+                HostMessage::Refused { reason } => Call::Refused(heard::words(&reason)),
                 HostMessage::End(reason) => return reason,
             };
             self.calls.send(call).await;

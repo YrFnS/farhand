@@ -1,3 +1,4 @@
+use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Mutex};
 
 use farhand_proto::{EndReason, InputEvent, ViewerMessage};
@@ -22,6 +23,8 @@ pub(crate) struct ViewerHandle {
     /// More input piled up than a live connection ever leaves.
     pub(super) overflow: Notify,
     pub(super) meter: Arc<Mutex<Meter>>,
+    /// The app asked for sound. A host that sends some unasked isn't heard.
+    pub(super) audio_wanted: AtomicBool,
     /// The app knows what the packets are.
     pub(super) audio_known: watch::Sender<bool>,
     pub progress: watch::Sender<Progress>,
@@ -50,6 +53,7 @@ impl ViewerHandle {
     }
 
     pub(crate) fn set_audio(&self, on: bool) {
+        self.audio_wanted.store(on, Ordering::Relaxed);
         if on {
             let _ = self.tell(ViewerMessage::StartAudio);
         } else {
@@ -103,6 +107,7 @@ impl ViewerHandle {
             input_arrived: Notify::new(),
             overflow: Notify::new(),
             meter: Arc::new(Mutex::new(Meter::new(clock))),
+            audio_wanted: AtomicBool::new(false),
             audio_known: watch::Sender::new(false),
             progress: watch::Sender::new(Progress::Calling),
         };

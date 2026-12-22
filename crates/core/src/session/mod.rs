@@ -4,6 +4,7 @@ pub(crate) mod approval;
 pub(crate) mod calls;
 pub(crate) mod dial;
 pub(crate) mod handle;
+pub(crate) mod heard;
 pub(crate) mod host;
 pub(crate) mod streams;
 pub(crate) mod viewer;

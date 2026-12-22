@@ -89,6 +89,21 @@ impl Caller {
             .ok()
     }
 
+    /// Waits to be called itself, by the device that has it on its list, and
+    /// reads the greeting.
+    pub(super) async fn be_called(&self) -> Control {
+        let incoming = tokio::time::timeout(PATIENCE, self.endpoint.accept()).await;
+        let conn = incoming.unwrap().unwrap().await.unwrap();
+        let (send, mut recv) = conn.accept_bi().await.unwrap();
+        let _: ViewerMessage = read_message(&mut recv).await.unwrap();
+        Control { conn, send, recv }
+    }
+
+    /// Where it can be called.
+    pub(super) fn own_addresses(&self) -> Vec<SocketAddr> {
+        endpoint::own_addresses(&self.endpoint)
+    }
+
     /// Goes through the door properly.
     pub(super) async fn enter(&self) -> Control {
         let conn = self.call(farhand_proto::ALPN_SESSION).await;

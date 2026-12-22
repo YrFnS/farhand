@@ -5,6 +5,7 @@ use iroh::endpoint::RecvStream;
 use tokio::sync::mpsc;
 
 use super::MAX_PICTURE;
+use crate::session::heard;
 use crate::stats::Meter;
 use crate::util::lock;
 use crate::wire::read_message;
@@ -57,7 +58,8 @@ impl VideoIn {
             biased;
             Some(newer) = self.streams.recv() => return Ok(Over::Replaced(newer)),
             params = read_message(&mut stream) => match params {
-                Ok(params) => params,
+                Ok(params) if heard::is_video(&params) => params,
+                Ok(_) => return Err(Broken),
                 Err(error) => return finished(&error),
             },
         };

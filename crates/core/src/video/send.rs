@@ -342,9 +342,17 @@ fn transfer_time(bytes: usize, rate: &RateControl) -> Duration {
 
 /// What the viewer asks for, as far as this device's owner lets it.
 fn within(request: &VideoRequest, settings: &Settings) -> VideoRequest {
+    // Each once: trying an encoder takes a while, and a message has room for
+    // tens of thousands.
+    let mut codecs = Vec::new();
+    for codec in &request.codecs {
+        if !codecs.contains(codec) {
+            codecs.push(*codec);
+        }
+    }
     VideoRequest {
         screen: request.screen,
-        codecs: request.codecs.clone(),
+        codecs,
         fit: request
             .fit
             .map(|(width, height)| (width.max(16), height.max(16))),
@@ -352,3 +360,7 @@ fn within(request: &VideoRequest, settings: &Settings) -> VideoRequest {
         max_kbps: request.max_kbps.clamp(settings.min_kbps, settings.max_kbps),
     }
 }
+
+#[cfg(test)]
+#[path = "send_tests.rs"]
+mod tests;

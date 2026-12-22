@@ -30,18 +30,23 @@ pub(crate) const MAX_NAME: usize = 64;
 /// A name another device gave itself, made safe to show: one line, short,
 /// and never empty.
 pub(crate) fn clean_name(name: &str) -> String {
-    let clean: String = name
-        .chars()
-        .map(|c| if c.is_whitespace() { ' ' } else { c })
-        .filter(|c| !c.is_control() && !is_direction_mark(*c))
-        .take(MAX_NAME)
-        .collect();
+    let clean = clean_line(name, MAX_NAME);
     let clean = clean.trim();
     if clean.chars().all(is_invisible) {
         String::from("unnamed device")
     } else {
         String::from(clean)
     }
+}
+
+/// Text from elsewhere as one line of at most `most` letters, which show in
+/// the order they have.
+pub(crate) fn clean_line(text: &str, most: usize) -> String {
+    text.chars()
+        .map(|c| if c.is_whitespace() { ' ' } else { c })
+        .filter(|c| !c.is_control() && !is_direction_mark(*c))
+        .take(most)
+        .collect()
 }
 
 /// They have their place inside a name, but alone they are none.
