@@ -1,0 +1,18 @@
+<resources>
+    <color name="page">#F6F8F8</color>
+    <color name="card">#FFFFFF</color>
+    <color name="ink">#14282E</color>
+    <color name="ink_soft">#4A6068</color>
+    <color name="accent">#0F6C81</color>
+    <color name="on_accent">#FFFFFF</color>
+    <color name="line">#D5DFE1</color>
+    <color name="good">#1B7A4B</color>
+    <color name="bad">#B3261E</color>
+
+    <!-- Over the other device's picture, the same by day and night. -->
+    <color name="viewer_panel">#E6101A1D</color>
+    <color name="viewer_key">#33FFFFFF</color>
+    <color name="viewer_on">#FF1D8AA3</color>
+    <color name="viewer_locked">#FFFFC857</color>
+    <color name="viewer_text">#FFFFFFFF</color>
+</resources>

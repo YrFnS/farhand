@@ -6,9 +6,6 @@ package com.yrfns.farhand.settings
 fun checkName(text: String): String? =
     text.trim().takeIf { name -> name.length in 1..64 && name.none { it.isISOControl() } }
 
-/** Phones let an app listen on these only. */
-fun checkPort(text: String): Int? = readNumber(text)?.takeIf { it in 1024..65535 }
-
 fun checkNumber(text: String, range: IntRange): Int? = readNumber(text)?.takeIf { it in range }
 
 /** One address a line, each `https://` and a host. */
