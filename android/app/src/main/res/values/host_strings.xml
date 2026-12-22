@@ -1,0 +1,27 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="host_notice_channel">Being controlled</string>
+    <string name="host_notice_title">This phone is being controlled</string>
+    <string name="host_notice_title_by">%1$s controls this phone</string>
+    <string name="host_notice_text">It can see the screen and use it.</string>
+    <string name="host_notice_stop">Stop</string>
+
+    <string name="host_ask_channel">Requests to see the screen</string>
+    <string name="host_ask_title">Another device wants to see this screen</string>
+    <string name="host_ask_text">Tap to answer.</string>
+
+    <string name="host_service_description">Lets your other devices touch and type on this phone through farhand. It also notices when you press \"Copy\", so that the other device can paste. It keeps nothing.</string>
+
+    <string name="host_step_notice">Allow notifications</string>
+    <string name="host_step_notice_why">farhand shows one whenever another device controls this phone, with a button to stop it. Without it nothing can control this phone.</string>
+    <string name="host_step_network">Allow devices on this network</string>
+    <string name="host_step_network_why">Android 17 asks before an app may reach other devices at home.</string>
+    <string name="host_step_touch">Turn on touch</string>
+    <string name="host_step_touch_why">Choose farhand in the accessibility settings and turn it on. If the switch is grey, open farhand\'s app info, tap the three dots and allow restricted settings first.</string>
+    <string name="host_step_sound">Allow sound</string>
+    <string name="host_step_sound_why">Sends what this phone plays to the other device. Android calls it recording. The microphone is not used.</string>
+    <string name="host_step_ask">Share the screen without asking</string>
+    <string name="host_step_ask_why">Android asks each time another device wants to see the screen, and may stop when the phone locks. Run farhand\'s setup once from a PC to end that.</string>
+    <string name="host_step_helper">Start the helper</string>
+    <string name="host_step_helper_why">It touches faster, works on the lock screen and reads the clipboard in the background. Run farhand\'s setup from a PC after each restart of the phone.</string>
+</resources>
