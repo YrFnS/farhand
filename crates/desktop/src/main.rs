@@ -75,7 +75,9 @@ fn run(command: Command) -> Result<String, String> {
         Command::Ask(request) => match control::ask(&request)? {
             Some(answer) => told(answer),
             // Nobody can be controlling this PC then.
-            None if request == Request::Stop => Ok("farhand isn't running.".into()),
+            None if matches!(request, Request::Stop | Request::Quit) => {
+                Ok("farhand isn't running.".into())
+            }
             None => Err("farhand isn't running. Start it with: farhand --background".into()),
         },
         Command::Open { background, demo } => match Instance::claim()? {

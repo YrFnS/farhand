@@ -16,6 +16,7 @@ farhand: control your own devices from each other
   farhand status                  what is connected now
   farhand ids                     each device's whole id, for a relay's list
   farhand stop                    end every session that controls this PC
+  farhand quit                    close farhand on this PC
   farhand --help, --version
 
 A device is named as in the window. The start of its name is enough when no
@@ -56,6 +57,7 @@ pub fn parse(args: &[OsString], folder: &Path) -> Result<Command, String> {
         [Some("--help" | "-h" | "help"), ..] => Ok(Command::Help),
         [Some("--version" | "-V")] => Ok(Command::Version),
         [Some("stop")] => Ok(Command::Ask(Request::Stop)),
+        [Some("quit")] => Ok(Command::Ask(Request::Quit)),
         [Some("status")] => Ok(Command::Ask(Request::Status)),
         [Some("ids")] => Ok(Command::Ask(Request::Ids)),
         [Some(verb @ ("connect" | "wake")), rest @ ..] => {

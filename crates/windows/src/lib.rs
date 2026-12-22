@@ -3,6 +3,8 @@
 //! is being tested.
 #![cfg(any(windows, test))]
 
+#[cfg(windows)]
+mod awake;
 mod capture;
 mod cards;
 mod clipboard;

@@ -33,6 +33,7 @@ fn files_get_their_whole_place() {
 fn the_rest_is_understood_or_refused() {
     assert_eq!(say(&["stop"]), Ok(Command::Ask(Request::Stop)));
     assert_eq!(say(&["status"]), Ok(Command::Ask(Request::Status)));
+    assert_eq!(say(&["quit"]), Ok(Command::Ask(Request::Quit)));
     assert_eq!(say(&["--help"]), Ok(Command::Help));
     assert_eq!(say(&["ids"]), Ok(Command::Ask(Request::Ids)));
     let desk = String::from("Desk");

@@ -37,6 +37,8 @@ pub enum Request {
         device: String,
         paths: Vec<PathBuf>,
     },
+    /// End the app, as its own button does. For whoever installs a new one.
+    Quit,
 }
 
 /// In words for people, and whether it worked.

@@ -193,6 +193,10 @@ fn a_lost_screen_comes_back_and_the_viewer_hears_of_it() {
         _ => None,
     });
     assert_eq!(reason, "The monitor is off.");
+    // Another one is there meanwhile, which the viewer can ask for.
+    host.system.video.width.store(1280, Ordering::Relaxed);
+    view.log
+        .wait(|seen| matches!(seen, Seen::Screens(s) if s[0].width == 1280).then_some(()));
     view.log.clear();
     host.system.video.lost.store(false, Ordering::Relaxed);
     view.wait_pictures(5);

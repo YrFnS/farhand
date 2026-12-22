@@ -71,3 +71,10 @@ fn a_transfer_says_where_it_goes() {
     status.state = TransferState::Done(Some(PathBuf::from("/a.zip")));
     assert_eq!(transfer(&status, "Phone"), "Received from Phone, 2.0 MB");
 }
+
+#[test]
+fn a_reason_starts_like_a_sentence() {
+    assert_eq!(sentence("that screen is off"), "That screen is off");
+    assert_eq!(sentence("هذه شاشة"), "هذه شاشة");
+    assert_eq!(sentence(""), "");
+}

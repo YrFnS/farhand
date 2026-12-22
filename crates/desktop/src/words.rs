@@ -197,6 +197,15 @@ pub fn id(id: DeviceId) -> String {
     groups.join(" ")
 }
 
+/// What a system says about itself often starts small, because it can follow
+/// other words. Here it stands alone.
+pub fn sentence(text: &str) -> String {
+    let mut letters = text.chars();
+    letters.next().map_or_else(String::new, |first| {
+        first.to_uppercase().chain(letters).collect()
+    })
+}
+
 #[cfg(test)]
 #[path = "words_tests.rs"]
 mod tests;

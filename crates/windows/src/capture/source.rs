@@ -15,6 +15,7 @@ use super::changes::{Changes, Report, When};
 use super::duplication::{Duplication, Update, find};
 use super::gpu::Gpu;
 use super::pace::Pace;
+use crate::awake::Awake;
 use crate::clock;
 use crate::errors::{failed, lost};
 use crate::screens::ScreenList;
@@ -38,6 +39,7 @@ pub struct WindowsCapture {
     begun: bool,
     /// Since when there is no picture, and why.
     trouble: Option<(Instant, windows::core::Error)>,
+    _awake: Awake,
 }
 
 impl WindowsCapture {
@@ -50,11 +52,20 @@ impl WindowsCapture {
         options: &CaptureOptions,
         memory_only: bool,
     ) -> Result<Self> {
+        // First: there is no picture of a screen that sleeps.
+        let awake = Awake::new();
         let place = screens.find(options.screen)?;
         let (adapter, _) = find(&place.device).map_err(|e| explain(&e))?;
-        let gpu = Gpu::new(&adapter)?;
+        // A card whose driver just restarted may need another try.
+        let gpu = Gpu::new(&adapter).map_err(|e| {
+            if is_gone(&e) {
+                card_gone(&e)
+            } else {
+                failed("the graphics card can't be used", &e)
+            }
+        })?;
         let duplication = Duplication::open(&gpu, &place.device).map_err(|e| explain(&e))?;
-        let mut capture = Self::with(screens, options, memory_only, gpu, duplication);
+        let mut capture = Self::with(screens, options, memory_only, gpu, duplication, awake);
         capture.size = (
             place.rect.width.unsigned_abs(),
             place.rect.height.unsigned_abs(),
@@ -68,6 +79,7 @@ impl WindowsCapture {
         memory_only: bool,
         gpu: Gpu,
         duplication: Duplication,
+        awake: Awake,
     ) -> Self {
         Self {
             screens,
@@ -80,6 +92,7 @@ impl WindowsCapture {
             size: (0, 0),
             begun: false,
             trouble: None,
+            _awake: awake,
         }
     }
 

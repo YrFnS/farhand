@@ -29,7 +29,7 @@ pub fn press(key: SystemKey) -> Result<()> {
             // only starts the screen's idle time over.
             unsafe { SetThreadExecutionState(ES_DISPLAY_REQUIRED) };
             // A screen that is off already comes on for a hand on the mouse.
-            vec![post::move_by(1, 0), post::move_by(-1, 0)]
+            touch_the_mouse()
         }
         SystemKey::Lock => {
             // SAFETY: takes nothing.
@@ -49,6 +49,15 @@ pub fn press(key: SystemKey) -> Result<()> {
         }
     };
     post::post(&taps)
+}
+
+/// Wakes a sleeping screen. On the lock screen it can't, and needn't.
+pub fn nudge() {
+    _ = post::post(&touch_the_mouse());
+}
+
+fn touch_the_mouse() -> Vec<INPUT> {
+    vec![post::move_by(1, 0), post::move_by(-1, 0)]
 }
 
 fn with_windows_key(key: Key) -> Vec<INPUT> {

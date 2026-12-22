@@ -1,4 +1,6 @@
-# The phone's and Linux's shells stop at the line ends that Git on Windows writes.
+# Shells and phones stop at a CR, also when the file comes from Windows.
 *.sh text eol=lf
 gradlew text eol=lf
-*.bat text eol=crlf
+*.ps1 text eol=crlf
+# As they are, which is with a CR.
+*.bat -text

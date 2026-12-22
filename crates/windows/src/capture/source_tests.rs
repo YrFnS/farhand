@@ -232,7 +232,14 @@ fn capture(
         pointer: true,
     };
     let duplication = Duplication::new(stand.into());
-    WindowsCapture::with(Arc::default(), &options, true, gpu, duplication)
+    WindowsCapture::with(
+        Arc::default(),
+        &options,
+        true,
+        gpu,
+        duplication,
+        Awake::new(),
+    )
 }
 
 fn still(steps: Vec<Step>) -> WindowsCapture {

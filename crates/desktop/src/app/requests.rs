@@ -2,6 +2,7 @@
 
 use std::sync::Arc;
 use std::sync::mpsc::channel;
+use std::thread;
 use std::time::Duration;
 
 use super::{App, post};
@@ -18,6 +19,14 @@ pub fn handler(net: Option<Arc<Net>>) -> Handler {
             // Not through the windows, which may be busy.
             net.stop_all();
             return Answer::yes("Nobody controls this PC now.");
+        }
+        if request == Request::Quit {
+            // A moment later, so that the answer gets out first.
+            thread::spawn(|| {
+                thread::sleep(Duration::from_millis(100));
+                super::quit();
+            });
+            return Answer::yes("farhand ends.");
         }
         let (send, receive) = channel();
         post(move |app| {
@@ -44,6 +53,10 @@ impl App {
             Request::Stop => {
                 self.net()?.stop_all();
                 Ok("Nobody controls this PC now.".into())
+            }
+            Request::Quit => {
+                super::quit();
+                Ok("farhand ends.".into())
             }
             Request::Status => Ok(self.status()?),
             Request::Ids => {

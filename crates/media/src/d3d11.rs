@@ -60,6 +60,18 @@ fn wrap(texture: &GpuTexture) -> Result<(ID3D11Device, BufferRef)> {
     Ok((device, wrapped))
 }
 
+/// Whether the card that a picture is on has stopped for good, because its
+/// driver crashed or was replaced.
+pub(crate) fn is_gone(frame: &Frame) -> bool {
+    let Pixels::Texture(texture) = &frame.pixels else {
+        return false;
+    };
+    // SAFETY: `device` is a live ID3D11Device while `frame` is borrowed.
+    let device = unsafe { ID3D11Device::from_raw_borrowed(&texture.device) };
+    // SAFETY: takes nothing. An error is the reason, so none is good news.
+    device.is_some_and(|device| unsafe { device.GetDeviceRemovedReason() }.is_err())
+}
+
 impl Processor {
     /// `count` is how many pictures to make at once. 0 makes them one by one,
     /// so that each is a texture of its own in every version of FFmpeg.
