@@ -20,6 +20,7 @@ mod error;
 mod events;
 mod files;
 mod gate;
+mod guard;
 mod identity;
 mod input;
 mod line;

@@ -171,6 +171,7 @@ fn view_is_checked_at_the_start_and_while_it_runs() {
     let (host, viewer) = pair();
     let blind = Rights {
         view: false,
+        control: false,
         ..Rights::ALL
     };
     host.node.set_rights(viewer.id(), blind).unwrap();
@@ -233,6 +234,7 @@ fn control_is_checked_and_what_is_held_is_released() {
         .wait(|seen| matches!(seen, Seen::Refused(_)).then_some(()));
     assert_eq!(host.system.inputs(), [key(true)]);
 
+    host.wait_alone();
     host.node.set_rights(viewer.id(), Rights::ALL).unwrap();
     view.log
         .wait(|seen| (*seen == Seen::Rights(Rights::ALL)).then_some(()));

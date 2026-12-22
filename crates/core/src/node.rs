@@ -17,7 +17,7 @@ use crate::running::Running;
 use crate::session::handle::ViewerHandle;
 use crate::session::{self, viewer};
 use crate::shared::Shared;
-use crate::{Error, Result, Settings, endpoint, pairing, transfers};
+use crate::{Error, Result, Settings, endpoint, guard, pairing, transfers};
 
 pub struct NodeConfig {
     /// Holds the private key, the paired devices and the settings. Only this
@@ -58,6 +58,10 @@ impl Node {
     /// Saves them and applies what can be applied while running. Returns
     /// whether the rest waits for a restart.
     pub fn set_settings(&self, settings: Settings) -> Result<bool> {
+        let old = self.settings().new_device_rights;
+        if guard::gives(old, settings.new_device_rights) {
+            self.may_give()?;
+        }
         let before = self.shared.store.set_settings(settings)?;
         let now = self.settings();
         let announced =
@@ -68,15 +72,27 @@ impl Node {
         Ok(self.shared.port != now.port || self.shared.relay != now.relay)
     }
 
-    /// Opens pairing, in place of an offer that is still open.
+    fn may_give(&self) -> Result<()> {
+        self.shared.guard.may_give(&self.shared.sessions)
+    }
+
+    /// Opens pairing, in place of an offer that is still open. Not while
+    /// another device sees this screen: it would see the code too.
     pub fn open_pairing(&self) -> Result<PairingOffer> {
         self.open_pairing_for(self.settings().pairing_seconds)
     }
 
     /// A test has no patience for the shortest time a person may set.
     pub(crate) fn open_pairing_for(&self, seconds: u32) -> Result<PairingOffer> {
+        self.may_give()?;
         let time = Duration::from_secs(seconds.into());
         let (number, passwords) = self.shared.offers.open(time)?;
+        // After it is open, so that a device which is let in right now either
+        // closes it or is seen here.
+        if guard::eyes(&self.shared.sessions) {
+            self.shared.offers.close();
+            return Err(Error::Watched);
+        }
         let relay = self.shared.endpoint.addr().relay_urls().next().cloned();
         let link = PairingLink {
             id: self.shared.id,
@@ -108,6 +124,7 @@ impl Node {
 
     /// Pairs with the device whose QR code said `link`.
     pub fn pair_with_link(&self, link: &str) -> Result<()> {
+        self.may_give()?;
         let link = PairingLink::parse(link)?;
         if link.id == self.shared.id {
             return Err(Error::BadLink);
@@ -122,6 +139,7 @@ impl Node {
 
     /// Pairs with a nearby device by the short code on its screen.
     pub fn pair_with_code(&self, device: DeviceId, code: &str) -> Result<()> {
+        self.may_give()?;
         let code = digits(code).ok_or_else(|| {
             Error::BadSetting(String::from("the code is the 8 digits on the other device"))
         })?;
@@ -161,13 +179,21 @@ impl Node {
         self.shared.store.devices()
     }
 
-    /// Applies to open sessions at once.
+    /// Applies to open sessions at once. While another device controls this
+    /// one it can only take rights away.
     pub fn set_rights(&self, device: DeviceId, rights: Rights) -> Result<()> {
+        if guard::gives(self.shared.store.rights(device), rights) {
+            self.may_give()?;
+        }
+        for session in self.sessions_with(device) {
+            self.shared.guard.hands_go(&session);
+        }
         // An error can still have taken something away.
         let saved = self.shared.store.set_rights(device, rights);
         for session in self.sessions_with(device) {
             session.follow_store(&self.shared.store);
         }
+        session::close_pairing_from(&self.shared, Role::Host);
         self.shared.events.send(Event::DevicesChanged);
         saved
     }
@@ -189,6 +215,7 @@ impl Node {
             );
         }
         for session in self.sessions_with(device) {
+            self.shared.guard.hands_go(&session);
             session.rights.send_replace(Rights::NONE);
             session.end(EndReason::Unpaired);
         }
@@ -202,9 +229,16 @@ impl Node {
         all.filter(move |session| session.device == device)
     }
 
-    /// Says yes or no to `Event::Approval`.
+    /// Says yes or no to `Event::Approval`. A yes that another device may
+    /// have pressed from afar is a no.
     pub fn answer(&self, id: ApprovalId, yes: bool) {
-        self.shared.approvals.answer(id, yes);
+        let pressed_here = !yes || self.may_give().is_ok();
+        if self.shared.approvals.answer(id, yes && pressed_here) && !pressed_here {
+            self.shared.events.notice(
+                "The device was not let in, because another one controls this one. Stop that \
+                 session, then connect again.",
+            );
+        }
     }
 
     /// Looks at another device. The session says how it went through

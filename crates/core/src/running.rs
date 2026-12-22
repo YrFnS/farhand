@@ -10,6 +10,7 @@ use tokio_util::task::TaskTracker;
 
 use crate::clock::Clock;
 use crate::events::EventThread;
+use crate::guard::Guard;
 use crate::nearby::Nearby;
 use crate::pairing::Offers;
 use crate::session::Sessions;
@@ -75,6 +76,7 @@ impl Running {
             offers: Offers::default(),
             approvals: Approvals::default(),
             sessions: Sessions::default(),
+            guard: Guard::default(),
             transfers: Arc::new(Transfers::default()),
             clipboards: Clipboards::new(),
             runtime: runtime.handle().clone(),

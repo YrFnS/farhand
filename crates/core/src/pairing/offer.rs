@@ -72,8 +72,9 @@ impl Offers {
         Ok((number, passwords))
     }
 
-    pub(crate) fn close(&self) {
-        lock(&self.state).open = None;
+    /// Returns whether one was open.
+    pub(crate) fn close(&self) -> bool {
+        lock(&self.state).open.take().is_some()
     }
 
     /// Closes this one offer. Returns whether it was still open.

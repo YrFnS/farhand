@@ -10,6 +10,7 @@ use tokio_util::task::TaskTracker;
 use crate::RelayMode;
 use crate::clock::Clock;
 use crate::events::EventSender;
+use crate::guard::Guard;
 use crate::nearby::Nearby;
 use crate::pairing::Offers;
 use crate::session::Sessions;
@@ -35,6 +36,7 @@ pub(crate) struct Shared {
     pub offers: Offers,
     pub approvals: Approvals,
     pub sessions: Sessions,
+    pub guard: Guard,
     pub transfers: Arc<Transfers>,
     pub clipboards: Clipboards,
     pub runtime: Handle,

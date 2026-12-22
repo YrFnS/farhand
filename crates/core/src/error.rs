@@ -5,6 +5,15 @@ pub enum Error {
     NotPaired,
     #[error("this device isn't allowed to do that")]
     NotAllowed,
+    #[error(
+        "another device controls this one, or did a moment ago. Stop that session first, then do \
+         this here"
+    )]
+    Controlled,
+    #[error(
+        "another device can see this screen, and would see the pairing code. Stop that session first"
+    )]
+    Watched,
     #[error("the session has ended")]
     Ended,
     #[error("that isn't a farhand pairing link")]

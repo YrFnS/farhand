@@ -22,7 +22,7 @@ use crate::shared::Shared;
 use crate::store::Store;
 use crate::util::{lock, unix_seconds};
 use crate::wire::{Close, end_reason};
-use crate::{Event, Role, SessionId, SessionStatus, endpoint};
+use crate::{Event, Role, SessionId, SessionStatus, endpoint, guard};
 
 /// Sessions of one device, and of all, in which this device is controlled. A
 /// device that lost its connection may come back before the old one is
@@ -83,7 +83,12 @@ impl Session {
     }
 
     pub(crate) fn is_open(&self) -> bool {
-        self.open.get().is_some() && !self.stop.is_cancelled()
+        self.was_open() && !self.stop.is_cancelled()
+    }
+
+    /// Also while it ends.
+    pub(crate) fn was_open(&self) -> bool {
+        self.open.get().is_some()
     }
 }
 
@@ -157,6 +162,7 @@ impl Sessions {
 /// Everything that has to happen the same way when a session begins.
 pub(crate) fn begin(shared: &Arc<Shared>, session: &Arc<Session>) {
     let _ = session.open.set(());
+    close_pairing_from(shared, session.role);
     remember_route(shared, session);
     shared
         .events
@@ -168,12 +174,25 @@ pub(crate) fn finish(shared: &Arc<Shared>, session: &Arc<Session>, reason: EndRe
     session.end(reason);
     let reason = session.reason();
     Close::End(reason).close(&session.conn);
+    shared.guard.hands_go(session);
     shared.sessions.remove(session.id);
     if session.open.get().is_some() {
         shared.events.send(Event::SessionEnded {
             id: session.id,
             reason,
         });
+    }
+}
+
+/// A code that is open on a screen is no secret from someone who sees that
+/// screen. Call it after a device was let in to look.
+pub(crate) fn close_pairing_from(shared: &Shared, role: Role) {
+    if role == Role::Host && guard::eyes(&shared.sessions) && shared.offers.close() {
+        shared.events.send(Event::PairingClosed);
+        shared.events.notice(
+            "Pairing was closed, because another device can see this screen now, and the code \
+             with it.",
+        );
     }
 }
 
