@@ -3,6 +3,7 @@ use std::sync::{Arc, Mutex, PoisonError};
 use farhand_platform::{CaptureOptions, Result};
 use farhand_proto::Screen;
 
+use crate::banner::{Banner, OnBanner};
 use crate::capture::Capture;
 use crate::clipboard::LinuxClipboard;
 use crate::input::LinuxInput;
@@ -50,6 +51,12 @@ impl LinuxDesktop {
 
     pub fn open_sound(&self) -> Result<PipeWireSound> {
         PipeWireSound::open(&self.place)
+    }
+
+    /// A strip above all windows. `Unsupported` where the desktop has no
+    /// place for one.
+    pub fn open_banner(&self, name: &str, on_event: OnBanner) -> Result<Banner> {
+        Banner::open(&self.place, name, on_event)
     }
 
     /// The same one each time, unless the desktop closed it.

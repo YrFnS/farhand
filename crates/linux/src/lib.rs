@@ -6,6 +6,7 @@
 //! empty.
 #![cfg(target_os = "linux")]
 
+mod banner;
 mod capture;
 mod clipboard;
 mod desktop;
@@ -20,6 +21,7 @@ mod sound;
 pub mod testing;
 mod wire;
 
+pub use banner::{Banner, BannerEvent, BannerPicture, OnBanner};
 pub use capture::Capture;
 pub use clipboard::LinuxClipboard;
 pub use desktop::LinuxDesktop;
