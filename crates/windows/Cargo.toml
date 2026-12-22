@@ -20,3 +20,7 @@ windows.workspace = true
 farhand-platform.workspace = true
 farhand-proto.workspace = true
 png.workspace = true
+
+# With its macros, to stand in for a Windows that hands out pictures.
+[target.'cfg(windows)'.dev-dependencies]
+windows-core.workspace = true

@@ -54,7 +54,22 @@ impl WindowsCapture {
         let (adapter, _) = find(&place.device).map_err(|e| explain(&e))?;
         let gpu = Gpu::new(&adapter)?;
         let duplication = Duplication::open(&gpu, &place.device).map_err(|e| explain(&e))?;
-        Ok(Self {
+        let mut capture = Self::with(screens, options, memory_only, gpu, duplication);
+        capture.size = (
+            place.rect.width.unsigned_abs(),
+            place.rect.height.unsigned_abs(),
+        );
+        Ok(capture)
+    }
+
+    fn with(
+        screens: Arc<ScreenList>,
+        options: &CaptureOptions,
+        memory_only: bool,
+        gpu: Gpu,
+        duplication: Duplication,
+    ) -> Self {
+        Self {
             screens,
             options: options.clone(),
             memory_only,
@@ -62,13 +77,10 @@ impl WindowsCapture {
             duplication: Some(duplication),
             changes: Changes::new(options.pointer),
             pace: Pace::new(options.max_fps),
-            size: (
-                place.rect.width.unsigned_abs(),
-                place.rect.height.unsigned_abs(),
-            ),
+            size: (0, 0),
             begun: false,
             trouble: None,
-        })
+        }
     }
 
     /// Waits up to `left` for a change that shows. Gives when it happened, or
@@ -247,3 +259,7 @@ fn explain(why: &windows::core::Error) -> Error {
         _ => lost("that screen can't be captured", why),
     }
 }
+
+#[cfg(test)]
+#[path = "source_tests.rs"]
+mod tests;

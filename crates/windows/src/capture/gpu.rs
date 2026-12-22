@@ -28,6 +28,7 @@ use crate::errors::failed;
 
 const SHADERS: &str = include_str!("shaders.hlsl");
 
+#[derive(Clone)]
 pub struct Gpu {
     pub device: ID3D11Device,
     pub context: ID3D11DeviceContext,

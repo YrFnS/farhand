@@ -56,6 +56,8 @@ windows = { version = "0.101", default-features = false, features = [
     "Win32_UI_WindowsAndMessaging",
     "std",
 ] }
+# Part of the one above. Its macros let a test play Windows' side.
+windows-core = "0.101"
 
 [workspace.lints.rust]
 unsafe_op_in_unsafe_fn = "deny"

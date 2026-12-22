@@ -90,7 +90,7 @@ impl Duplication {
         Ok(Self::new(duplicate(&output, &gpu.device)?))
     }
 
-    fn new(duplication: IDXGIOutputDuplication) -> Self {
+    pub fn new(duplication: IDXGIOutputDuplication) -> Self {
         // SAFETY: takes nothing and gives a record by value.
         let rotation = unsafe { duplication.GetDesc() }.Rotation;
         Self {
