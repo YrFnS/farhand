@@ -21,6 +21,8 @@ import android.view.Surface
 import java.nio.ByteBuffer
 import java.nio.ByteOrder
 import java.util.concurrent.CompletableFuture
+import java.util.concurrent.TimeUnit
+import java.util.concurrent.TimeoutException
 
 /**
  * Stands between the screen and the encoder and keeps the latest picture of
@@ -98,6 +100,7 @@ internal class GlStage(encoder: Surface, private val size: Size) : AutoCloseable
         try {
             onThread { release() }
         } finally {
+            // What waits in line is still done.
             thread.quitSafely()
         }
     }
@@ -109,7 +112,13 @@ internal class GlStage(encoder: Surface, private val size: Size) : AutoCloseable
             done.complete(Unit)
         }
         check(queued) { "the drawing thread is gone" }
-        done.get()
+        try {
+            done.get(PATIENCE_SECONDS, TimeUnit.SECONDS)
+        } catch (_: TimeoutException) {
+            // An encoder that hangs holds this thread in `eglSwapBuffers`. It comes free when the
+            // encoder is released, so whoever waits here must go on and do that.
+            throw IllegalStateException("the graphics chip or the encoder hangs")
+        }
         synchronized(lock) { failure }?.let { throw it }
     }
 
@@ -214,6 +223,8 @@ internal class GlStage(encoder: Surface, private val size: Size) : AutoCloseable
     }
 
     private companion object {
+        const val PATIENCE_SECONDS = 2L
+
         val CONFIG = intArrayOf(
             EGL14.EGL_RED_SIZE, 8,
             EGL14.EGL_GREEN_SIZE, 8,
