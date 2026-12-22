@@ -1,0 +1,16 @@
+//! Hands on the PC: mouse, keyboard, fingers.
+
+#[cfg(windows)]
+mod blocked;
+mod fingers;
+#[cfg(windows)]
+mod post;
+#[cfg(windows)]
+mod sink;
+#[cfg(windows)]
+mod system;
+#[cfg(windows)]
+mod touch;
+
+#[cfg(windows)]
+pub use sink::WindowsInput;
