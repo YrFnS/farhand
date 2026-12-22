@@ -173,9 +173,7 @@ impl Node {
     pub fn set_rights(&self, device: DeviceId, rights: Rights) -> Result<()> {
         self.shared.store.set_rights(device, rights)?;
         for session in self.sessions_with(device) {
-            session
-                .rights
-                .send_replace(self.shared.store.rights(device));
+            session.follow_store(&self.shared.store);
         }
         self.shared.events.send(Event::DevicesChanged);
         Ok(())

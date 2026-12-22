@@ -19,6 +19,7 @@ use tokio::sync::watch;
 use tokio_util::sync::CancellationToken;
 
 use crate::shared::Shared;
+use crate::store::Store;
 use crate::util::{lock, unix_seconds};
 use crate::wire::{Close, end_reason};
 use crate::{Event, Role, SessionId, SessionStatus, endpoint};
@@ -55,6 +56,13 @@ pub(crate) struct Session {
 }
 
 impl Session {
+    /// Takes over what the list of devices says now. It is read while nobody
+    /// else can set the rights here, so an older answer never lands on top of
+    /// a newer one.
+    pub(crate) fn follow_store(&self, store: &Store) {
+        follow(&self.rights, || store.rights(self.device));
+    }
+
     /// Ends it now. The first reason given counts.
     pub(crate) fn end(&self, reason: EndReason) {
         let _ = self.reason.set(reason);
@@ -77,6 +85,10 @@ impl Session {
     pub(crate) fn is_open(&self) -> bool {
         self.open.get().is_some() && !self.stop.is_cancelled()
     }
+}
+
+fn follow(rights: &watch::Sender<Rights>, now: impl FnOnce() -> Rights) {
+    rights.send_modify(|rights| *rights = now());
 }
 
 #[derive(Default)]
@@ -196,3 +208,7 @@ fn remember_route(shared: &Arc<Shared>, session: &Session) {
         Err(error) => shared.events.notice(error.to_string()),
     }
 }
+
+#[cfg(test)]
+#[path = "rights_tests.rs"]
+mod tests;

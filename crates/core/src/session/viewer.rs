@@ -83,9 +83,7 @@ impl Viewer {
         };
         // From here on changes to the pairing reach the session. This is for
         // one that was made while it was dialling.
-        session
-            .rights
-            .send_replace(self.shared.store.rights(device));
+        session.follow_store(&self.shared.store);
         if self.shared.store.device(device).is_none() {
             session.end(EndReason::Unpaired);
         }
