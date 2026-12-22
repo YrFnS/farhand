@@ -1,0 +1,42 @@
+package com.yrfns.farhand.host
+
+import android.content.BroadcastReceiver
+import android.content.Context
+import android.content.Intent
+
+/**
+ * Implemented by the app's Application class: starts the node, if it isn't
+ * running, with whatever service keeps it running. Android 15 refuses a
+ * service of the kinds camera, dataSync, mediaPlayback, mediaProjection,
+ * microphone and phoneCall here. The screen needs none of them: it is asked
+ * for when a session wants it.
+ */
+interface HostStarter {
+    fun startHost()
+}
+
+/** Starting when the phone starts. */
+object HostStart {
+    private const val AT_BOOT = "startAtBoot"
+
+    /** Off until the owner turns it on. */
+    fun atBoot(context: Context): Boolean = prefs(context).getBoolean(AT_BOOT, false)
+
+    fun setAtBoot(context: Context, on: Boolean) = prefs(context).edit().putBoolean(AT_BOOT, on).apply()
+
+    /**
+     * Android says that the phone has started, or it has started the
+     * accessibility service, which it also does when farhand was killed.
+     */
+    internal fun phoneIsUp(context: Context) {
+        if (atBoot(context)) (context.applicationContext as? HostStarter)?.startHost()
+    }
+
+    internal fun prefs(context: Context) = context.getSharedPreferences("host", Context.MODE_PRIVATE)
+}
+
+class HostBootReceiver : BroadcastReceiver() {
+    override fun onReceive(context: Context, intent: Intent) {
+        if (intent.action == Intent.ACTION_BOOT_COMPLETED) HostStart.phoneIsUp(context)
+    }
+}
