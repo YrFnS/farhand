@@ -233,14 +233,14 @@ impl VideoThread {
             }
             let bytes = picture.bytes.len();
             let time = patience + transfer_time(bytes, rate) * 2;
-            let sent = self
-                .open(out, params, patience)
-                .and_then(|out| out.send(&self.line, picture, time));
+            let sent = self.open(out, params, patience).and_then(|out| {
+                // The answer can be here before the call below returns.
+                let sent = (out.next(), bytes, Instant::now());
+                lock(&self.desk.flow).flow.sent(sent.0, sent.1, sent.2);
+                out.send(&self.line, picture, time)
+            });
             match sent {
-                Ok(seq) => {
-                    lock(&self.desk.flow).flow.sent(seq, bytes, Instant::now());
-                    first();
-                }
+                Ok(()) => first(),
                 Err(SendFailed::Ended) => return Over::Ended,
                 Err(SendFailed::Stalled) => {
                     rate.stalled(Instant::now());

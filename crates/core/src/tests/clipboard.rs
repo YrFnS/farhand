@@ -1,3 +1,4 @@
+use std::sync::atomic::Ordering;
 use std::time::Duration;
 
 use farhand_proto::{ClipboardContent, Rights};
@@ -82,15 +83,22 @@ fn the_right_and_the_setting_hold_on_each_side() {
             .clipboard
             .copy(text(&format!("viewer {marker}")));
     };
+    // The other side sends its copy, and the guard has to turn it down.
+    let turned_down = |guard: &Device, count: u64| {
+        let session = guard.node.shared().sessions.all().remove(0);
+        eventually(|| session.copies.load(Ordering::Relaxed) == count);
+        std::thread::sleep(Duration::from_millis(50));
+        assert!(got(&host).is_empty() && got(&viewer).is_empty());
+    };
     // The host's right, the viewer's right, and each one's setting.
     for (step, (guard, guarded)) in [(&host, &viewer), (&viewer, &host)].iter().enumerate() {
         guard.node.set_rights(guarded.id(), closed).unwrap();
         both_ways(&format!("{step} right"));
+        turned_down(guard, 1);
         guard.node.set_rights(guarded.id(), Rights::ALL).unwrap();
         guard.change(|settings| settings.sync_clipboard = false);
         both_ways(&format!("{step} setting"));
-        std::thread::sleep(Duration::from_millis(150));
-        assert!(got(&host).is_empty() && got(&viewer).is_empty());
+        turned_down(guard, 2);
         guard.change(|settings| settings.sync_clipboard = true);
     }
     both_ways("open");

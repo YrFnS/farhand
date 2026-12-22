@@ -36,11 +36,13 @@ fn pictures_arrive_in_order_and_are_measured() {
     // Of each picture made while one stream runs, none is lost.
     let pictures = view.pictures();
     assert!(pictures.windows(2).all(|two| two[0].1 + 1 == two[1].1));
+    assert_whole(&view);
 
+    view.log.clear();
     looking.request_key_frame();
     view.log.until(|seen| {
         seen.iter().rev().find_map(|seen| match seen {
-            Seen::Picture(header, _) if header.key && header.seq > 0 => Some(()),
+            Seen::Picture(header, _) if header.key => Some(()),
             _ => None,
         })
     });
@@ -58,12 +60,26 @@ fn pictures_arrive_in_order_and_are_measured() {
     assert!(stats.kbps > 0 && stats.round_trip_us > 0 && !stats.relayed);
     assert!(stats.glass_us < 1_000_000, "{stats:?}");
     assert!(stats.glass_worst_us >= stats.glass_us);
-    assert_whole(&view);
 
     looking.stop_video();
     host.system
         .log
         .wait(|done| (*done == Done::VideoClosed).then_some(()));
+}
+
+/// On a network this quick the answer can be here before the host is done
+/// sending. One that got lost that way left the picture standing.
+#[test]
+fn no_answer_is_missed_when_it_comes_at_once() {
+    let (host, viewer) = pair();
+    host.system.video.every_us.store(0, Ordering::Relaxed);
+    host.system.video.bytes.store(100, Ordering::Relaxed);
+    let (looking, view) = viewer.look_at(&host);
+    looking.start_video(request()).unwrap();
+    view.wait_pictures(10_000);
+    let streams = view.log.all();
+    let streams = streams.iter().filter(|s| matches!(s, Seen::Video(_)));
+    assert_eq!(streams.count(), 1, "it took an answer for lost");
 }
 
 #[test]

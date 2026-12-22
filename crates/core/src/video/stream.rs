@@ -33,16 +33,19 @@ impl VideoOut {
         })
     }
 
-    /// Returns the picture's number.
+    /// The next picture's number.
+    pub(crate) fn next(&self) -> u64 {
+        self.seq
+    }
+
     pub(crate) fn send(
         &mut self,
         line: &Line,
         picture: EncodedPicture,
         time: Duration,
-    ) -> Result<u64, SendFailed> {
-        let seq = self.seq;
+    ) -> Result<(), SendFailed> {
         let header = PacketHeader {
-            seq,
+            seq: self.seq,
             key: picture.key,
             captured_us: line.clock.at(picture.captured),
             encoded_us: line.clock.at(picture.encoded),
@@ -53,7 +56,7 @@ impl VideoOut {
         let mut chunks = [Bytes::from(header), Bytes::from(picture.bytes)];
         line.wait(time, self.stream.write_all_chunks(&mut chunks))?;
         self.seq += 1;
-        Ok(seq)
+        Ok(())
     }
 
     /// What is on its way may still arrive.
