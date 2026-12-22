@@ -5,9 +5,11 @@ use std::sync::Arc;
 
 use farhand_proto::DeviceId;
 use iroh_relay::server::{
-    Access, AccessControl, CertConfig, ClientRequest, DynAccessControl, QuicConfig, RelayConfig,
-    Server, ServerConfig, TlsConfig, testing,
+    Access, AccessControl, ClientRequest, DynAccessControl, QuicConfig, RelayConfig, Server,
+    ServerConfig,
 };
+#[cfg(target_os = "linux")]
+use iroh_relay::server::{CertConfig, TlsConfig, testing};
 use tokio::runtime::Runtime;
 
 pub(super) struct Relay {
