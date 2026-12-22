@@ -8,6 +8,8 @@ use super::{App, post};
 
 /// More finished transfers than this and the oldest leave the list.
 const MOST_TRANSFERS: usize = 200;
+/// The number of the pairing page in the main window.
+const PAIRING: i32 = 5;
 
 impl App {
     pub(super) fn event(&mut self, event: Event) {
@@ -26,6 +28,10 @@ impl App {
                 self.pairing_busy(false);
                 self.show_devices();
                 self.say(format!("{} is paired", device.name), false);
+                // On to where it can be connected to.
+                if let Some(main) = self.main.as_ref().filter(|main| main.get_page() == PAIRING) {
+                    main.set_page(0);
+                }
             }
             Event::PairingFailed(why) => {
                 self.pairing_busy(false);

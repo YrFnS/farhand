@@ -7,6 +7,8 @@ export component PairPage inherits Rectangle {
     // The nearby device the code is for.
     in-out property <string> target;
     callback back();
+    // Someone who chose the device already only has the code to type.
+    init => { if (root.target != "") { code.focus(); } }
     ScrollView {
         VerticalLayout {
             padding: 24px;

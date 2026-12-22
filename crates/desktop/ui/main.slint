@@ -19,6 +19,7 @@ component Tab inherits Rectangle {
     in property <image> icon;
     in property <string> text;
     in property <bool> here;
+    in property <bool> small;
     callback clicked();
     height: 38px;
     border-radius: 8px;
@@ -27,10 +28,10 @@ component Tab inherits Rectangle {
     accessible-label: root.text;
     accessible-action-default => { root.clicked(); }
     HorizontalLayout {
-        padding-left: 12px;
+        padding-left: root.small ? 11px : 12px;
         spacing: 11px;
         VerticalLayout { alignment: center; Image { source: root.icon; width: 19px; height: 19px; colorize: root.here ? Theme.text : Theme.muted; } }
-        Body { text: root.text; color: root.here ? Theme.text : Theme.muted; font-weight: root.here ? 600 : 500; horizontal-stretch: 1; }
+        if !root.small : Body { text: root.text; color: root.here ? Theme.text : Theme.muted; font-weight: root.here ? 600 : 500; horizontal-stretch: 1; }
     }
     touch := TouchArea { clicked => { root.clicked(); } }
 }
@@ -44,31 +45,45 @@ export component MainWindow inherits Window {
     icon: @image-url("../assets/icon.png");
     preferred-width: 900px;
     preferred-height: 690px;
-    min-width: 620px;
+    min-width: 420px;
     min-height: 420px;
     background: Theme.page;
+    // Tiled beside another window there is little room.
+    property <bool> small: root.width < 660px;
+    property <length> side: root.small ? 60px : 184px;
+
+    // News that needs no answer goes by itself.
+    Timer {
+        interval: 6s;
+        running: Data.notice != "" && !Data.notice-bad;
+        triggered => { Data.notice = ""; }
+    }
 
     HorizontalLayout {
+        // Its size must not decide the window's, which decides `small`.
+        x: 0px;
+        width: parent.width;
+        height: parent.height;
         Rectangle {
-            width: 184px;
+            width: root.side;
             background: Theme.side;
             VerticalLayout {
-                padding: 12px;
+                padding: root.small ? 9px : 12px;
                 padding-top: 18px;
                 spacing: 4px;
                 HorizontalLayout {
-                    padding-left: 10px;
+                    padding-left: root.small ? 9px : 10px;
                     padding-bottom: 14px;
                     spacing: 9px;
                     alignment: start;
                     Image { source: @image-url("../assets/icon.png"); width: 24px; height: 24px; }
-                    Text { text: "farhand"; color: Theme.text; font-size: 16px; font-weight: 700; vertical-alignment: center; }
+                    if !root.small : Text { text: "farhand"; color: Theme.text; font-size: 16px; font-weight: 700; vertical-alignment: center; }
                 }
-                Tab { icon: @image-url("icons/devices.svg"); text: "Devices"; here: root.page == 0 || root.page >= 4; clicked => { root.page = 0; } }
-                Tab { icon: @image-url("icons/transfers.svg"); text: "Transfers"; here: root.page == 1; clicked => { root.page = 1; } }
-                Tab { icon: @image-url("icons/settings.svg"); text: "Settings"; here: root.page == 2; clicked => { root.page = 2; } }
+                Tab { icon: @image-url("icons/devices.svg"); small: root.small; text: "Devices"; here: root.page == 0 || root.page >= 4; clicked => { root.page = 0; } }
+                Tab { icon: @image-url("icons/transfers.svg"); small: root.small; text: "Transfers"; here: root.page == 1; clicked => { root.page = 1; } }
+                Tab { icon: @image-url("icons/settings.svg"); small: root.small; text: "Settings"; here: root.page == 2; clicked => { root.page = 2; } }
                 Rectangle { vertical-stretch: 1; }
-                Tab { icon: @image-url("icons/info.svg"); text: "About"; here: root.page == 3; clicked => { root.page = 3; } }
+                Tab { icon: @image-url("icons/info.svg"); small: root.small; text: "About"; here: root.page == 3; clicked => { root.page = 3; } }
             }
         }
         VerticalLayout {
@@ -97,9 +112,9 @@ export component MainWindow inherits Window {
     pair-target := Rectangle { property <string> id; width: 0px; height: 0px; }
 
     if Data.notice != "" : Rectangle {
-        x: 184px + (parent.width - 184px - self.width) / 2;
+        x: root.side + (parent.width - root.side - self.width) / 2;
         y: parent.height - self.height - 18px;
-        width: min(parent.width - 184px - 48px, 520px);
+        width: min(parent.width - root.side - 32px, 520px);
         height: say.min-height;
         background: Theme.card;
         border-radius: 10px;
