@@ -22,6 +22,17 @@ fn a_page_that_nobody_touched_changes_nothing() {
 }
 
 #[test]
+fn own_relays_count_once_there_is_one() {
+    let (settings, prefs) = (Settings::default(), Prefs::default());
+    let mut page = to_page(&settings, &prefs, false);
+    page.relay = 2;
+    assert_eq!(from_page(&page, &settings, &prefs).0.relay, RelayMode::Off);
+    page.own_relays = " https://a.example  https://b.example ".into();
+    let own = RelayMode::Own(vec!["https://a.example".into(), "https://b.example".into()]);
+    assert_eq!(from_page(&page, &settings, &prefs).0.relay, own);
+}
+
+#[test]
 fn what_is_changed_on_the_page_arrives() {
     let (settings, prefs) = (Settings::default(), Prefs::default());
     let mut page = to_page(&settings, &prefs, false);
