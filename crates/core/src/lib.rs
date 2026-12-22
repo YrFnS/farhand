@@ -9,6 +9,8 @@
 
 mod api;
 mod error;
+#[allow(dead_code, unused_imports, reason = "the session's streams call it")]
+mod files;
 mod node;
 mod settings;
 
