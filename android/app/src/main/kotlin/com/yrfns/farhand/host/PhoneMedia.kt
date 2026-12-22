@@ -1,6 +1,7 @@
 package com.yrfns.farhand.host
 
 import android.Manifest
+import android.annotation.SuppressLint
 import android.content.Context
 import android.content.pm.PackageManager
 import android.media.AudioAttributes
@@ -89,6 +90,7 @@ internal object PhoneSound {
     fun allowed(context: Context): Boolean =
         context.checkSelfPermission(Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED
 
+    @SuppressLint("MissingPermission") // [allowed] checks it, where lint doesn't look.
     fun open(context: Context, link: HelperLink): AudioSource {
         link.connect(Channel.Audio)?.let { wire ->
             try {

@@ -1,5 +1,6 @@
 package com.yrfns.farhand.helper
 
+import android.annotation.SuppressLint
 import android.media.AudioRecord
 import android.media.MediaRecorder
 import android.os.Looper
@@ -85,6 +86,8 @@ object HelperMain {
     private const val USER_RANGE = 100_000
 
     /** All that the phone plays. Android plays it here instead of on the phone meanwhile. */
+    // ADB's shell holds the rights for this source, which lint only knows for ordinary apps.
+    @SuppressLint("MissingPermission", "WrongConstant")
     private fun record(): AudioRecord = AudioRecord.Builder()
         .setContext(ShellContext)
         .setAudioSource(MediaRecorder.AudioSource.REMOTE_SUBMIX)
