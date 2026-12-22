@@ -13,6 +13,7 @@ import android.content.AttributionSource
 import android.content.Context
 import android.content.ContextWrapper
 import android.content.pm.ApplicationInfo
+import android.os.Build
 import android.os.Process
 
 /**
@@ -33,9 +34,14 @@ internal object ShellContext : ContextWrapper(Fake.systemContext()) {
 
     override fun getSystemService(name: String): Any? {
         val service = super.getSystemService(name) ?: return null
-        // These two hand on the context they were made with, which would name another package.
-        if (name == Context.CLIPBOARD_SERVICE || name == Context.ACTIVITY_SERVICE) {
-            service.javaClass.getDeclaredField("mContext").apply { isAccessible = true }.set(service, this)
+        // These hand on the context they were made with, which would name another package. The last
+        // is Samsung's own, which its clipboard asks for.
+        if (name == Context.CLIPBOARD_SERVICE || name == Context.ACTIVITY_SERVICE || name == "semclipboard") {
+            try {
+                service.javaClass.getDeclaredField("mContext").apply { isAccessible = true }.set(service, this)
+            } catch (e: ReflectiveOperationException) {
+                println("$name keeps its own context: $e")
+            }
         }
         return service
     }
@@ -65,7 +71,8 @@ private object Fake {
         threadClass.getDeclaredMethod("getSystemContext").invoke(thread) as Context
 
     fun finish() {
-        optional("app info") {
+        // On Onyx readers this breaks the mirror.
+        if (!Build.BRAND.equals("ONYX", ignoreCase = true)) optional("app info") {
             val type = Class.forName("android.app.ActivityThread\$AppBindData")
             val data = type.getDeclaredConstructor().apply { isAccessible = true }.newInstance()
             set(type, data, "appInfo", ApplicationInfo().apply { packageName = ShellContext.PACKAGE })
@@ -84,9 +91,9 @@ private object Fake {
     private fun optional(what: String, work: () -> Unit) {
         try {
             work()
-        } catch (e: ReflectiveOperationException) {
+        } catch (e: Exception) {
             println("no $what: $e")
-        } catch (e: RuntimeException) {
+        } catch (e: LinkageError) {
             println("no $what: $e")
         }
     }

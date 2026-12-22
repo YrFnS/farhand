@@ -9,6 +9,7 @@ import com.yrfns.farhand.core.EncodedSound
 import com.yrfns.farhand.core.VideoParams
 import com.yrfns.farhand.core.VideoRequest
 import com.yrfns.farhand.core.VideoSource
+import com.yrfns.farhand.host.HostReport
 import java.io.DataInputStream
 import java.io.DataOutputStream
 import java.io.IOException
@@ -84,11 +85,22 @@ internal object MediaServer {
         try {
             work()
         } catch (e: BackendException) {
-            wire.send(Kind.Refused) {
-                writeByte(e.kind.ordinal)
-                writeText(e.message?.take(1_000))
-            }
+            refuse(wire, e.kind, e.message)
+        } catch (e: RuntimeException) {
+            refuse(wire, BackendException.Kind.Failed, broke(e))
+            throw e
+        } catch (e: LinkageError) {
+            refuse(wire, BackendException.Kind.Failed, broke(e))
+            throw e
         }
+    }
+
+    /** Without the error's own message, which could hold what was typed. */
+    private fun broke(e: Throwable) = "farhand's helper failed on this phone (${HostReport.describe(e)})."
+
+    private fun refuse(wire: Wire, kind: BackendException.Kind, why: String?) = wire.send(Kind.Refused) {
+        writeByte(kind.ordinal)
+        writeText(why?.take(1_000))
     }
 }
 

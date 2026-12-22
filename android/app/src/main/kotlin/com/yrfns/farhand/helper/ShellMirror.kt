@@ -12,9 +12,11 @@ import android.hardware.display.DisplayManager
 import android.hardware.display.VirtualDisplay
 import android.os.IBinder
 import android.view.Surface
+import com.yrfns.farhand.core.BackendException
 import com.yrfns.farhand.host.Geometry
 import com.yrfns.farhand.host.Mirror
 import com.yrfns.farhand.host.Size
+import java.lang.reflect.InvocationTargetException
 
 /** The main screen, as ADB's rights show it: nobody is asked, and the lock screen is no end. */
 internal class ShellMirror : Mirror {
@@ -40,10 +42,18 @@ internal class ShellMirror : Mirror {
             try {
                 token = SurfaceDisplay.show(surface, size)
             } catch (older: ReflectiveOperationException) {
-                older.addSuppressed(e)
-                throw IllegalStateException("this Android has no way to mirror the screen", older)
+                // Another encoder wouldn't change it. The app goes on with Android's own sharing.
+                throw BackendException(
+                    BackendException.Kind.Unsupported,
+                    "The helper can't show this phone's screen (${why(e)}; ${why(older)}).",
+                )
             }
         }
+    }
+
+    private fun why(e: ReflectiveOperationException): String {
+        val cause = (e as? InvocationTargetException)?.targetException ?: e
+        return "${cause.javaClass.simpleName}: ${cause.message}"
     }
 
     /** Nothing ends this but the helper itself. */

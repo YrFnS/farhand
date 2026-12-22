@@ -4,6 +4,7 @@ import android.media.AudioRecord
 import android.media.MediaRecorder
 import android.os.Looper
 import android.os.Process
+import com.yrfns.farhand.host.HostReport
 import com.yrfns.farhand.host.ScreenEncoder
 import com.yrfns.farhand.host.SoundEncoder
 import java.io.File
@@ -28,6 +29,7 @@ object HelperMain {
         }
         Looper.prepareMainLooper()
         ShellContext.prepare()
+        HostReport.echo = ::println
         val clipboard = ShellClipboard()
         val token = Handshake.newToken()
         val server = HelperServer(token, uid, ::println) { channel, wire ->
@@ -37,7 +39,14 @@ object HelperMain {
                     exitProcess(0)
                 }
                 Channel.Input -> ShellHand(clipboard).serve(wire)
-                Channel.Video -> MediaServer.video(wire) { ScreenEncoder(it, ShellMirror()) }
+                Channel.Video -> {
+                    // Some phones' encoders hang on a thread without one.
+                    Looper.prepare()
+                    MediaServer.video(wire) {
+                        ShellHand.wake()
+                        ScreenEncoder(it, ShellMirror())
+                    }
+                }
                 Channel.Audio -> MediaServer.audio(wire) { SoundEncoder(record()) }
             }
         }

@@ -32,6 +32,9 @@ internal class PhoneInput(private val context: Context, private val link: Helper
     private val lock = Any()
     private var hand: Hand? = null
     private var closed = false
+
+    /** When the helper may be tried again after it didn't give a hand. Each try takes a while. */
+    private var helperAt = 0L
     private val mouse = MouseHand(::ready, { screen.geometry().size }, SystemClock::uptimeMillis) { millis, job ->
         handler.postDelayed({ quietly { act(job) } }, millis)
     }
@@ -60,15 +63,17 @@ internal class PhoneInput(private val context: Context, private val link: Helper
     override fun text(text: String) = act { if (!typist.commit(text)) ready().text(text) }
 
     override fun system(key: SystemKey) = when (key) {
-        SystemKey.VolumeUp -> turn(AudioManager.ADJUST_RAISE)
-        SystemKey.VolumeDown -> turn(AudioManager.ADJUST_LOWER)
-        SystemKey.Mute -> turn(AudioManager.ADJUST_TOGGLE_MUTE)
+        SystemKey.VolumeUp -> turn(key, AudioManager.ADJUST_RAISE)
+        SystemKey.VolumeDown -> turn(key, AudioManager.ADJUST_LOWER)
+        SystemKey.Mute -> turn(key, AudioManager.ADJUST_TOGGLE_MUTE)
         SystemKey.Back, SystemKey.Home, SystemKey.Recents, SystemKey.Notifications, SystemKey.QuickSettings,
         SystemKey.Power, SystemKey.Wake, SystemKey.Lock, SystemKey.SecureAttention,
         -> act { ready().system(key) }
     }
 
-    private fun turn(direction: Int) {
+    /** Android 17 ignores an app in the background here and doesn't say so, but not the helper's key. */
+    private fun turn(key: SystemKey, direction: Int) {
+        if (synchronized(lock) { hand is HelperHand }) return act { ready().system(key) }
         try {
             val playing = AudioManager.USE_DEFAULT_STREAM_TYPE
             sound.adjustSuggestedStreamVolume(direction, playing, AudioManager.FLAG_SHOW_UI)
@@ -116,10 +121,17 @@ internal class PhoneInput(private val context: Context, private val link: Helper
     private fun choose() {
         val now = hand
         if (now != null && now is HelperHand == link.alive) return
-        val better = HelperHand.open(link)
+        val better = helper()
         if (better == null && now is GestureHand) return
         drop()
         hand = better ?: if (TouchService.running != null) GestureHand(context) else throw noHand()
+    }
+
+    private fun helper(): HelperHand? {
+        if (!link.alive || SystemClock.uptimeMillis() < helperAt) return null
+        val found = HelperHand.open(link)
+        if (found == null) helperAt = SystemClock.uptimeMillis() + HELPER_AGAIN_MILLIS
+        return found
     }
 
     /** The numbers come from another device, and Android ends an app that touches at "not a number". */
@@ -146,5 +158,6 @@ internal class PhoneInput(private val context: Context, private val link: Helper
     private companion object {
         /** In one event. */
         const val MOST_NOTCHES = 40f
+        const val HELPER_AGAIN_MILLIS = 5_000L
     }
 }
