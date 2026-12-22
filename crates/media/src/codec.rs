@@ -10,6 +10,8 @@ use crate::annexb;
 use crate::choice::{Choice, Feed};
 use crate::ff::{AvFrame, BufferRef, Context, Packet, check, non_null};
 
+const MOST_THREADS: usize = 8;
+
 pub(crate) struct Coded {
     pub key: bool,
     /// The number that the picture went in with.
@@ -65,6 +67,13 @@ impl OpenCodec {
         };
         raw.gop_size = choice.key_every;
         raw.max_b_frames = 0;
+        if choice.name == "libx264" {
+            // Each thread takes a slice of the picture, and phones' decoders
+            // slow down with many slices. To libx265 the same number means
+            // whole pictures at once, which would hold them back.
+            let threads = std::thread::available_parallelism().map_or(1, |n| n.get());
+            raw.thread_count = threads.min(MOST_THREADS) as c_int;
+        }
         raw.flags |= ff::AV_CODEC_FLAG_LOW_DELAY as c_int;
         raw.color_range = ff::AVColorRange::AVCOL_RANGE_MPEG;
         raw.colorspace = ff::AVColorSpace::AVCOL_SPC_BT709;

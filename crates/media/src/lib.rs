@@ -1,5 +1,5 @@
 //! Encoding, decoding and sound on Windows and Linux, over the FFmpeg
-//! libraries (6.1, 7, 8). Android has codecs of its own and doesn't use this.
+//! libraries (6.1 to 9). Android has codecs of its own and doesn't use this.
 //!
 //! # What has to be installed
 //!
@@ -8,15 +8,16 @@
 //! graphics card's driver.
 //!
 //! - **Arch**: `pacman -S ffmpeg clang pkgconf`. For the graphics card's
-//!   encoder, `mesa` (AMD), `intel-media-driver`
-//!   (Intel) or `nvidia-utils` (NVIDIA).
+//!   encoder, `mesa` (AMD), `intel-media-driver` (Intel) or `nvidia-utils`
+//!   (NVIDIA).
 //! - **Ubuntu**: `apt install libavcodec-dev libavfilter-dev libswscale-dev
 //!   clang pkg-config`.
-//! - **Windows**: a *shared* build of FFmpeg 8 with its `include` and `lib`
-//!   folders, such as Gyan Doshi's `ffmpeg-release-full-shared`, with
-//!   `FFMPEG_DIR` naming the folder that holds them. LLVM for libclang, and
-//!   the C++ build tools of Visual Studio. The DLLs in the build's `bin`
-//!   folder have to be on `PATH`, or next to farhand's exe.
+//! - **Windows**: a *shared* build of FFmpeg 8 or newer with its `include`
+//!   and `lib` folders, such as Gyan Doshi's `ffmpeg-release-full-shared`,
+//!   with `FFMPEG_DIR` naming the folder that holds them. AMD's encoder can't
+//!   make key frames when asked in older ones. LLVM for libclang, and the C++
+//!   build tools of Visual Studio. The DLLs in the build's `bin` folder have
+//!   to be on `PATH`, or next to farhand's exe.
 //!
 //! `cargo run --release -p farhand-media --example check_media` then shows
 //! which encoders and decoders work and how fast they are.
