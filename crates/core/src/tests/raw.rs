@@ -80,6 +80,15 @@ impl Caller {
         self.endpoint.connect(self.host.clone(), alpn).await.ok()
     }
 
+    /// Calls a device at an address where it may not be.
+    pub(super) async fn call_at(&self, id: DeviceId, at: SocketAddr) -> Option<Connection> {
+        let address = endpoint::address(id, [at], &crate::RelayMode::Off).unwrap();
+        self.endpoint
+            .connect(address, farhand_proto::ALPN_SESSION)
+            .await
+            .ok()
+    }
+
     /// Goes through the door properly.
     pub(super) async fn enter(&self) -> Control {
         let conn = self.call(farhand_proto::ALPN_SESSION).await;

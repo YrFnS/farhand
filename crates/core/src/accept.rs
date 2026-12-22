@@ -21,7 +21,7 @@ const HANDSHAKES: usize = 16;
 /// With fewer places left than this, a caller first has to show that it
 /// really is at the address it says.
 const GETTING_FULL: usize = 8;
-const HANDSHAKE_TIME: Duration = Duration::from_secs(5);
+const HANDSHAKE_TIME: Duration = Duration::from_secs(if cfg!(test) { 2 } else { 5 });
 
 pub(crate) async fn run(shared: Arc<Shared>) {
     let strikes = Arc::new(Mutex::new(Strikes::default()));
@@ -46,6 +46,10 @@ pub(crate) async fn run(shared: Arc<Shared>) {
             incoming.refuse();
             continue;
         };
+        // Anyone can write any address on a first packet. A failure counts
+        // only against one that proved to be there, or a stranger could keep
+        // a paired device out by knocking in its name.
+        let proven = incoming.remote_addr_validated();
         let (task, strikes) = (Arc::clone(&shared), Arc::clone(&strikes));
         shared.spawn(async move {
             let conn = tokio::select! {
@@ -64,7 +68,8 @@ pub(crate) async fn run(shared: Arc<Shared>) {
                         strike();
                     }
                 }
-                None => strike(),
+                None if proven => strike(),
+                None => {}
             }
         });
     }
