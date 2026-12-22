@@ -75,13 +75,13 @@ fn no_answer_is_missed_when_it_comes_at_once() {
     host.system.video.every_us.store(0, Ordering::Relaxed);
     host.system.video.bytes.store(100, Ordering::Relaxed);
     let (looking, view) = viewer.look_at(&host);
+    // With one picture at a time no later answer makes up for a lost one.
+    host.change(|settings| settings.frames_in_flight = 1);
     looking.start_video(request()).unwrap();
-    view.wait_pictures(10_000);
+    view.wait_pictures(4_000);
     let streams = view.log.all();
     let streams = streams.iter().filter(|s| matches!(s, Seen::Video(_)));
-    // A busy machine may stand still for half a second once. Lost answers
-    // did so every few thousand pictures.
-    assert!(streams.count() <= 2, "it took answers for lost");
+    assert_eq!(streams.count(), 1, "it took an answer for lost");
 }
 
 #[test]
