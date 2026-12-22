@@ -1,6 +1,7 @@
 [workspace]
 resolver = "3"
 members = [
+    "crates/android",
     "crates/core",
     "crates/linux",
     "crates/media",
@@ -43,11 +44,16 @@ getrandom = "0.4"
 if-addrs = "0.15"
 # QUIC between public keys, over the home network, VPNs or a relay.
 iroh = { version = "1.7", default-features = false, features = ["portmapper", "tls-ring-ml-kem"] }
+# Kotlin and Rust calling each other. 0.22 checks exceptions and frames itself.
+jni = "0.22"
 # Finds devices on the home network. It speaks standard mDNS on every
 # interface and falls silent once it has asked, which spares phones' batteries.
 mdns-sd = { version = "0.23", default-features = false, features = ["async"] }
 # Linux: memory shared with the desktop, for screens without a graphics card.
 memmap2 = "0.9.12"
+# iroh asks Android for the DNS servers through this. It has to be the same
+# copy that iroh uses.
+ndk-context = "0.1"
 # iroh's QUIC, for its congestion controller, which ours is built on.
 noq-proto = { version = "1.7", default-features = false }
 # Linux: what the PC plays.
@@ -56,6 +62,10 @@ pipewire = "0.10.1"
 png = "0.18"
 # The wire format: small, and the same bytes on every device.
 postcard = { version = "1.2", default-features = false, features = ["use-std"] }
+# Draws the pairing code.
+qrcode = { version = "0.15", default-features = false, features = ["std"] }
+# Reads the pairing code from the camera, without a picture library.
+rqrr = { version = "0.11", default-features = false }
 # Linux: the system calls std has no names for, without unsafe.
 rustix = { version = "1.1.6", features = ["event", "fs", "pipe", "time"] }
 serde = { version = "1.0", features = ["derive"] }

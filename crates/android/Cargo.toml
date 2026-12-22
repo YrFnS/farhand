@@ -1,0 +1,33 @@
+[package]
+name = "farhand-android"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+publish.workspace = true
+
+[lib]
+name = "farhand_android"
+# The app loads the cdylib. The JVM checks in tests/ link the rlib.
+crate-type = ["cdylib", "rlib"]
+
+[lints]
+workspace = true
+
+[dependencies]
+farhand-core.workspace = true
+farhand-platform.workspace = true
+farhand-proto.workspace = true
+jni.workspace = true
+qrcode.workspace = true
+rqrr.workspace = true
+thiserror.workspace = true
+
+[target.'cfg(target_os = "android")'.dependencies]
+ndk-context.workspace = true
+
+# Not an example: the only way to build a second cdylib. It is the library
+# with the checks' own functions added. See tests/run.sh.
+[[example]]
+name = "farhand_jvm_checks"
+path = "tests/jvm/lib.rs"
+crate-type = ["cdylib"]

@@ -52,5 +52,15 @@ internal external fun viewerSystem(viewer: Long, key: Int)
 internal external fun viewerReleaseAll(viewer: Long)
 internal external fun viewerClose(viewer: Long)
 
+internal external fun clipboardChanged(watch: Long, content: ClipboardContent)
+
 internal external fun qrRead(luma: ByteArray, width: Int, height: Int, stride: Int): String?
 internal external fun qrDraw(text: String): Array<BooleanArray>
+
+/**
+ * The core's side of [Clipboard.watch]. Calls that come after the core has
+ * stopped listening do nothing.
+ */
+internal class ClipboardWatch(private val watch: Long) : OnClipboard {
+    override fun changed(content: ClipboardContent) = clipboardChanged(watch, content)
+}

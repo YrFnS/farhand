@@ -33,6 +33,7 @@ class Node private constructor(private val handle: Long) : AutoCloseable {
         nodeSendFiles(handle, device, paths.toTypedArray())
     fun cancelTransfer(transfer: Long) = nodeCancelTransfer(handle, transfer)
 
+    /** `events` may be called before this returns. */
     fun connect(device: String, events: ViewerEvents): Viewer =
         Viewer(nodeConnect(handle, device, events))
 
