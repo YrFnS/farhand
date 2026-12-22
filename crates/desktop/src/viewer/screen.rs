@@ -87,7 +87,7 @@ impl Screen {
                     }
                 }
             },
-            move |why| app::post(move |app| app.viewers.painter_failed(id, why)),
+            move |why| app::post(move |app| app.viewers.painter_failed(id, &why)),
         )?;
         let mut screen = Self {
             painter,
@@ -144,6 +144,15 @@ impl Screen {
             window: (size.width, size.height),
             picture: self.view.drawn(),
         });
+    }
+
+    /// The graphics card failed. The picture goes on without it, unless that
+    /// is what failed.
+    pub fn fall_back(&mut self, why: &str) -> Result<(), String> {
+        if self.painter.is_soft() {
+            return Err(why.to_owned());
+        }
+        self.painter.fall_back(&self.window, why)
     }
 
     pub fn refresh(&self) {

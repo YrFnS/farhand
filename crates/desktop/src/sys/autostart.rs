@@ -119,6 +119,10 @@ mod here {
     const RUN: &str = r"Software\Microsoft\Windows\CurrentVersion\Run";
     const NAME: &str = "farhand";
 
+    fn odd(error: impl std::fmt::Display) -> String {
+        format!("Windows didn't take the change: {error}")
+    }
+
     pub fn is_on() -> bool {
         CURRENT_USER
             .options()
@@ -129,8 +133,6 @@ mod here {
 
     /// Something the person has to know, if there is.
     pub fn set(on: bool) -> Result<Option<String>, String> {
-        let odd =
-            |error: windows_registry::Error| format!("Windows didn't take the change: {error}");
         let key = CURRENT_USER.create(RUN).map_err(odd)?;
         if on {
             let program = std::env::current_exe()

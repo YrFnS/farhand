@@ -48,6 +48,17 @@ pub struct Gpu {
     lost: Arc<Mutex<Option<String>>>,
 }
 
+/// Keeps the first, which is the cause of the rest.
+fn note(lost: &Mutex<Option<String>>, why: String) {
+    lost.lock()
+        .unwrap_or_else(PoisonError::into_inner)
+        .get_or_insert(why);
+}
+
+fn trouble(lost: &Mutex<Option<String>>) -> Option<String> {
+    lost.lock().unwrap_or_else(PoisonError::into_inner).clone()
+}
+
 impl Gpu {
     /// On the window's thread. After that it works on any one thread.
     pub fn new(window: &Arc<Window>) -> Result<Self, String> {
@@ -63,7 +74,12 @@ impl Gpu {
         let lost = Arc::new(Mutex::new(None));
         device.set_device_lost_callback({
             let lost = Arc::clone(&lost);
-            move |_, why| *lost.lock().unwrap_or_else(PoisonError::into_inner) = Some(why)
+            move |_, why| note(&lost, why)
+        });
+        // Without this an error in a driver would end the whole app.
+        device.on_uncaptured_error({
+            let lost = Arc::clone(&lost);
+            Arc::new(move |error| note(&lost, error.to_string()))
         });
 
         let config = configuration(&surface, &adapter)?;
@@ -80,6 +96,9 @@ impl Gpu {
             mapped_at_creation: false,
         });
         let info = adapter.get_info();
+        if let Some(why) = trouble(&lost) {
+            return Err(format!("{}: {why}", info.name));
+        }
         Ok(Self {
             name: format!(
                 "{} ({:?}, {:?})",
@@ -299,13 +318,8 @@ impl Gpu {
         place: Place,
         layer: &Mutex<Layer>,
     ) -> Result<bool, String> {
-        if let Some(why) = self
-            .lost
-            .lock()
-            .unwrap_or_else(PoisonError::into_inner)
-            .take()
-        {
-            return Err(format!("The graphics card stopped answering: {why}"));
+        if let Some(why) = trouble(&self.lost) {
+            return Err(why);
         }
         if let Some(frame) = frame {
             self.upload(frame)?;

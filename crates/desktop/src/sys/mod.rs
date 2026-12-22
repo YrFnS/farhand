@@ -15,3 +15,5 @@ pub mod hyprland;
 pub mod keyboard;
 #[cfg(any(windows, test))]
 pub mod shortcut;
+#[cfg(target_os = "linux")]
+pub mod signals;

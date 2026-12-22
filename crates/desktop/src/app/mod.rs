@@ -159,6 +159,8 @@ pub fn run(instance: Instance, background: bool, demo: bool) -> Result<(), Strin
             }
         }));
     }
+    #[cfg(target_os = "linux")]
+    crate::sys::signals::listen(quit);
     let mut app = App {
         net,
         prefs,

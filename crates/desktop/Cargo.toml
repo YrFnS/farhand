@@ -67,6 +67,8 @@ wgpu = { version = "31.0", default-features = false, features = [
 winit = { version = "0.30", default-features = false }
 
 [target.'cfg(target_os = "linux")'.dependencies]
+# Ends properly when systemd or a terminal says so, without unsafe code.
+signal-hook = { version = "0.4", default-features = false, features = ["iterator"] }
 # Asks the compositor to let a viewer have the shortcuts, on winit's own
 # connection.
 wayland-client = { version = "0.31", features = ["system"] }

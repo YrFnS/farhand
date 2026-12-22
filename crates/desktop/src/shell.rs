@@ -17,7 +17,7 @@ use winit::window::{WindowAttributes, WindowId};
 
 use crate::app;
 
-/// Compositors match rules on these names, so they don't change.
+/// What a window is for.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Role {
     Main,
@@ -26,7 +26,9 @@ pub enum Role {
     Viewer,
 }
 
+#[cfg(target_os = "linux")]
 impl Role {
+    /// Compositors match rules on these names, so they don't change.
     pub fn app_id(self) -> &'static str {
         match self {
             Self::Main => "farhand",

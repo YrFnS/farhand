@@ -13,7 +13,8 @@ use windows::Win32::Foundation::{LPARAM, LRESULT, WPARAM};
 use windows::Win32::System::LibraryLoader::GetModuleHandleW;
 use windows::Win32::System::Threading::GetCurrentThreadId;
 use windows::Win32::UI::Input::KeyboardAndMouse::{
-    GetAsyncKeyState, HOT_KEY_MODIFIERS, MOD_NOREPEAT, RegisterHotKey, UnregisterHotKey, VK_CONTROL,
+    GetAsyncKeyState, HOT_KEY_MODIFIERS, MOD_NOREPEAT, RegisterHotKey, UnregisterHotKey,
+    VIRTUAL_KEY, VK_CONTROL, VK_LWIN, VK_MENU, VK_RWIN, VK_SHIFT,
 };
 use windows::Win32::UI::WindowsAndMessaging::{
     CallNextHookEx, GetMessageW, HHOOK, KBDLLHOOKSTRUCT, LLKHF_ALTDOWN, LLKHF_UP, MSG, PM_NOREMOVE,
@@ -27,6 +28,7 @@ use crate::app;
 const HOOK_ON: u32 = WM_APP + 1;
 const HOOK_OFF: u32 = WM_APP + 2;
 const STOP_KEY: u32 = WM_APP + 3;
+const STOP_NOW: u32 = WM_APP + 4;
 /// Any number: this thread has one hot key.
 const ID: i32 = 1;
 
@@ -99,7 +101,7 @@ fn wait(on_stop: &OnStop) {
     // SAFETY: `message` is a valid place to write one.
     while unsafe { GetMessageW(&mut message, None, 0, 0) }.0 > 0 {
         match message.message {
-            WM_HOTKEY => on_stop(),
+            WM_HOTKEY | STOP_NOW => on_stop(),
             STOP_KEY => register(),
             HOOK_ON if hook.is_none() => hook = install(),
             HOOK_OFF => {
@@ -154,6 +156,22 @@ unsafe extern "system" fn on_key(code: i32, wide: WPARAM, long: LPARAM) -> LRESU
     unsafe { CallNextHookEx(None, code, wide, long) }
 }
 
+/// Which modifiers are down now, as `RegisterHotKey` counts them.
+/// `win` is for when a viewer has that key, which hides it from the system.
+fn held(alt: bool, win: bool) -> u32 {
+    let down = |key: VIRTUAL_KEY| {
+        // SAFETY: no conditions.
+        unsafe { GetAsyncKeyState(i32::from(key.0)) < 0 }
+    };
+    let win = win || down(VK_LWIN) || down(VK_RWIN);
+    let when = |is: bool, bit: u32| if is { bit } else { 0 };
+    // The flag is missing while Ctrl is down too.
+    when(alt || down(VK_MENU), shortcut::ALT)
+        | when(down(VK_CONTROL), shortcut::CONTROL)
+        | when(down(VK_SHIFT), shortcut::SHIFT)
+        | when(win, shortcut::WIN)
+}
+
 /// Whether the key goes to the viewer and to nobody else.
 fn take(event: &KBDLLHOOKSTRUCT) -> bool {
     let up = event.flags.contains(LLKHF_UP);
@@ -166,9 +184,20 @@ fn take(event: &KBDLLHOOKSTRUCT) -> bool {
             // Held down: it is over there already.
             return None;
         }
-        // SAFETY: no conditions.
-        let control = unsafe { GetAsyncKeyState(i32::from(VK_CONTROL.0)) } < 0;
-        let alt = event.flags.contains(LLKHF_ALTDOWN);
+        let held = held(
+            event.flags.contains(LLKHF_ALTDOWN),
+            taken
+                .iter()
+                .any(|(_, key)| matches!(*key, Key::META_LEFT | Key::META_RIGHT)),
+        );
+        let stop = *WANTED.lock().unwrap_or_else(PoisonError::into_inner);
+        if shortcut::is_stop(stop, event.vkCode, held) {
+            // Wine makes no hot key of what a hook has seen. Stopping twice
+            // does no harm.
+            tell(STOP_NOW);
+            return None;
+        }
+        let (alt, control) = (held & shortcut::ALT != 0, held & shortcut::CONTROL != 0);
         let key = shortcut::system_key(event.vkCode, alt, control)?;
         taken.push((event.vkCode, key));
         Some(key)

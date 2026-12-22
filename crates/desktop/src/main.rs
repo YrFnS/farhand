@@ -1,6 +1,13 @@
 //! farhand for Windows and Linux: the windows, the tray, the command line,
 //! and the only place where the core meets a PC's own parts.
 #![cfg_attr(all(windows, not(debug_assertions)), windows_subsystem = "windows")]
+#![cfg_attr(
+    windows,
+    allow(
+        clippy::missing_const_for_thread_local,
+        reason = "on this target it also reports the ones that are const"
+    )
+)]
 
 mod app;
 mod backend;
@@ -33,6 +40,7 @@ mod windows_made {
 }
 use windows_made::*;
 
+use std::io::Write;
 use std::process::ExitCode;
 
 use cli::Command;
@@ -48,7 +56,8 @@ fn main() -> ExitCode {
     match cli::parse(&args, &folder).and_then(run) {
         Ok(text) => {
             if !text.is_empty() {
-                println!("{}", text.trim_end());
+                // Whoever reads this may have stopped listening.
+                let _ = writeln!(std::io::stdout(), "{}", text.trim_end());
             }
             ExitCode::SUCCESS
         }

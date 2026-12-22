@@ -99,9 +99,14 @@ impl Viewers {
         }
     }
 
-    pub fn painter_failed(&mut self, id: WindowId, why: String) {
-        self.close(id);
-        app::say(format!("The viewer closed. {why}"), true);
+    pub fn painter_failed(&mut self, id: WindowId, why: &str) {
+        let Some(screen) = self.open.get_mut(&id) else {
+            return;
+        };
+        if let Err(why) = screen.fall_back(why) {
+            self.close(id);
+            app::say(format!("The viewer closed. {why}"), true);
+        }
     }
 
     /// Which want to connect again now, and whether any still counts down.

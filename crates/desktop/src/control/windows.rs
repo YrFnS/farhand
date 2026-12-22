@@ -1,6 +1,7 @@
 use std::cell::RefCell;
 use std::io;
 use std::os::windows::ffi::OsStrExt;
+use std::sync::Arc;
 use std::thread;
 
 use interprocess::os::windows::named_pipe::{
@@ -37,6 +38,11 @@ impl Instance {
     /// `None` when another farhand already runs.
     pub fn claim() -> Result<Option<Self>, String> {
         let odd = |error: io::Error| format!("farhand's own channel can't be opened: {error}");
+        // Making the pipe fails too when there is one, but Wine lets two
+        // programs make it.
+        if DuplexPipeStream::<pipe_mode::Bytes>::connect_by_path(path()).is_ok() {
+            return Ok(None);
+        }
         // Full access for the account that made it, and an entry for nobody
         // else. Callers over the network are refused by default.
         let owner_only =
@@ -61,11 +67,15 @@ impl Instance {
         let Some(pipe) = self.pipe.take() else {
             return Ok(());
         };
+        let handler = Arc::new(handler);
         thread::Builder::new()
             .name("farhand-control".into())
             .spawn(move || {
                 for stream in pipe.incoming().flatten() {
-                    serve(&stream, &handler);
+                    // Pipes have no time limit, so a caller that says nothing
+                    // gets a thread of its own to wait on.
+                    let handler = Arc::clone(&handler);
+                    let _ = thread::Builder::new().spawn(move || serve(&stream, &handler));
                 }
             })?;
         Ok(())

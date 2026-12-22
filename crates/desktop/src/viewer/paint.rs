@@ -105,16 +105,24 @@ impl Canvas {
     }
 }
 
+/// Said in the numbers over the picture.
+const SOFT: &str = "Drawn by the processor";
+
 enum Brush {
     Gpu(Box<Gpu>),
     Soft(Box<Soft>),
 }
+
+type OnShown = Arc<dyn Fn(u64) + Send + Sync>;
+type OnTrouble = Arc<dyn Fn(String) + Send + Sync>;
 
 /// Stops the thread when it is dropped, before the window goes.
 pub struct Painter {
     pub canvas: Canvas,
     thread: Option<JoinHandle<()>>,
     pub with: String,
+    on_shown: OnShown,
+    on_trouble: OnTrouble,
 }
 
 impl Painter {
@@ -122,44 +130,62 @@ impl Painter {
     /// the painter's thread, and `on_trouble` why it had to stop.
     pub fn start(
         window: &Arc<Window>,
-        on_shown: impl Fn(u64) + Send + 'static,
-        on_trouble: impl FnOnce(String) + Send + 'static,
+        on_shown: impl Fn(u64) + Send + Sync + 'static,
+        on_trouble: impl Fn(String) + Send + Sync + 'static,
     ) -> Result<Self, String> {
         let shared = Arc::new(Shared {
             next: Mutex::default(),
             wake: Condvar::new(),
             layer: Mutex::default(),
         });
-        let (brush, with) = match Gpu::new(window) {
-            Ok(gpu) => {
-                let with = gpu.name.clone();
-                (Brush::Gpu(Box::new(gpu)), with)
-            }
-            Err(why) => {
-                eprintln!("farhand: pictures are drawn without a graphics card: {why}");
-                let soft = Soft::new(window)?;
-                (Brush::Soft(Box::new(soft)), "Drawn by the processor".into())
-            }
+        let mut painter = Self {
+            canvas: Canvas(shared),
+            thread: None,
+            with: String::new(),
+            on_shown: Arc::new(on_shown),
+            on_trouble: Arc::new(on_trouble),
         };
-        let canvas = Canvas(Arc::clone(&shared));
+        match Gpu::new(window) {
+            Ok(gpu) => {
+                painter.with = gpu.name.clone();
+                painter.run(Brush::Gpu(Box::new(gpu)))?;
+            }
+            Err(why) => painter.fall_back(window, &why)?,
+        }
+        Ok(painter)
+    }
+
+    pub fn is_soft(&self) -> bool {
+        self.with == SOFT
+    }
+
+    /// Goes on without the graphics card.
+    pub fn fall_back(&mut self, window: &Arc<Window>, why: &str) -> Result<(), String> {
+        eprintln!("farhand: pictures are drawn without a graphics card: {why}");
+        self.stop();
+        self.with = SOFT.into();
+        self.run(Brush::Soft(Box::new(Soft::new(window)?)))?;
+        self.canvas.refresh();
+        Ok(())
+    }
+
+    fn run(&mut self, brush: Brush) -> Result<(), String> {
+        let shared = Arc::clone(&self.canvas.0);
+        locked(&shared.next).over = false;
+        let (on_shown, on_trouble) = (Arc::clone(&self.on_shown), Arc::clone(&self.on_trouble));
         let thread = thread::Builder::new()
             .name("farhand-paint".into())
             .spawn(move || {
-                if let Err(why) = paint(&shared, brush, &on_shown) {
+                if let Err(why) = paint(&shared, brush, &*on_shown) {
                     on_trouble(why);
                 }
             })
             .map_err(|error| format!("The picture can't be shown: {error}"))?;
-        Ok(Self {
-            canvas,
-            thread: Some(thread),
-            with,
-        })
+        self.thread = Some(thread);
+        Ok(())
     }
-}
 
-impl Drop for Painter {
-    fn drop(&mut self) {
+    fn stop(&mut self) {
         locked(&self.canvas.0.next).over = true;
         self.canvas.0.wake.notify_one();
         if let Some(thread) = self.thread.take() {
@@ -169,7 +195,13 @@ impl Drop for Painter {
     }
 }
 
-fn paint(shared: &Shared, mut brush: Brush, on_shown: &impl Fn(u64)) -> Result<(), String> {
+impl Drop for Painter {
+    fn drop(&mut self) {
+        self.stop();
+    }
+}
+
+fn paint(shared: &Shared, mut brush: Brush, on_shown: &dyn Fn(u64)) -> Result<(), String> {
     loop {
         let (frame, place, blank) = {
             let mut next = locked(&shared.next);

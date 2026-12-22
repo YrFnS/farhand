@@ -2,7 +2,7 @@
 //! pictures, at the pace and size that were asked for.
 
 use std::sync::mpsc::{Receiver, Sender, channel};
-use std::sync::{Arc, Mutex, PoisonError};
+use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
 use std::thread;
 use std::time::{Duration, Instant};
 
@@ -20,11 +20,24 @@ enum Ask {
     Audio(bool),
 }
 
+/// When each picture left, until it is on the screen, and how long the ones
+/// of this second took.
+#[derive(Default)]
+struct Watch {
+    left: Vec<(u64, Instant)>,
+    took: Vec<u32>,
+}
+
 pub struct DemoViewer {
     id: SessionId,
     demo: Demo,
     asks: Sender<Ask>,
     pointer: Arc<Mutex<(f32, f32)>>,
+    watch: Arc<Mutex<Watch>>,
+}
+
+fn locked<T>(mutex: &Mutex<T>) -> MutexGuard<'_, T> {
+    mutex.lock().unwrap_or_else(PoisonError::into_inner)
 }
 
 fn screens(platform: Platform) -> Vec<Screen> {
@@ -48,6 +61,7 @@ struct Run {
     screens: Vec<Screen>,
     asks: Receiver<Ask>,
     pointer: Arc<Mutex<(f32, f32)>>,
+    watch: Arc<Mutex<Watch>>,
     events: Arc<dyn ViewerEvents>,
 }
 
@@ -60,7 +74,9 @@ impl DemoViewer {
     ) -> Self {
         let (send, asks) = channel();
         let pointer = Arc::new(Mutex::new((0.5, 0.5)));
+        let watch = Arc::new(Mutex::new(Watch::default()));
         let run = Run {
+            watch: Arc::clone(&watch),
             screens: screens(device.platform),
             asks,
             pointer: Arc::clone(&pointer),
@@ -91,6 +107,7 @@ impl DemoViewer {
             demo,
             asks: send,
             pointer,
+            watch,
         }
     }
 
@@ -105,7 +122,16 @@ impl DemoViewer {
 
     pub fn request_key_frame(&self) {}
 
-    pub fn shown(&self, _seq: u64) {}
+    pub fn shown(&self, seq: u64) {
+        let mut watch = locked(&self.watch);
+        let found = watch.left.iter().position(|(left, _)| *left == seq);
+        if let Some(place) = found {
+            let took = watch.left[place].1.elapsed().as_micros() as u32;
+            watch.took.push(took);
+            // Those before it were skipped.
+            watch.left.drain(..=place);
+        }
+    }
 
     pub fn set_audio(&self, on: bool) {
         let _ = self.asks.send(Ask::Audio(on));
@@ -116,7 +142,7 @@ impl DemoViewer {
             eprintln!("{event:?}");
         }
         if let InputEvent::PointerTo { x, y, .. } = event {
-            *self.pointer.lock().unwrap_or_else(PoisonError::into_inner) = (x, y);
+            *locked(&self.pointer) = (x, y);
         }
     }
 
@@ -187,7 +213,7 @@ impl Run {
             due += Duration::from_secs(1) / u32::from(fps);
             let time = start.elapsed();
             if let Some(params) = video {
-                let pointer = *self.pointer.lock().unwrap_or_else(PoisonError::into_inner);
+                let pointer = *locked(&self.pointer);
                 let bytes = Drawing {
                     seconds: time.as_secs_f32(),
                     pointer,
@@ -203,6 +229,7 @@ impl Run {
                     sent_us: us,
                     len: bytes.len() as u32,
                 };
+                locked(&self.watch).left.push((seq, Instant::now()));
                 seq += 1;
                 self.events.picture(&header, &bytes);
             }
@@ -212,18 +239,33 @@ impl Run {
                 }
             }
             if said.elapsed() > Duration::from_secs(1) {
+                self.tell(said.elapsed().as_secs_f32());
                 said = Instant::now();
-                self.events.stats(&Stats {
-                    fps: f32::from(fps),
-                    kbps: 14_200,
-                    round_trip_us: 1900,
-                    encode_us: 3100,
-                    network_us: 1200,
-                    glass_us: 17_000,
-                    glass_worst_us: 26_000,
-                    relayed: false,
-                });
             }
         }
+    }
+
+    /// The pace and the delay are measured. The rest is made up.
+    fn tell(&self, seconds: f32) {
+        let mut took = std::mem::take(&mut locked(&self.watch).took);
+        took.sort_unstable();
+        let at = |part: usize| took.get(took.len() * part / 20).copied().unwrap_or(0);
+        let stats = Stats {
+            fps: took.len() as f32 / seconds,
+            kbps: 14_200,
+            round_trip_us: 1900,
+            encode_us: 3100,
+            network_us: 1200,
+            glass_us: at(10),
+            glass_worst_us: at(19),
+            relayed: false,
+        };
+        if std::env::var_os("FARHAND_DEMO_STATS").is_some() {
+            eprintln!(
+                "{:.1} shown a second, {} us from packet to screen, {} us at worst",
+                stats.fps, stats.glass_us, stats.glass_worst_us
+            );
+        }
+        self.events.stats(&stats);
     }
 }

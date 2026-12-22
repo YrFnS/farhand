@@ -63,6 +63,12 @@ fn named(word: &str) -> Option<u32> {
     }
 }
 
+/// Whether this press makes the stop key. It has to work in a viewer too, so
+/// nothing may take it on its way.
+pub fn is_stop(stop: (u32, u32), code: u32, held: u32) -> bool {
+    stop == (held, code)
+}
+
 /// The key, when Windows would act on it itself instead of giving it to the
 /// window.
 pub fn system_key(code: u32, alt: bool, control: bool) -> Option<Key> {
@@ -103,6 +109,15 @@ mod tests {
         }
         let usual = crate::prefs::Prefs::default().stop_key;
         assert!(parse(&usual).is_ok());
+    }
+
+    #[test]
+    fn the_stop_key_is_told_from_a_system_key() {
+        let stop = parse("Ctrl+Alt+Shift+Escape").unwrap();
+        assert!(is_stop(stop, 0x1B, CONTROL | ALT | SHIFT));
+        // Without all of them it is the system's, and goes to the viewer.
+        assert!(!is_stop(stop, 0x1B, CONTROL | SHIFT));
+        assert!(!is_stop(stop, 0x09, CONTROL | ALT | SHIFT));
     }
 
     #[test]
