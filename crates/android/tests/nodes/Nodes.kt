@@ -268,8 +268,15 @@ private class Nodes(private val folder: File) {
             }
         }
         goes(phone, tablet, ClipboardContent("نسخة", "<b>نسخة</b>", null))
-        goes(tablet, phone, ClipboardContent(null, null, ByteArray(300_000) { it.toByte() }))
-        ok("clipboard, both ways")
+        // What claims to be a picture and is none stays out, and what comes after it still arrives.
+        val junk = ClipboardContent(null, null, ByteArray(1_000) { it.toByte() })
+        checkNotNull(tablet.copied).changed(junk)
+        Thread.sleep(300)
+        check(phone.copies.isEmpty()) { "a picture that is no PNG was let in" }
+        val signature = byteArrayOf(0x89.toByte(), 0x50, 0x4E, 0x47, 0x0D, 0x0A, 0x1A, 0x0A)
+        val png = signature + ByteArray(300_000) { (it * 7).toByte() }
+        goes(tablet, phone, ClipboardContent(null, null, png))
+        ok("clipboard, both ways, and no picture that isn't one")
     }
 
     private fun file() {
