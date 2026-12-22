@@ -23,6 +23,8 @@ pub(crate) struct Store {
 struct Inner {
     settings: Settings,
     devices: Vec<PairedDevice>,
+    /// Trust was taken away and the disk doesn't know yet.
+    unsaved: bool,
 }
 
 impl Store {
@@ -68,7 +70,11 @@ impl Store {
         let store = Self {
             settings_path,
             devices_path,
-            inner: Mutex::new(Inner { settings, devices }),
+            inner: Mutex::new(Inner {
+                settings,
+                devices,
+                unsaved: false,
+            }),
         };
         Ok((store, notices))
     }
@@ -125,8 +131,17 @@ impl Store {
         })
     }
 
+    /// What is taken counts even when this fails. What is given doesn't.
     pub(crate) fn set_rights(&self, id: DeviceId, rights: Rights) -> Result<()> {
-        self.change_device(id, |device| device.rights = rights)
+        let saved = self.change_device(id, |device| device.rights = rights);
+        if saved.is_err() {
+            self.take_away(|devices| {
+                for device in devices.iter_mut().filter(|device| device.id == id) {
+                    device.rights = both(device.rights, rights);
+                }
+            });
+        }
+        saved
     }
 
     pub(crate) fn rename(&self, id: DeviceId, name: &str) -> Result<()> {
@@ -136,8 +151,10 @@ impl Store {
         self.change_device(id, |device| device.name = clean_name(name))
     }
 
+    /// The device is out even when this fails: a full disk, which it may have
+    /// filled itself, is no reason to keep it.
     pub(crate) fn unpair(&self, id: DeviceId) -> Result<()> {
-        self.change(|_, devices| {
+        let saved = self.change(|_, devices| {
             let before = devices.len();
             devices.retain(|device| device.id != id);
             if devices.len() == before {
@@ -145,7 +162,18 @@ impl Store {
             } else {
                 Ok(())
             }
-        })
+        });
+        if matches!(saved, Err(Error::Storage { .. })) {
+            self.take_away(|devices| devices.retain(|device| device.id != id));
+        }
+        saved
+    }
+
+    /// In memory only. The next change that can be saved saves this too.
+    fn take_away(&self, change: impl FnOnce(&mut Vec<PairedDevice>)) {
+        let mut inner = lock(&self.inner);
+        change(&mut inner.devices);
+        inner.unsaved = true;
     }
 
     /// The device was reached at these addresses just now.
@@ -172,7 +200,7 @@ impl Store {
         })
     }
 
-    /// Saves first, so that what is in memory is always on the disk too.
+    /// Saves first, so that nobody is trusted who isn't on the disk too.
     fn change<T>(
         &self,
         change: impl FnOnce(&Settings, &mut Vec<PairedDevice>) -> Result<T>,
@@ -180,11 +208,33 @@ impl Store {
         let mut inner = lock(&self.inner);
         let mut devices = inner.devices.clone();
         let result = change(&inner.settings, &mut devices)?;
-        if devices != inner.devices {
+        if devices != inner.devices || inner.unsaved {
             write(&self.devices_path, &devices)?;
             inner.devices = devices;
+            inner.unsaved = false;
         }
         Ok(result)
+    }
+}
+
+/// There may be room again by now.
+impl Drop for Store {
+    fn drop(&mut self) {
+        let inner = lock(&self.inner);
+        if inner.unsaved {
+            // Whoever took the trust away was told that it isn't saved.
+            let _ = write(&self.devices_path, &inner.devices);
+        }
+    }
+}
+
+fn both(a: Rights, b: Rights) -> Rights {
+    Rights {
+        view: a.view && b.view,
+        control: a.control && b.control,
+        clipboard: a.clipboard && b.clipboard,
+        files: a.files && b.files,
+        unattended: a.unattended && b.unattended,
     }
 }
 

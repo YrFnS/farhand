@@ -171,12 +171,13 @@ impl Node {
 
     /// Applies to open sessions at once.
     pub fn set_rights(&self, device: DeviceId, rights: Rights) -> Result<()> {
-        self.shared.store.set_rights(device, rights)?;
+        // An error can still have taken something away.
+        let saved = self.shared.store.set_rights(device, rights);
         for session in self.sessions_with(device) {
             session.follow_store(&self.shared.store);
         }
         self.shared.events.send(Event::DevicesChanged);
-        Ok(())
+        saved
     }
 
     pub fn rename(&self, device: DeviceId, name: &str) -> Result<()> {
@@ -185,16 +186,23 @@ impl Node {
         Ok(())
     }
 
-    /// Forgets the device and ends its sessions. It has to pair again.
+    /// Forgets the device and ends its sessions. It has to pair again. When
+    /// that can't be saved it counts until farhand ends, and the error says so.
     pub fn unpair(&self, device: DeviceId) -> Result<()> {
-        self.shared.store.unpair(device)?;
+        let saved = self.shared.store.unpair(device);
+        if matches!(saved, Err(Error::Storage { .. })) {
+            self.shared.events.notice(
+                "The device is out, but that couldn't be saved. Make room on the disk before \
+                 farhand starts again, or it will be back.",
+            );
+        }
         for session in self.sessions_with(device) {
             session.rights.send_replace(Rights::NONE);
             session.end(EndReason::Unpaired);
         }
         self.shared.events.send(Event::DevicesChanged);
         self.shared.events.send(Event::NearbyChanged);
-        Ok(())
+        saved
     }
 
     fn sessions_with(&self, device: DeviceId) -> impl Iterator<Item = Arc<session::Session>> {

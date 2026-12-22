@@ -103,3 +103,38 @@ fn addresses_are_the_newest_few() {
         ["10.0.0.18:1", "10.0.0.20:1", "10.0.0.19:1"]
     );
 }
+
+/// A device may have filled the disk itself. Its owner has to be able to
+/// throw it out all the same.
+#[test]
+fn trust_is_taken_away_also_when_the_disk_takes_nothing() {
+    let dir = tempfile::tempdir().unwrap();
+    let (store, _) = open(dir.path());
+    let other = DeviceId([8; 32]);
+    store.pair(ID, &info("desk")).unwrap();
+    store.pair(other, &info("phone")).unwrap();
+    let watching = Rights {
+        view: true,
+        ..Rights::NONE
+    };
+    store.set_rights(other, watching).unwrap();
+    // A folder in the way, so that nothing can be written.
+    let blocked = dir.path().join("devices.json.new");
+    std::fs::create_dir(&blocked).unwrap();
+
+    let without_view = Rights {
+        view: false,
+        ..Rights::ALL
+    };
+    assert!(store.set_rights(other, without_view).is_err());
+    assert_eq!(store.rights(other), Rights::NONE);
+    assert!(store.unpair(ID).is_err());
+    assert_eq!(store.device(ID), None);
+
+    // It is saved as soon as that works again.
+    std::fs::remove_dir(&blocked).unwrap();
+    drop(store);
+    let (store, _) = open(dir.path());
+    assert_eq!(store.device(ID), None);
+    assert_eq!(store.rights(other), Rights::NONE);
+}
