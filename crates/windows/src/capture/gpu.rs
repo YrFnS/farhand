@@ -3,7 +3,6 @@
 
 use std::ffi::c_void;
 
-use farhand_platform::Result;
 use windows::Win32::Foundation::{E_POINTER, HMODULE};
 use windows::Win32::Graphics::Direct3D::Fxc::D3DCompile;
 use windows::Win32::Graphics::Direct3D::{
@@ -24,7 +23,6 @@ use windows::Win32::Graphics::Dxgi::{IDXGIAdapter, IDXGIDevice};
 use windows::core::{Error, Interface, PCSTR, s};
 
 use super::turn::Row;
-use crate::errors::failed;
 
 const SHADERS: &str = include_str!("shaders.hlsl");
 
@@ -59,11 +57,7 @@ pub enum Drawing<'a> {
 type Windows<T> = windows::core::Result<T>;
 
 impl Gpu {
-    pub fn new(adapter: &IDXGIAdapter) -> Result<Self> {
-        Self::build(adapter).map_err(|e| failed("the graphics card can't be used", &e))
-    }
-
-    fn build(adapter: &IDXGIAdapter) -> Windows<Self> {
+    pub fn new(adapter: &IDXGIAdapter) -> Windows<Self> {
         let (device, context) = device(adapter)?;
         let lock: ID3D11Multithread = device.cast()?;
         // SAFETY: takes a flag. From here on the encoder may use the device

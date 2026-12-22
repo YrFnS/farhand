@@ -95,6 +95,11 @@ impl PipelineSource {
     fn encode(&mut self, frame: Frame) -> Result<Option<EncodedPicture>> {
         let key = self.key_wanted;
         match self.encoder.encode(&frame, key) {
+            // Everything made on that card is useless now, the capture too.
+            #[cfg(windows)]
+            Err(_) if crate::d3d11::is_gone(&frame) => {
+                Err(Error::Lost("the graphics card's driver restarted".into()))
+            }
             // Only the first picture was tried. A later one can be of a kind
             // that the encoder can't read, on another card for instance.
             Err(_) if self.memory == Memory::Any && on_card(&frame) => {

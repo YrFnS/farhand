@@ -56,7 +56,14 @@ impl WindowsCapture {
         let awake = Awake::new();
         let place = screens.find(options.screen)?;
         let (adapter, _) = find(&place.device).map_err(|e| explain(&e))?;
-        let gpu = Gpu::new(&adapter)?;
+        // A card whose driver just restarted may need another try.
+        let gpu = Gpu::new(&adapter).map_err(|e| {
+            if is_gone(&e) {
+                card_gone(&e)
+            } else {
+                failed("the graphics card can't be used", &e)
+            }
+        })?;
         let duplication = Duplication::open(&gpu, &place.device).map_err(|e| explain(&e))?;
         let mut capture = Self::with(screens, options, memory_only, gpu, duplication, awake);
         capture.size = (
