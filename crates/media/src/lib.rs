@@ -1,4 +1,4 @@
-//! Encoding and decoding on Windows and Linux, over the FFmpeg
+//! Encoding, decoding and sound on Windows and Linux, over the FFmpeg
 //! libraries (6.1, 7, 8). Android has codecs of its own and doesn't use this.
 //!
 //! # What has to be installed
@@ -43,6 +43,7 @@ mod pool;
 mod qsv;
 mod rgb;
 mod scale;
+mod sound;
 #[cfg(target_os = "linux")]
 mod vaapi;
 
@@ -59,6 +60,8 @@ mod rgb_tests;
 #[cfg(test)]
 mod scale_tests;
 #[cfg(test)]
+mod sound_tests;
+#[cfg(test)]
 mod testing;
 #[cfg(test)]
 mod video_tests;
@@ -66,3 +69,4 @@ mod video_tests;
 pub use decoder::VideoDecoder;
 pub use encoder::{VideoEncoder, open_encoder, open_encoder_named};
 pub use ff::show_ffmpeg_log;
+pub use sound::{OpusDecoder, OpusSource};
