@@ -7,10 +7,39 @@
 //! of them arrives later through [`Events`] and [`ViewerEvents`].
 #![forbid(unsafe_code)]
 
+mod accept;
+mod addresses;
 mod api;
+mod audio;
+mod clipboard;
+mod clock;
+mod disk;
+mod endpoint;
 mod error;
+mod events;
+mod files;
+mod gate;
+mod identity;
+mod input;
+mod line;
+mod nearby;
 mod node;
+mod pairing;
+mod running;
+mod session;
 mod settings;
+mod settings_check;
+mod shared;
+mod stats;
+mod store;
+mod sync;
+#[cfg(test)]
+mod tests;
+mod transfers;
+mod util;
+mod video;
+mod wanted;
+mod wire;
 
 pub use api::{
     ApprovalId, Direction, Event, Events, NearbyDevice, PairedDevice, PairingOffer, Role,

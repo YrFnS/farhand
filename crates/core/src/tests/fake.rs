@@ -1,0 +1,278 @@
+use std::sync::atomic::{AtomicBool, AtomicU32, AtomicU64, Ordering};
+use std::sync::{Arc, Mutex};
+use std::thread::sleep;
+use std::time::{Duration, Instant};
+
+use farhand_platform::{
+    AudioPacket, AudioSource, Clipboard, EncodedPicture, Error, HostBackend, InputSink,
+    OnClipboard, Result, VideoSource,
+};
+use farhand_proto::{
+    AudioParams, ClipboardContent, Codec, InputEvent, Screen, ScreenId, VideoParams, VideoRequest,
+};
+
+use super::log::Log;
+use crate::util::lock;
+
+/// What happened to the made-up system.
+#[derive(Debug, Clone, PartialEq)]
+pub(super) enum Done {
+    Input(InputEvent),
+    /// A sink was dropped, and with it everything it held.
+    Released,
+    Key,
+    Kbps(u32),
+    Paused(bool),
+    VideoOpened(VideoRequest),
+    VideoClosed,
+    AudioOpened,
+    AudioClosed,
+    ClipboardSet(ClipboardContent),
+}
+
+pub(super) struct FakeSystem {
+    pub log: Arc<Log<Done>>,
+    pub video: Arc<FakeVideo>,
+    pub clipboard: Arc<FakeClipboard>,
+    /// Input gets lost once, as when a desktop switches.
+    pub lose_input: Arc<AtomicBool>,
+}
+
+/// The knobs of the made-up camera.
+pub(super) struct FakeVideo {
+    pub width: AtomicU32,
+    pub bytes: AtomicU32,
+    /// Pictures come this often when there is room, in microseconds.
+    pub every_us: AtomicU64,
+    /// Pictures handed over.
+    pub made: AtomicU64,
+    /// It gets lost, and can't be opened while this is set.
+    pub lost: AtomicBool,
+    pub broken: AtomicBool,
+}
+
+impl FakeSystem {
+    pub(super) fn new() -> Self {
+        let log = Arc::new(Log::new());
+        Self {
+            clipboard: Arc::new(FakeClipboard {
+                on_change: Mutex::new(None),
+                log: Arc::clone(&log),
+            }),
+            video: Arc::new(FakeVideo {
+                width: AtomicU32::new(1920),
+                bytes: AtomicU32::new(5_000),
+                every_us: AtomicU64::new(2_000),
+                made: AtomicU64::new(0),
+                lost: AtomicBool::new(false),
+                broken: AtomicBool::new(false),
+            }),
+            lose_input: Arc::new(AtomicBool::new(false)),
+            log,
+        }
+    }
+
+    pub(super) fn inputs(&self) -> Vec<InputEvent> {
+        self.log
+            .all()
+            .into_iter()
+            .filter_map(|done| match done {
+                Done::Input(event) => Some(event),
+                _ => None,
+            })
+            .collect()
+    }
+}
+
+impl HostBackend for FakeSystem {
+    fn screens(&self) -> Result<Vec<Screen>> {
+        Ok(vec![Screen {
+            id: ScreenId(0),
+            name: "made up".into(),
+            width: self.video.width.load(Ordering::Relaxed),
+            height: 1080,
+            primary: true,
+        }])
+    }
+
+    fn open_video(&self, request: &VideoRequest) -> Result<Box<dyn VideoSource>> {
+        if self.video.broken.load(Ordering::Relaxed) {
+            return Err(Error::NotAllowed("Nobody agreed to it.".into()));
+        }
+        if self.video.lost.load(Ordering::Relaxed) {
+            return Err(Error::Lost("The monitor is off.".into()));
+        }
+        self.log.push(Done::VideoOpened(request.clone()));
+        Ok(Box::new(FakeSource {
+            video: Arc::clone(&self.video),
+            log: Arc::clone(&self.log),
+            key: true,
+            width: self.video.width.load(Ordering::Relaxed),
+        }))
+    }
+
+    fn open_input(&self) -> Result<Box<dyn InputSink>> {
+        Ok(Box::new(FakeSink {
+            log: Arc::clone(&self.log),
+            lose: Arc::clone(&self.lose_input),
+        }))
+    }
+
+    fn open_audio(&self) -> Result<Box<dyn AudioSource>> {
+        self.log.push(Done::AudioOpened);
+        Ok(Box::new(FakeSound(Arc::clone(&self.log), 0)))
+    }
+
+    fn clipboard(&self) -> Option<Arc<dyn Clipboard>> {
+        Some(Arc::clone(&self.clipboard) as Arc<dyn Clipboard>)
+    }
+}
+
+struct FakeSource {
+    video: Arc<FakeVideo>,
+    log: Arc<Log<Done>>,
+    key: bool,
+    width: u32,
+}
+
+impl VideoSource for FakeSource {
+    fn params(&self) -> VideoParams {
+        VideoParams {
+            screen: ScreenId(0),
+            codec: Codec::H264,
+            width: self.width,
+            height: 1080,
+            fps: 60,
+        }
+    }
+
+    fn next(&mut self, timeout: Duration) -> Result<Option<EncodedPicture>> {
+        let every = Duration::from_micros(self.video.every_us.load(Ordering::Relaxed));
+        if every > timeout {
+            sleep(timeout);
+            return Ok(None);
+        }
+        sleep(every);
+        if self.video.lost.load(Ordering::Relaxed) {
+            return Err(Error::Lost("The monitor is off.".into()));
+        }
+        let width = self.video.width.load(Ordering::Relaxed);
+        if width != self.width {
+            self.width = width;
+            self.key = true;
+        }
+        let number = self.video.made.fetch_add(1, Ordering::Relaxed);
+        let mut bytes = number.to_le_bytes().to_vec();
+        bytes.resize(self.video.bytes.load(Ordering::Relaxed) as usize, 7);
+        let now = Instant::now();
+        Ok(Some(EncodedPicture {
+            key: std::mem::take(&mut self.key),
+            captured: now,
+            encoded: now + Duration::from_micros(10),
+            bytes,
+        }))
+    }
+
+    fn request_key_frame(&mut self) {
+        self.key = true;
+        self.log.push(Done::Key);
+    }
+
+    fn set_bitrate(&mut self, kbps: u32) {
+        self.log.push(Done::Kbps(kbps));
+    }
+
+    fn set_paused(&mut self, paused: bool) {
+        self.log.push(Done::Paused(paused));
+    }
+}
+
+impl Drop for FakeSource {
+    fn drop(&mut self) {
+        self.log.push(Done::VideoClosed);
+    }
+}
+
+struct FakeSink {
+    log: Arc<Log<Done>>,
+    lose: Arc<AtomicBool>,
+}
+
+impl InputSink for FakeSink {
+    fn send(&mut self, event: &InputEvent) -> Result<()> {
+        if self.lose.swap(false, Ordering::Relaxed) {
+            return Err(Error::Lost("Another desktop.".into()));
+        }
+        if *event == InputEvent::Text("fail".into()) {
+            return Err(Error::Failed("It can't type that.".into()));
+        }
+        self.log.push(Done::Input(event.clone()));
+        Ok(())
+    }
+}
+
+impl Drop for FakeSink {
+    fn drop(&mut self) {
+        self.log.push(Done::Released);
+    }
+}
+
+struct FakeSound(Arc<Log<Done>>, u8);
+
+impl AudioSource for FakeSound {
+    fn params(&self) -> AudioParams {
+        AudioParams {
+            sample_rate: 48_000,
+            channels: 2,
+            packet_us: 5_000,
+        }
+    }
+
+    fn next(&mut self, _timeout: Duration) -> Result<Option<AudioPacket>> {
+        sleep(Duration::from_millis(5));
+        self.1 = self.1.wrapping_add(1);
+        Ok(Some(AudioPacket {
+            captured: Instant::now(),
+            bytes: vec![self.1; 80],
+        }))
+    }
+}
+
+impl Drop for FakeSound {
+    fn drop(&mut self) {
+        self.0.push(Done::AudioClosed);
+    }
+}
+
+pub(super) struct FakeClipboard {
+    on_change: Mutex<Option<Arc<OnClipboard>>>,
+    log: Arc<Log<Done>>,
+}
+
+impl FakeClipboard {
+    /// The person at this device copies something.
+    pub(super) fn copy(&self, content: ClipboardContent) {
+        let on_change = lock(&self.on_change).clone();
+        if let Some(on_change) = on_change {
+            on_change(content);
+        }
+    }
+
+    pub(super) fn is_watched(&self) -> bool {
+        lock(&self.on_change).is_some()
+    }
+}
+
+impl Clipboard for FakeClipboard {
+    fn watch(&self, on_change: OnClipboard) -> Result<()> {
+        *lock(&self.on_change) = Some(Arc::new(on_change));
+        Ok(())
+    }
+
+    /// As real ones do, it reports this change as well.
+    fn set(&self, content: &ClipboardContent) -> Result<()> {
+        self.log.push(Done::ClipboardSet(content.clone()));
+        self.copy(content.clone());
+        Ok(())
+    }
+}

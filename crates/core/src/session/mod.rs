@@ -1,0 +1,198 @@
+//! A connection between two paired devices, from either end.
+
+pub(crate) mod approval;
+pub(crate) mod calls;
+pub(crate) mod dial;
+pub(crate) mod handle;
+pub(crate) mod host;
+pub(crate) mod streams;
+pub(crate) mod viewer;
+pub(crate) mod worker;
+
+use std::sync::atomic::{AtomicU64, Ordering};
+use std::sync::{Arc, Mutex, OnceLock};
+use std::time::Duration;
+
+use farhand_proto::{ClipboardContent, DeviceId, EndReason, Rights};
+use iroh::endpoint::Connection;
+use tokio::sync::watch;
+use tokio_util::sync::CancellationToken;
+
+use crate::shared::Shared;
+use crate::util::{lock, unix_seconds};
+use crate::wire::{Close, end_reason};
+use crate::{Event, Role, SessionId, SessionStatus, endpoint};
+
+/// Sessions of one device, and of all, in which this device is controlled. A
+/// device that lost its connection may come back before the old one is
+/// noticed to be gone, and send files next to it.
+const MOST_OF_ONE: usize = 4;
+const MOST: usize = 16;
+
+/// How long to try to tell the other side something before hanging up.
+pub(crate) const FAREWELL: Duration = Duration::from_millis(300);
+
+pub(crate) struct Session {
+    pub id: SessionId,
+    pub device: DeviceId,
+    pub role: Role,
+    pub conn: Connection,
+    pub since: u64,
+    /// What the other device may do here, at this moment. Whichever end
+    /// called, each device guards itself.
+    pub rights: watch::Sender<Rights>,
+    /// The newest copy made here, on its way to the other device.
+    pub copy: watch::Sender<Option<Arc<ClipboardContent>>>,
+    /// Counts the copies that began to arrive, so that a large one that was
+    /// overtaken doesn't replace a newer one.
+    pub copies: AtomicU64,
+    /// Files on their way, in both directions.
+    pub files: watch::Sender<usize>,
+    pub stop: CancellationToken,
+    reason: OnceLock<EndReason>,
+    /// Both sides have agreed to it.
+    open: OnceLock<()>,
+}
+
+impl Session {
+    /// Ends it now. The first reason given counts.
+    pub(crate) fn end(&self, reason: EndReason) {
+        let _ = self.reason.set(reason);
+        self.stop.cancel();
+    }
+
+    /// Resolves when this side ends the session or the connection is gone.
+    pub(crate) async fn over(&self) -> EndReason {
+        tokio::select! {
+            biased;
+            () = self.stop.cancelled() => self.reason(),
+            error = self.conn.closed() => end_reason(&error),
+        }
+    }
+
+    pub(crate) fn reason(&self) -> EndReason {
+        self.reason.get().copied().unwrap_or(EndReason::Closed)
+    }
+
+    pub(crate) fn is_open(&self) -> bool {
+        self.open.get().is_some() && !self.stop.is_cancelled()
+    }
+}
+
+#[derive(Default)]
+pub(crate) struct Sessions {
+    list: Mutex<Vec<Arc<Session>>>,
+    count: AtomicU64,
+}
+
+impl Sessions {
+    pub(crate) fn next_id(&self) -> SessionId {
+        SessionId(self.count.fetch_add(1, Ordering::Relaxed) + 1)
+    }
+
+    /// `None` when there are too many already.
+    pub(crate) fn add(
+        &self,
+        id: SessionId,
+        role: Role,
+        device: DeviceId,
+        conn: Connection,
+        rights: Rights,
+        stop: CancellationToken,
+    ) -> Option<Arc<Session>> {
+        let mut list = lock(&self.list);
+        if role == Role::Host {
+            let hosted = || list.iter().filter(|session| session.role == Role::Host);
+            let of_one = hosted().filter(|session| session.device == device);
+            if of_one.count() >= MOST_OF_ONE || hosted().count() >= MOST {
+                return None;
+            }
+        }
+        let session = Arc::new(Session {
+            id,
+            device,
+            role,
+            conn,
+            since: unix_seconds(),
+            rights: watch::Sender::new(rights),
+            copy: watch::Sender::new(None),
+            copies: AtomicU64::new(0),
+            files: watch::Sender::new(0),
+            stop,
+            reason: OnceLock::new(),
+            open: OnceLock::new(),
+        });
+        list.push(Arc::clone(&session));
+        Some(session)
+    }
+
+    pub(crate) fn remove(&self, id: SessionId) {
+        lock(&self.list).retain(|session| session.id != id);
+    }
+
+    pub(crate) fn all(&self) -> Vec<Arc<Session>> {
+        lock(&self.list).clone()
+    }
+
+    /// One to send files over: the newest that is open.
+    pub(crate) fn open_with(&self, device: DeviceId) -> Option<Arc<Session>> {
+        self.all()
+            .into_iter()
+            .rfind(|session| session.device == device && session.is_open())
+    }
+}
+
+/// Everything that has to happen the same way when a session begins.
+pub(crate) fn begin(shared: &Arc<Shared>, session: &Arc<Session>) {
+    let _ = session.open.set(());
+    remember_route(shared, session);
+    shared
+        .events
+        .send(Event::SessionStarted(status(shared, session)));
+}
+
+/// And when it is over: nothing of it goes on, and the app hears so last.
+pub(crate) fn finish(shared: &Arc<Shared>, session: &Arc<Session>, reason: EndReason) {
+    session.end(reason);
+    let reason = session.reason();
+    Close::End(reason).close(&session.conn);
+    shared.sessions.remove(session.id);
+    if session.open.get().is_some() {
+        shared.events.send(Event::SessionEnded {
+            id: session.id,
+            reason,
+        });
+    }
+}
+
+pub(crate) fn status(shared: &Shared, session: &Session) -> SessionStatus {
+    SessionStatus {
+        id: session.id,
+        device: session.device,
+        name: shared
+            .store
+            .device(session.device)
+            .map_or_else(|| String::from("unpaired device"), |device| device.name),
+        role: session.role,
+        since: session.since,
+    }
+}
+
+/// The first route is often not the one that is used in the end. So look
+/// again once things have settled. It never returns.
+pub(crate) async fn remember_later(shared: &Arc<Shared>, session: &Session) -> EndReason {
+    tokio::time::sleep(Duration::from_secs(3)).await;
+    remember_route(shared, session);
+    std::future::pending().await
+}
+
+/// Saves where the device was reached, for a time when nothing finds it.
+fn remember_route(shared: &Arc<Shared>, session: &Session) {
+    let addresses = endpoint::remote_addresses(&session.conn);
+    match shared.store.seen(session.device, &addresses) {
+        Ok(()) => shared.events.send(Event::DevicesChanged),
+        // It was unpaired a moment ago.
+        Err(crate::Error::NotPaired) => {}
+        Err(error) => shared.events.notice(error.to_string()),
+    }
+}

@@ -1,14 +1,23 @@
 use std::path::PathBuf;
 use std::sync::Arc;
+use std::time::Duration;
 
 use farhand_platform::HostBackend;
-use farhand_proto::{DeviceId, InputEvent, Platform, Rights, VideoRequest};
+use farhand_proto::{
+    DeviceId, EndReason, InputEvent, Platform, Rights, VideoRequest, ViewerMessage,
+};
 
 use crate::api::{
-    ApprovalId, Events, NearbyDevice, PairedDevice, PairingOffer, SessionId, SessionStatus,
-    TransferId, ViewerEvents,
+    ApprovalId, Event, Events, NearbyDevice, PairedDevice, PairingOffer, Role, SessionId,
+    SessionStatus, TransferId, ViewerEvents,
 };
-use crate::{Error, Result, Settings};
+use crate::pairing::exchange::By;
+use crate::pairing::link::PairingLink;
+use crate::running::Running;
+use crate::session::handle::ViewerHandle;
+use crate::session::{self, viewer};
+use crate::shared::Shared;
+use crate::{Error, Result, Settings, addresses, endpoint, pairing, transfers};
 
 pub struct NodeConfig {
     /// Holds the private key, the paired devices and the settings. Only this
@@ -24,126 +33,299 @@ pub struct NodeConfig {
 
 /// This device on the network. Dropping it ends every session.
 pub struct Node {
-    id: DeviceId,
+    shared: Arc<Shared>,
+    /// Ends everything when it is dropped.
+    _running: Running,
 }
 
 impl Node {
-    pub fn start(_config: NodeConfig) -> Result<Self> {
-        Err(not_built())
+    pub fn start(config: NodeConfig) -> Result<Self> {
+        let running = Running::start(config)?;
+        Ok(Self {
+            shared: Arc::clone(&running.shared),
+            _running: running,
+        })
     }
 
     pub fn id(&self) -> DeviceId {
-        self.id
+        self.shared.id
     }
 
     pub fn settings(&self) -> Settings {
-        Settings::default()
+        self.shared.store.settings()
     }
 
     /// Saves them and applies what can be applied while running. Returns
     /// whether the rest waits for a restart.
-    pub fn set_settings(&self, _settings: Settings) -> Result<bool> {
-        Err(not_built())
+    pub fn set_settings(&self, settings: Settings) -> Result<bool> {
+        let before = self.shared.store.set_settings(settings)?;
+        let now = self.settings();
+        let announced =
+            |settings: &Settings| settings.discoverable.then(|| settings.device_name.clone());
+        if announced(&before) != announced(&now) {
+            self.shared.nearby.announce(announced(&now).as_deref());
+        }
+        Ok(before.port != now.port || self.shared.relay != now.relay)
     }
 
     /// Opens pairing, in place of an offer that is still open.
     pub fn open_pairing(&self) -> Result<PairingOffer> {
-        Err(not_built())
+        self.open_pairing_for(self.settings().pairing_seconds)
     }
 
-    pub fn close_pairing(&self) {}
+    /// A test has no patience for the shortest time a person may set.
+    pub(crate) fn open_pairing_for(&self, seconds: u32) -> Result<PairingOffer> {
+        let time = Duration::from_secs(seconds.into());
+        let (number, passwords) = self.shared.offers.open(time)?;
+        let address = self.shared.endpoint.addr();
+        let link = PairingLink {
+            id: self.shared.id,
+            secret: passwords.secret,
+            addresses: addresses::best(address.ip_addrs().copied()),
+            relay: address.relay_urls().next().cloned(),
+        };
+        let shared = Arc::clone(&self.shared);
+        self.shared.spawn(async move {
+            tokio::select! {
+                () = shared.stop.cancelled() => {}
+                () = tokio::time::sleep(time) => {
+                    if shared.offers.close_number(number) {
+                        shared.events.send(Event::PairingClosed);
+                    }
+                }
+            }
+        });
+        Ok(PairingOffer {
+            link: link.format(),
+            code: passwords.code,
+            seconds,
+        })
+    }
+
+    pub fn close_pairing(&self) {
+        self.shared.offers.close();
+    }
 
     /// Pairs with the device whose QR code said `link`.
-    pub fn pair_with_link(&self, _link: &str) -> Result<()> {
-        Err(not_built())
+    pub fn pair_with_link(&self, link: &str) -> Result<()> {
+        let link = PairingLink::parse(link)?;
+        if link.id == self.shared.id {
+            return Err(Error::BadLink);
+        }
+        let mut address = endpoint::address(link.id, link.addresses, &self.shared.relay)
+            .map_err(|_| Error::BadLink)?;
+        // Without a relay in its own settings, this device contacts none.
+        if let Some(relay) = link
+            .relay
+            .filter(|_| self.shared.relay != crate::RelayMode::Off)
+        {
+            address = address.with_relay_url(relay);
+        }
+        let shared = Arc::clone(&self.shared);
+        self.shared.spawn(async move {
+            pairing::join(&shared, address, By::Link, link.secret.to_vec()).await;
+        });
+        Ok(())
     }
 
     /// Pairs with a nearby device by the short code on its screen.
-    pub fn pair_with_code(&self, _device: DeviceId, _code: &str) -> Result<()> {
-        Err(not_built())
+    pub fn pair_with_code(&self, device: DeviceId, code: &str) -> Result<()> {
+        let code = digits(code).ok_or_else(|| {
+            Error::BadSetting(String::from("the code is the 8 digits on the other device"))
+        })?;
+        let found = self.shared.nearby.addresses(device);
+        let address = endpoint::address(device, found, &self.shared.relay)
+            .ok()
+            .filter(|address| device != self.shared.id && !address.is_empty())
+            .ok_or_else(|| {
+                Error::Network(String::from(
+                    "the other device isn't on this home network any more",
+                ))
+            })?;
+        let shared = Arc::clone(&self.shared);
+        self.shared.spawn(async move {
+            pairing::join(&shared, address, By::Code, code.into_bytes()).await;
+        });
+        Ok(())
     }
 
     pub fn nearby(&self) -> Vec<NearbyDevice> {
-        Vec::new()
+        let mut devices: Vec<NearbyDevice> = self
+            .shared
+            .nearby
+            .devices()
+            .into_iter()
+            .map(|(id, name)| NearbyDevice {
+                id,
+                name,
+                paired: self.shared.store.device(id).is_some(),
+            })
+            .collect();
+        devices.sort_by(|a, b| (&a.name, a.id).cmp(&(&b.name, b.id)));
+        devices
     }
 
     pub fn devices(&self) -> Vec<PairedDevice> {
-        Vec::new()
+        self.shared.store.devices()
     }
 
     /// Applies to open sessions at once.
-    pub fn set_rights(&self, _device: DeviceId, _rights: Rights) -> Result<()> {
-        Err(not_built())
+    pub fn set_rights(&self, device: DeviceId, rights: Rights) -> Result<()> {
+        self.shared.store.set_rights(device, rights)?;
+        for session in self.sessions_with(device) {
+            session
+                .rights
+                .send_replace(self.shared.store.rights(device));
+        }
+        self.shared.events.send(Event::DevicesChanged);
+        Ok(())
     }
 
-    pub fn rename(&self, _device: DeviceId, _name: &str) -> Result<()> {
-        Err(not_built())
+    pub fn rename(&self, device: DeviceId, name: &str) -> Result<()> {
+        self.shared.store.rename(device, name)?;
+        self.shared.events.send(Event::DevicesChanged);
+        Ok(())
     }
 
     /// Forgets the device and ends its sessions. It has to pair again.
-    pub fn unpair(&self, _device: DeviceId) -> Result<()> {
-        Err(not_built())
+    pub fn unpair(&self, device: DeviceId) -> Result<()> {
+        self.shared.store.unpair(device)?;
+        for session in self.sessions_with(device) {
+            session.rights.send_replace(Rights::NONE);
+            session.end(EndReason::Unpaired);
+        }
+        self.shared.events.send(Event::DevicesChanged);
+        self.shared.events.send(Event::NearbyChanged);
+        Ok(())
+    }
+
+    fn sessions_with(&self, device: DeviceId) -> impl Iterator<Item = Arc<session::Session>> {
+        let all = self.shared.sessions.all().into_iter();
+        all.filter(move |session| session.device == device)
     }
 
     /// Says yes or no to `Event::Approval`.
-    pub fn answer(&self, _id: ApprovalId, _yes: bool) {}
+    pub fn answer(&self, id: ApprovalId, yes: bool) {
+        self.shared.approvals.answer(id, yes);
+    }
 
     /// Looks at another device. The session says how it went through
     /// `events`: `welcome`, or `ended`.
-    pub fn connect(&self, _device: DeviceId, _events: Arc<dyn ViewerEvents>) -> Result<Viewer> {
-        Err(not_built())
+    pub fn connect(&self, device: DeviceId, events: Arc<dyn ViewerEvents>) -> Result<Viewer> {
+        if self.shared.store.device(device).is_none() {
+            return Err(Error::NotPaired);
+        }
+        let handle = viewer::start(&self.shared, device, events)?;
+        Ok(Viewer { handle })
     }
 
     pub fn sessions(&self) -> Vec<SessionStatus> {
-        Vec::new()
+        self.shared
+            .sessions
+            .all()
+            .iter()
+            .filter(|session| session.is_open())
+            .map(|session| session::status(&self.shared, session))
+            .collect()
     }
 
-    pub fn end(&self, _session: SessionId) {}
+    pub fn end(&self, session: SessionId) {
+        for open in self.shared.sessions.all() {
+            if open.id == session {
+                open.end(match open.role {
+                    Role::Host => EndReason::Stopped,
+                    Role::Viewer => EndReason::Closed,
+                });
+            }
+        }
+    }
 
     /// The stop key: ends every session in which this device is controlled.
-    pub fn stop_all(&self) {}
+    pub fn stop_all(&self) {
+        for session in self.shared.sessions.all() {
+            if session.role == Role::Host {
+                session.end(EndReason::Stopped);
+            }
+        }
+    }
 
     /// Sends files, and folders with all that is in them. It opens a
     /// connection when there is none, and works in either direction of one
     /// that is open.
-    pub fn send_files(&self, _device: DeviceId, _paths: Vec<PathBuf>) -> Result<Vec<TransferId>> {
-        Err(not_built())
+    pub fn send_files(&self, device: DeviceId, paths: Vec<PathBuf>) -> Result<Vec<TransferId>> {
+        transfers::send_files(&self.shared, device, &paths)
     }
 
-    pub fn cancel_transfer(&self, _transfer: TransferId) {}
+    pub fn cancel_transfer(&self, transfer: TransferId) {
+        self.shared.transfers.cancel(transfer);
+    }
+
+    #[cfg(test)]
+    pub(crate) fn shared(&self) -> &Arc<Shared> {
+        &self.shared
+    }
+}
+
+/// Eight digits, however they are grouped, also from an Arabic or Persian
+/// keyboard.
+fn digits(code: &str) -> Option<String> {
+    let digits: String = code
+        .chars()
+        .filter(|c| !c.is_whitespace() && *c != '-')
+        .map(|c| match c {
+            '\u{660}'..='\u{669}' => char::from_digit(u32::from(c) - 0x660, 10),
+            '\u{6F0}'..='\u{6F9}' => char::from_digit(u32::from(c) - 0x6F0, 10),
+            c => c.is_ascii_digit().then_some(c),
+        })
+        .collect::<Option<_>>()?;
+    (digits.len() == 8).then_some(digits)
 }
 
 /// A session this device looks through. Dropping it ends the session.
 pub struct Viewer {
-    id: SessionId,
+    handle: Arc<ViewerHandle>,
 }
 
 impl Viewer {
     pub fn id(&self) -> SessionId {
-        self.id
+        self.handle.id
     }
 
     /// Also changes the screen or the size while a picture runs.
-    pub fn start_video(&self, _request: VideoRequest) -> Result<()> {
-        Err(not_built())
+    pub fn start_video(&self, request: VideoRequest) -> Result<()> {
+        self.handle.tell(ViewerMessage::StartVideo(request))
     }
 
-    pub fn stop_video(&self) {}
+    pub fn stop_video(&self) {
+        let _ = self.handle.tell(ViewerMessage::StopVideo);
+    }
 
     /// The decoder lost its place.
-    pub fn request_key_frame(&self) {}
+    pub fn request_key_frame(&self) {
+        let _ = self.handle.tell(ViewerMessage::KeyFrame);
+    }
 
     /// The picture with this number is on the screen, for the stats.
-    pub fn shown(&self, _seq: u64) {}
+    pub fn shown(&self, seq: u64) {
+        self.handle.shown(seq);
+    }
 
-    pub fn set_audio(&self, _on: bool) {}
+    pub fn set_audio(&self, on: bool) {
+        self.handle.set_audio(on);
+    }
 
     /// Never waits. Moves that pile up are joined into the last one.
-    pub fn input(&self, _event: InputEvent) {}
+    pub fn input(&self, event: InputEvent) {
+        self.handle.input(event);
+    }
 
-    pub fn end(&self) {}
+    pub fn end(&self) {
+        self.handle.end();
+    }
 }
 
-fn not_built() -> Error {
-    Error::Network(String::from("this part isn't built yet"))
+impl Drop for Viewer {
+    fn drop(&mut self) {
+        self.handle.end();
+    }
 }
