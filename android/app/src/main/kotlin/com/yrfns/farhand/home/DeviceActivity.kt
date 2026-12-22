@@ -1,0 +1,107 @@
+package com.yrfns.farhand.home
+
+import android.content.Context
+import android.content.Intent
+import android.widget.LinearLayout
+import com.yrfns.farhand.R
+import com.yrfns.farhand.core.PairedDevice
+import com.yrfns.farhand.core.Platform
+import com.yrfns.farhand.ui.rightsRows
+import com.yrfns.farhand.files.SendActivity
+import com.yrfns.farhand.node.NodeEvent
+import com.yrfns.farhand.settings.checkName
+import com.yrfns.farhand.ui.FarhandActivity
+import com.yrfns.farhand.ui.askText
+import com.yrfns.farhand.ui.askYes
+import com.yrfns.farhand.ui.button
+import com.yrfns.farhand.ui.card
+import com.yrfns.farhand.ui.label
+import com.yrfns.farhand.ui.row
+import com.yrfns.farhand.ui.wide
+import com.yrfns.farhand.viewer.ViewerActivity
+
+fun Context.platformName(platform: Platform): String = getString(
+    when (platform) {
+        Platform.Windows -> R.string.platform_windows
+        Platform.Linux -> R.string.platform_linux
+        Platform.Android -> R.string.platform_android
+    },
+)
+
+/** One paired device: what it may do on this phone, its name, and what to do with it. */
+class DeviceActivity : FarhandActivity() {
+    private val id get() = intent.getStringExtra(ID).orEmpty()
+    private var body: LinearLayout? = null
+    private var shown: PairedDevice? = null
+
+    override fun onOpen() = Unit
+
+    override fun onShow() = refresh()
+
+    override fun onNode(event: NodeEvent) {
+        if (event == NodeEvent.Devices) refresh()
+    }
+
+    private fun refresh() {
+        val device = holder.device(id)
+        if (device == null) {
+            // Forgotten here or over there. While the node starts there is nothing to show yet.
+            if (holder.node != null) finish()
+            return
+        }
+        if (device == shown) return
+        shown = device
+        root.removeAllViews()
+        body = page(device.name).apply { fill(device) }
+    }
+
+    private fun LinearLayout.fill(device: PairedDevice) {
+        addView(label(platformName(device.platform), 14f, R.color.ink_soft), wide(start = 4))
+        addView(button(getString(R.string.connect), main = true) { connect(device) }, wide(top = 16))
+        addView(button(getString(R.string.send_files)) { sendFiles(device) }, wide(top = 8))
+        card(getString(R.string.may_do_here, device.name)) {
+            rightsRows(device.rights) { rights ->
+                // The switch already shows it. Building the page anew would lose the place in it.
+                shown = shown?.copy(rights = rights)
+                if (holder.ask { it.setRights(device.id, rights) } == null) {
+                    shown = null
+                    refresh()
+                }
+            }
+        }
+        card {
+            row(getString(R.string.rename), device.name) { rename(device) }
+            row(getString(R.string.forget), getString(R.string.forget_why)) { forget(device) }
+        }
+        card {
+            row(getString(R.string.device_key), device.id.chunked(8).joinToString(" "))
+        }
+    }
+
+    private fun connect(device: PairedDevice) =
+        app.lock.beforeConnecting(this, getString(R.string.connect_to, device.name)) {
+            startActivity(ViewerActivity.intent(this, device.id))
+        }
+
+    private fun sendFiles(device: PairedDevice) = startActivity(SendActivity.intent(this, device.id))
+
+    private fun rename(device: PairedDevice) = askText(getString(R.string.rename), null, device.name) { text ->
+        val name = checkName(text)
+        if (name == null) getString(R.string.bad_name) else {
+            holder.ask { it.rename(device.id, name) }
+            null
+        }
+    }
+
+    private fun forget(device: PairedDevice) =
+        askYes(getString(R.string.forget_title, device.name), getString(R.string.forget_why), getString(R.string.forget)) {
+            if (holder.ask { it.unpair(device.id) } != null) finish()
+        }
+
+    companion object {
+        private const val ID = "device"
+
+        fun intent(context: Context, device: String): Intent =
+            Intent(context, DeviceActivity::class.java).putExtra(ID, device)
+    }
+}

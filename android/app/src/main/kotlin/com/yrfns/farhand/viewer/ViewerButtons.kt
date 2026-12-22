@@ -1,0 +1,57 @@
+package com.yrfns.farhand.viewer
+
+import android.view.View
+import com.yrfns.farhand.R
+import com.yrfns.farhand.core.Rights
+
+/** The toolbar's buttons. Those that the other device doesn't allow aren't there. */
+class ViewerButtons(toolbar: Toolbar, private val actions: Actions) {
+    interface Actions {
+        fun mode()
+        fun keyboard()
+        fun screens()
+        fun quality()
+        fun sound()
+        fun clipboard()
+        fun files()
+        fun stats()
+        fun disconnect()
+    }
+
+    private val mode = toolbar.add(R.drawable.ic_mouse, R.string.mode, actions::mode)
+    private val keyboard = toolbar.add(R.drawable.ic_keyboard, R.string.keyboard, actions::keyboard)
+    private val screens = toolbar.add(R.drawable.ic_screens, R.string.screens, actions::screens)
+    private val sound = toolbar.add(R.drawable.ic_sound, R.string.sound, actions::sound)
+    private val clipboard = toolbar.add(R.drawable.ic_clipboard, R.string.send_clipboard, actions::clipboard)
+    private val files = toolbar.add(R.drawable.ic_send_file, R.string.send_files, actions::files)
+
+    init {
+        toolbar.add(R.drawable.ic_quality, R.string.quality, actions::quality)
+        toolbar.add(R.drawable.ic_stats, R.string.stats, actions::stats)
+        toolbar.add(R.drawable.ic_close, R.string.disconnect, actions::disconnect)
+        screens(0)
+    }
+
+    fun rights(rights: Rights) {
+        mode.view.show(rights.control)
+        keyboard.view.show(rights.control)
+        clipboard.view.show(rights.clipboard)
+        files.view.show(rights.files)
+    }
+
+    fun screens(count: Int) = screens.view.show(count > 1)
+
+    fun mode(name: String) {
+        mode.name.text = name
+        mode.view.stateDescription = name
+    }
+
+    fun sound(on: Boolean) {
+        sound.icon.setImageResource(if (on) R.drawable.ic_sound else R.drawable.ic_sound_off)
+        sound.view.stateDescription = sound.view.context.getString(if (on) R.string.on else R.string.off)
+    }
+
+    private fun View.show(show: Boolean) {
+        visibility = if (show) View.VISIBLE else View.GONE
+    }
+}
