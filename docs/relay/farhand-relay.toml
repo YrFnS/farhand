@@ -1,0 +1,29 @@
+# /etc/farhand-relay.toml: the relay for your own devices.
+# Change the ids, the name and the mail address.
+
+# Answers over plain HTTP. Nothing needs it from outside.
+http_bind_addr = "127.0.0.1:3340"
+
+# Tells your devices their address outside, so that most of them reach each
+# other directly and only the start goes through here. UDP port 7842.
+enable_quic_addr_discovery = true
+enable_metrics = false
+
+# Only these devices may use it. `farhand ids` prints them.
+access.allowlist = [
+    "0000000000000000000000000000000000000000000000000000000000000000",
+    "0000000000000000000000000000000000000000000000000000000000000000",
+]
+
+[tls]
+# With IPv6 on the server "[::]:443" takes both.
+https_bind_addr = "0.0.0.0:443"
+cert_mode = "LetsEncrypt"
+hostname = "relay.example.org"
+contact = "you@example.org"
+cert_dir = "/var/lib/farhand-relay"
+
+# What one device may send through: 100 Mbit/s, with bursts of 2.5 MB.
+[limits.client.rx]
+bytes_per_second = 12500000
+max_burst_bytes = 2500000

@@ -79,6 +79,8 @@ impl App {
         let shown = self.hosting.controlled(&text);
         self.check(shown);
         self.show_sessions();
+        // One that is connected needs no waking.
+        self.show_devices();
     }
 
     /// Ends every session in which this PC is controlled.

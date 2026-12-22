@@ -2,8 +2,8 @@ use std::io::Cursor;
 
 use super::*;
 use crate::{
-    ClipboardContent, Codec, DeviceId, DeviceInfo, InputEvent, Key, Platform, ScreenId,
-    VideoRequest, ViewerMessage,
+    ClipboardContent, Codec, DeviceId, DeviceInfo, HostMessage, InputEvent, Key, MacAddress,
+    Platform, Reach, ScreenId, VideoRequest, ViewerMessage, WakeTarget,
 };
 
 #[test]
@@ -54,6 +54,18 @@ fn the_wire_format_is_pinned() {
         encode(&request).unwrap(),
         [1, 0, 2, 1, 0, 0, 60, 0xa0, 0x9c, 1]
     );
+    let reach = Reach {
+        relays: vec!["ab".into()],
+        wake: vec![WakeTarget {
+            mac: MacAddress([2, 3, 4, 5, 6, 7]),
+            broadcast: vec![[192, 168, 1, 255].into()],
+        }],
+    };
+    let bytes = [1, 2, b'a', b'b', 1, 2, 3, 4, 5, 6, 7, 1, 192, 168, 1, 255];
+    let host = encode(&HostMessage::Reach(reach.clone())).unwrap();
+    assert_eq!(host, [&[10][..], &bytes].concat());
+    let viewer = encode(&ViewerMessage::Reach(reach)).unwrap();
+    assert_eq!(viewer, [&[9][..], &bytes].concat());
 }
 
 #[test]

@@ -183,6 +183,7 @@ private class Nodes(private val folder: File) {
         stop(viewer, look)
         approval()
         closeFromACallback()
+        network()
         unpair()
         phone.node.close()
         phone.node.close()
@@ -337,6 +338,18 @@ private class Nodes(private val folder: File) {
         check(tablet.node.devices().single().id == phone.node.id)
         tablet.node.connect(phone.node.id, Look()).close()
         ok("closing from a callback, and starting again")
+    }
+
+    /** A phone can't be woken, and hearing of the network again does no harm. */
+    private fun network() {
+        val refused = runCatching { tablet.node.wake(phone.node.id) }.exceptionOrNull()
+        check(refused is CoreException && !tablet.node.devices().single().canWake) { "$refused" }
+        tablet.node.networkChanged()
+        val look = Look()
+        val viewer = tablet.node.connect(phone.node.id, look)
+        look.hears<List<*>>("welcome") { true }
+        viewer.close()
+        ok("waking and another network")
     }
 
     private fun unpair() {

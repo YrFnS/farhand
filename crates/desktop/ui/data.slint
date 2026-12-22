@@ -4,6 +4,8 @@ export struct Device {
     platform: string,
     status: string,
     nearby: bool,
+    // It sleeps or is away, and said how to wake it.
+    can-wake: bool,
     view: bool,
     control: bool,
     clipboard: bool,
@@ -81,6 +83,7 @@ export global Data {
 
 export global Act {
     callback connect(string);
+    callback wake(string);
     callback send-files(string);
     // Which: view, control, clipboard, files, unattended.
     callback set-right(string, int, bool);

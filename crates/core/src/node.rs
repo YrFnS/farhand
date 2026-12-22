@@ -17,7 +17,7 @@ use crate::running::Running;
 use crate::session::handle::ViewerHandle;
 use crate::session::{self, viewer};
 use crate::shared::Shared;
-use crate::{Error, Result, Settings, endpoint, guard, pairing, transfers};
+use crate::{Error, Result, Settings, endpoint, guard, pairing, relays, transfers, wake};
 
 pub struct NodeConfig {
     /// Holds the private key, the paired devices and the settings. Only this
@@ -40,7 +40,11 @@ pub struct Node {
 
 impl Node {
     pub fn start(config: NodeConfig) -> Result<Self> {
-        let running = Running::start(config)?;
+        Self::start_adjusted(config, |builder| builder)
+    }
+
+    pub(crate) fn start_adjusted(config: NodeConfig, adjust: endpoint::Adjust) -> Result<Self> {
+        let running = Running::start(config, adjust)?;
         Ok(Self {
             shared: Arc::clone(&running.shared),
             _running: running,
@@ -69,7 +73,25 @@ impl Node {
         if announced(&before) != announced(&now) {
             self.shared.nearby.announce(announced(&now).as_deref());
         }
-        Ok(self.shared.port != now.port || self.shared.relay != now.relay)
+        let follows = relays::can_follow(&self.shared.relay.borrow(), &now);
+        if follows {
+            // Open sessions tell the other devices, too.
+            self.shared.relay.send_if_modified(|relay| {
+                let changed = *relay != now.relay;
+                *relay = now.relay;
+                changed
+            });
+        }
+        Ok(self.shared.port != now.port || !follows)
+    }
+
+    /// The system says that the network is another one now. Only Android has
+    /// to call this: elsewhere farhand notices by itself. It does no harm
+    /// when nothing changed.
+    pub fn network_changed(&self) {
+        let endpoint = self.shared.endpoint.clone();
+        self.shared
+            .spawn(async move { endpoint.network_change().await });
     }
 
     fn may_give(&self) -> Result<()> {
@@ -93,7 +115,10 @@ impl Node {
             self.shared.offers.close();
             return Err(Error::Watched);
         }
-        let relay = self.shared.endpoint.addr().relay_urls().next().cloned();
+        // The free relays are found by the device's key.
+        let relay = endpoint::own_relays(&self.shared.relay.borrow())?
+            .into_iter()
+            .next();
         let link = PairingLink {
             id: self.shared.id,
             secret: passwords.secret,
@@ -129,7 +154,7 @@ impl Node {
         if link.id == self.shared.id {
             return Err(Error::BadLink);
         }
-        let address = endpoint::address_in(&link, &self.shared.relay)?;
+        let address = endpoint::address_in(&link, &self.shared.relay.borrow())?;
         let shared = Arc::clone(&self.shared);
         self.shared.spawn(async move {
             pairing::join(&shared, address, By::Link, link.secret.to_vec()).await;
@@ -144,7 +169,7 @@ impl Node {
             Error::BadSetting(String::from("the code is the 8 digits on the other device"))
         })?;
         let found = self.shared.nearby.addresses(device);
-        let address = endpoint::address(device, found, &self.shared.relay)
+        let address = endpoint::address(device, found, &self.shared.relay.borrow(), &[])
             .ok()
             .filter(|address| device != self.shared.id && !address.is_empty())
             .ok_or_else(|| {
@@ -239,6 +264,13 @@ impl Node {
                  session, then connect again.",
             );
         }
+    }
+
+    /// Wakes a sleeping PC on this home network, if it said how. Nobody
+    /// answers: whether it worked shows when it can be reached.
+    pub fn wake(&self, device: DeviceId) -> Result<()> {
+        let device = self.shared.store.device(device).ok_or(Error::NotPaired)?;
+        wake::wake(&device, wake::PORT)
     }
 
     /// Looks at another device. The session says how it went through

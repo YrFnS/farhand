@@ -56,6 +56,7 @@ bind_java_type! {
             platform: com.yrfns.farhand.core.Platform,
             rights: com.yrfns.farhand.core.Rights,
             last_seen: java.lang.Long,
+            can_wake: jboolean,
         ),
     },
 }

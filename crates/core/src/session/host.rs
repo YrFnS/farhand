@@ -21,7 +21,7 @@ use crate::video::desk::VideoDesk;
 use crate::video::send::VideoThread;
 use crate::wanted::Wanted;
 use crate::wire::{Close, read_message, write_message};
-use crate::{PairedDevice, Role, sync};
+use crate::{PairedDevice, Role, reach, sync};
 
 /// Input, and a copy with the newer one that replaces it.
 const ONE_WAY_STREAMS: u32 = 4;
@@ -165,6 +165,7 @@ async fn serve(shared: &Arc<Shared>, session: &Arc<Session>, entered: Entered) -
         reason = host.take_streams() => reason,
         reason = streams::two_way(shared, session) => reason,
         reason = sync::send(shared, session) => reason,
+        reason = reach::tell(shared, &host.control, HostMessage::Reach) => reason,
         reason = super::remember_later(shared, session) => reason,
     };
     session.end(reason);
@@ -261,6 +262,9 @@ impl Host {
                     .await;
                 }
                 ViewerMessage::Bye => return EndReason::Closed,
+                ViewerMessage::Reach(told) => {
+                    reach::heard(&self.shared, self.session.device, told);
+                }
             }
         }
     }

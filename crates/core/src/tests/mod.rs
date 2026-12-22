@@ -5,6 +5,7 @@
     reason = "a test picks out the one event it is about"
 )]
 
+mod away;
 mod clipboard;
 mod fake;
 mod guard;

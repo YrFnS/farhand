@@ -107,7 +107,9 @@ component Network inherits Card {
         Row { name: "Port"; hint: "UDP. Another is used when it is taken.";
             Number { value: Data.options.port; least: 1024; most: 65535; edited(v) => { Data.options.port = v; Act.apply(); } } }
         Row { name: "From other networks"; hint: Data.options.relay == 0 ? "Off: only the home network and VPNs. Nothing outside is contacted." : "A relay passes sealed traffic on when there is no direct way. It can't read it."; last: Data.options.relay != 2;
-            ComboBox { model: ["Off", "iroh's free relays", "My own relays"]; current-index: Data.options.relay; selected => { Data.options.relay = self.current-index; Act.apply(); } } }
+            ComboBox { model: ["Off", "iroh's free relays", "My own relays"]; current-index: Data.options.relay; selected => { Data.options.relay = self.current-index;
+                // The address comes first, and its field shows now.
+                if (self.current-index != 2 || Data.options.own-relays != "") { Act.apply(); } } } }
         if Data.options.relay == 2 : Row { name: "My relays"; hint: "Addresses, with a space between them."; last: true;
             Words { value: Data.options.own-relays; wide: 260px; placeholder: "https://relay.example"; done(text) => { Data.options.own-relays = text; Act.apply(); } } }
     }

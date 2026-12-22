@@ -12,6 +12,7 @@ mod frame;
 mod input;
 mod keys;
 mod media;
+mod reach;
 
 pub use clipboard::ClipboardContent;
 pub use control::{EndReason, HostMessage, StreamKind, ViewerMessage};
@@ -21,9 +22,10 @@ pub use frame::{FrameError, MAX_MESSAGE, decode, encode, read_frame, write_frame
 pub use input::{InputEvent, PointerButton, SystemKey, TouchPhase};
 pub use keys::Key;
 pub use media::{AudioParams, Codec, PacketHeader, VideoParams, VideoRequest};
+pub use reach::{MacAddress, Reach, WakeTarget};
 
 /// Raised with every change to a message.
-pub const PROTOCOL: u16 = 1;
+pub const PROTOCOL: u16 = 2;
 
 /// The name a control session is asked for by. A device answers it only to a
 /// key it is paired with.

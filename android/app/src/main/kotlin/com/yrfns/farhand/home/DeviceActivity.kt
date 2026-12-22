@@ -33,13 +33,14 @@ class DeviceActivity : FarhandActivity() {
     private val id get() = intent.getStringExtra(ID).orEmpty()
     private var body: LinearLayout? = null
     private var shown: PairedDevice? = null
+    private var shownAsleep = false
 
     override fun onOpen() = Unit
 
     override fun onShow() = refresh()
 
     override fun onNode(event: NodeEvent) {
-        if (event == NodeEvent.Devices) refresh()
+        if (event in setOf(NodeEvent.Devices, NodeEvent.Nearby, NodeEvent.Sessions)) refresh()
     }
 
     private fun refresh() {
@@ -49,8 +50,10 @@ class DeviceActivity : FarhandActivity() {
             if (holder.node != null) finish()
             return
         }
-        if (device == shown) return
+        val asleep = holder.mayWake(device)
+        if (device == shown && asleep == shownAsleep) return
         shown = device
+        shownAsleep = asleep
         root.removeAllViews()
         body = page(device.name).apply { fill(device) }
     }
@@ -58,6 +61,7 @@ class DeviceActivity : FarhandActivity() {
     private fun LinearLayout.fill(device: PairedDevice) {
         addView(label(platformName(device.platform), 14f, R.color.ink_soft), wide(start = 4))
         addView(button(getString(R.string.connect), main = true) { connect(device) }, wide(top = 16))
+        if (shownAsleep) addView(button(getString(R.string.wake)) { wake(device) }, wide(top = 8))
         addView(button(getString(R.string.send_files)) { sendFiles(device) }, wide(top = 8))
         card(getString(R.string.may_do_here, device.name)) {
             rightsRows(device.rights) { rights ->
@@ -82,6 +86,10 @@ class DeviceActivity : FarhandActivity() {
         app.lock.beforeConnecting(this, getString(R.string.connect_to, device.name)) {
             startActivity(ViewerActivity.intent(this, device.id))
         }
+
+    private fun wake(device: PairedDevice) {
+        if (holder.ask { it.wake(device.id) } != null) notice(getString(R.string.waking, device.name))
+    }
 
     private fun sendFiles(device: PairedDevice) = startActivity(SendActivity.intent(this, device.id))
 

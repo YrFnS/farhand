@@ -11,8 +11,9 @@ use farhand_core::{
     Settings, Stats, TransferId, TransferState, TransferStatus,
 };
 use farhand_proto::{
-    AudioParams, ClipboardContent, Codec, DeviceId, DeviceInfo, EndReason, Platform, PointerButton,
-    Rights, Screen, ScreenId, SystemKey, TouchPhase, VideoParams, VideoRequest,
+    AudioParams, ClipboardContent, Codec, DeviceId, DeviceInfo, EndReason, MacAddress, Platform,
+    PointerButton, Rights, Screen, ScreenId, SystemKey, TouchPhase, VideoParams, VideoRequest,
+    WakeTarget,
 };
 use jni::Env;
 use jni::objects::JObject;
@@ -63,6 +64,15 @@ pub fn paired(last_seen: Option<u64>) -> PairedDevice {
         rights: RIGHTS,
         addresses: vec!["192.0.2.1:47800".into()],
         last_seen,
+        relays: Vec::new(),
+        // One that can be woken is one that was seen.
+        wake: last_seen
+            .map(|_| WakeTarget {
+                mac: MacAddress([2, 0, 0, 0, 0, 1]),
+                broadcast: vec![[192, 0, 2, 255].into()],
+            })
+            .into_iter()
+            .collect(),
     }
 }
 

@@ -22,6 +22,13 @@ use crate::{Error, RelayMode, Result, Settings, addresses, identity};
 pub(crate) const SILENCE: Duration = Duration::from_secs(5);
 const KEEP_ALIVE: Duration = Duration::from_secs(1);
 
+/// With another way to the same device, one that is silent for this long is
+/// left for it. The last way is never left, so this ends nothing. It is short
+/// because what was under way is sent again only some three round trips later,
+/// and QUIC may take the silence itself for the last of them.
+const WAY_SILENCE: Duration = Duration::from_secs(2);
+const WAY_KEEP_ALIVE: Duration = Duration::from_millis(500);
+
 /// What one stream may have on its way: enough for 100 Mbps over 150 ms.
 const STREAM_WINDOW: u32 = 2 * 1024 * 1024;
 /// More than all streams together can fill, so a file that waits never keeps
@@ -31,16 +38,25 @@ const SEND_WINDOW: u64 = 64 * 1024 * 1024;
 /// Streams the other side may open before it is let in: the first one.
 const FIRST_STREAMS: u32 = 1;
 
-pub(crate) async fn bind(key: SecretKey, settings: &Settings) -> Result<Endpoint> {
-    match try_bind(key.clone(), settings, settings.port).await {
+/// The last word on how the network is set up. Only tests have one, for a
+/// relay with a certificate that nobody else trusts.
+pub(crate) type Adjust = fn(Builder) -> Builder;
+
+pub(crate) async fn bind(key: SecretKey, settings: &Settings, adjust: Adjust) -> Result<Endpoint> {
+    match try_bind(key.clone(), settings, settings.port, adjust).await {
         Ok(endpoint) => Ok(endpoint),
         // Most likely the port is taken, and any other works as well.
-        Err(_) if settings.port != 0 => try_bind(key, settings, 0).await,
+        Err(_) if settings.port != 0 => try_bind(key, settings, 0, adjust).await,
         Err(error) => Err(error),
     }
 }
 
-async fn try_bind(key: SecretKey, settings: &Settings, port: u16) -> Result<Endpoint> {
+async fn try_bind(
+    key: SecretKey,
+    settings: &Settings,
+    port: u16,
+    adjust: Adjust,
+) -> Result<Endpoint> {
     let failed = |error: &dyn std::fmt::Display| Error::Network(error.to_string());
     let builder = Endpoint::builder(presets::Minimal)
         .secret_key(key)
@@ -56,7 +72,7 @@ async fn try_bind(key: SecretKey, settings: &Settings, port: u16) -> Result<Endp
             BindOpts::default().set_is_required(false),
         )
         .map_err(|error| failed(&error))?;
-    let endpoint = outside(builder, &settings.relay)?
+    let endpoint = adjust(outside(builder, &settings.relay)?)
         .bind()
         .await
         .map_err(|error| failed(&error))?;
@@ -82,15 +98,16 @@ fn outside(builder: Builder, relay: &RelayMode) -> Result<Builder> {
             .address_lookup(PkarrResolver::n0_dns())
             .address_lookup(DnsAddressLookup::n0_dns())
             .dns_resolver(names.with_system_defaults().build()),
-        // Both devices use the same relays, so nobody has to look up which
-        // one the other is at, and no other server is needed.
+        // Paired devices tell each other which relays they wait at, so nobody
+        // has to look that up and no other server is needed.
         RelayMode::Own(_) => builder
             .relay_mode(iroh::RelayMode::custom(own_relays(relay)?))
             .dns_resolver(names.with_system_defaults().build()),
     })
 }
 
-fn own_relays(relay: &RelayMode) -> Result<Vec<iroh::RelayUrl>> {
+/// The relays that the settings name.
+pub(crate) fn own_relays(relay: &RelayMode) -> Result<Vec<iroh::RelayUrl>> {
     match relay {
         RelayMode::Off | RelayMode::Public => Ok(Vec::new()),
         RelayMode::Own(urls) => urls.iter().map(|url| relay_url(url)).collect(),
@@ -115,9 +132,8 @@ fn transport() -> QuicTransportConfig {
                 .expect("a few seconds fit into the wire's number"),
         ))
         .keep_alive_interval(KEEP_ALIVE)
-        // The same for each route, so that a dead one is left as quickly.
-        .default_path_max_idle_timeout(SILENCE)
-        .default_path_keep_alive_interval(KEEP_ALIVE)
+        .default_path_max_idle_timeout(WAY_SILENCE)
+        .default_path_keep_alive_interval(WAY_KEEP_ALIVE)
         .max_concurrent_bidi_streams(VarInt::from_u32(FIRST_STREAMS))
         .max_concurrent_uni_streams(VarInt::from_u32(0))
         .stream_receive_window(VarInt::from_u32(STREAM_WINDOW))
@@ -159,18 +175,25 @@ pub(crate) fn own_addresses(endpoint: &Endpoint) -> Vec<SocketAddr> {
     addresses
 }
 
-/// Everything there is to try for reaching a device.
+/// Everything there is to try for reaching a device. `theirs` are the relays
+/// it said it waits at. A device whose relay is off contacts none of them.
 pub(crate) fn address(
     id: DeviceId,
     direct: impl IntoIterator<Item = SocketAddr>,
     relay: &RelayMode,
+    theirs: &[String],
 ) -> Result<EndpointAddr> {
     let address = direct.into_iter().fold(
         EndpointAddr::new(identity::endpoint_id(id)?),
         EndpointAddr::with_ip_addr,
     );
+    let theirs = theirs
+        .iter()
+        .filter(|_| *relay != RelayMode::Off)
+        .filter_map(|url| relay_url(url).ok());
     Ok(own_relays(relay)?
         .into_iter()
+        .chain(theirs)
         .fold(address, EndpointAddr::with_relay_url))
 }
 
@@ -178,7 +201,7 @@ pub(crate) fn address(
 /// same as an address from anywhere else, and names no server of its own.
 pub(crate) fn address_in(link: &PairingLink, relay: &RelayMode) -> Result<EndpointAddr> {
     let direct = addresses::best(link.addresses.iter().copied());
-    let address = address(link.id, direct, relay).map_err(|_| Error::BadLink)?;
+    let address = address(link.id, direct, relay, &[]).map_err(|_| Error::BadLink)?;
     let named = link.relay.iter().filter(|url| is_picked(url, relay));
     Ok(named.cloned().fold(address, EndpointAddr::with_relay_url))
 }

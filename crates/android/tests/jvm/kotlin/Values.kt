@@ -9,7 +9,7 @@ internal val RIGHTS =
 internal val INFO = DeviceInfo(NAME, Platform.Linux, "0.1.0")
 internal val SCREENS =
     listOf(Screen(0, NAME, 2560, 1440, true), Screen(-1, NAME, 2560, 1440, false))
-internal val PAIRED = PairedDevice(DEVICE, NAME, Platform.Windows, RIGHTS, null)
+internal val PAIRED = PairedDevice(DEVICE, NAME, Platform.Windows, RIGHTS, null, false)
 internal val VIDEO = VideoParams(-1, Codec.Hevc, 1080, 2400, 120)
 internal val AUDIO = AudioParams(48_000, 2, 10_000)
 internal val SESSION = SessionStatus(-1, DEVICE, NAME, Role.Viewer, 1_800_000_000)
@@ -31,7 +31,7 @@ internal fun valuesFromRust() {
         "DeviceInfo" to INFO,
         "Rights" to RIGHTS,
         "Screens" to SCREENS,
-        "PairedDevice" to PAIRED.copy(lastSeen = 1_800_000_000),
+        "PairedDevice" to PAIRED.copy(lastSeen = 1_800_000_000, canWake = true),
         "PairedDevice, never seen" to PAIRED,
         "NearbyDevice" to NearbyDevice(DEVICE, NAME, true),
         "PairingOffer" to PairingOffer("farhand://x", "123456", 120),

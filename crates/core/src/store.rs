@@ -4,7 +4,7 @@ use std::net::SocketAddr;
 use std::path::{Path, PathBuf};
 use std::sync::Mutex;
 
-use farhand_proto::{DeviceId, DeviceInfo, Rights};
+use farhand_proto::{DeviceId, DeviceInfo, Reach, Rights};
 use serde::Serialize;
 use serde::de::DeserializeOwned;
 
@@ -125,6 +125,8 @@ impl Store {
                 rights: settings.new_device_rights,
                 addresses: Vec::new(),
                 last_seen: Some(unix_seconds()),
+                relays: Vec::new(),
+                wake: Vec::new(),
             };
             devices.push(device.clone());
             Ok(device)
@@ -187,6 +189,17 @@ impl Store {
             }
             device.addresses.truncate(MAX_ADDRESSES);
         })
+    }
+
+    /// What the device said about itself. Returns whether that was new.
+    pub(crate) fn reach(&self, id: DeviceId, reach: Reach) -> Result<bool> {
+        let mut new = false;
+        self.change_device(id, |device| {
+            new = device.relays != reach.relays || device.wake != reach.wake;
+            device.relays = reach.relays;
+            device.wake = reach.wake;
+        })?;
+        Ok(new)
     }
 
     fn change_device(&self, id: DeviceId, change: impl FnOnce(&mut PairedDevice)) -> Result<()> {

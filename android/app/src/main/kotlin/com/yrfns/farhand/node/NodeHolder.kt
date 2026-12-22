@@ -39,6 +39,7 @@ class NodeHolder(private val context: Context, private val host: HostGate, priva
     private val worker = Executors.newSingleThreadExecutor { Thread(it, "node") }
     private val watchers = LinkedHashSet<(NodeEvent) -> Unit>()
     private val locks = Locks(context)
+    private val network = NetworkWatch(context, main) { node?.let { quietly { it.networkChanged() } } }
     private var need = NodeNeed()
     /** Counts starts, so that the answer of one that isn't wanted any more is thrown away. */
     private var turn = 0
@@ -121,6 +122,10 @@ class NodeHolder(private val context: Context, private val host: HostGate, priva
 
     fun device(id: String): PairedDevice? = devices.firstOrNull { it.id == id }
 
+    /** It can be woken, and nothing shows that it is awake. */
+    fun mayWake(device: PairedDevice): Boolean =
+        device.canWake && nearby.none { it.id == device.id } && sessions.none { it.device == device.id }
+
     private fun start() {
         val mine = ++turn
         set(State.Starting)
@@ -156,6 +161,7 @@ class NodeHolder(private val context: Context, private val host: HostGate, priva
 
     private fun set(new: State) {
         state = new
+        network.watch(new is State.On)
         tell(NodeEvent.State)
     }
 

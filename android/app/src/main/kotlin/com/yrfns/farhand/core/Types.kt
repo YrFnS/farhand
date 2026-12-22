@@ -37,6 +37,8 @@ data class PairedDevice(
     val rights: Rights,
     /** Seconds since 1970, or null when it was never connected. */
     val lastSeen: Long?,
+    /** It said how to wake it, for `Node.wake`. */
+    val canWake: Boolean,
 )
 
 data class NearbyDevice(val id: String, val name: String, val paired: Boolean)

@@ -27,6 +27,8 @@ mod line;
 mod nearby;
 mod node;
 mod pairing;
+mod reach;
+mod relays;
 mod round_trip;
 mod running;
 mod session;
@@ -41,6 +43,7 @@ mod tests;
 mod transfers;
 mod util;
 mod video;
+mod wake;
 mod wanted;
 mod wire;
 

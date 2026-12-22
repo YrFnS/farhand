@@ -12,7 +12,9 @@ farhand: control your own devices from each other
   farhand --background            start without a window
   farhand connect <device>        look at a paired device
   farhand send <device> <files>   send files and folders
+  farhand wake <device>           wake a sleeping PC on this network
   farhand status                  what is connected now
+  farhand ids                     each device's whole id, for a relay's list
   farhand stop                    end every session that controls this PC
   farhand --help, --version
 
@@ -55,12 +57,18 @@ pub fn parse(args: &[OsString], folder: &Path) -> Result<Command, String> {
         [Some("--version" | "-V")] => Ok(Command::Version),
         [Some("stop")] => Ok(Command::Ask(Request::Stop)),
         [Some("status")] => Ok(Command::Ask(Request::Status)),
-        [Some("connect"), rest @ ..] => {
+        [Some("ids")] => Ok(Command::Ask(Request::Ids)),
+        [Some(verb @ ("connect" | "wake")), rest @ ..] => {
             if rest.len() > 1 {
-                return Err("farhand connect takes one device. Put quotes around a name with a space in it.".into());
+                return Err(format!(
+                    "farhand {verb} takes one device. Put quotes around a name with a space in it."
+                ));
             }
-            Ok(Command::Ask(Request::Connect {
-                device: device(args.get(1))?,
+            let device = device(args.get(1))?;
+            Ok(Command::Ask(if *verb == "wake" {
+                Request::Wake { device }
+            } else {
+                Request::Connect { device }
             }))
         }
         [Some("send"), ..] => {

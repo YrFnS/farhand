@@ -43,12 +43,17 @@ impl Caller {
             ..Settings::default()
         };
         let endpoint = runtime
-            .block_on(endpoint::bind(SecretKey::from_bytes(&key), &settings))
+            .block_on(endpoint::bind(
+                SecretKey::from_bytes(&key),
+                &settings,
+                |b| b,
+            ))
             .unwrap();
         Self {
             runtime,
             endpoint,
-            host: endpoint::address(host.id(), addresses(host), &crate::RelayMode::Off).unwrap(),
+            host: endpoint::address(host.id(), addresses(host), &crate::RelayMode::Off, &[])
+                .unwrap(),
         }
     }
 
@@ -82,7 +87,7 @@ impl Caller {
 
     /// Calls a device at an address where it may not be.
     pub(super) async fn call_at(&self, id: DeviceId, at: SocketAddr) -> Option<Connection> {
-        let address = endpoint::address(id, [at], &crate::RelayMode::Off).unwrap();
+        let address = endpoint::address(id, [at], &crate::RelayMode::Off, &[]).unwrap();
         self.endpoint
             .connect(address, farhand_proto::ALPN_SESSION)
             .await
@@ -112,6 +117,8 @@ impl Caller {
         control.tell(&hello(PROTOCOL)).await;
         let welcome = control.hear().await;
         assert!(matches!(welcome, HostMessage::Welcome { .. }));
+        let reach = control.hear().await;
+        assert!(matches!(reach, HostMessage::Reach(_)));
         endpoint::allow_streams(&control.conn, 8, 3);
         control
     }

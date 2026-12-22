@@ -87,6 +87,8 @@
     <string name="platform_linux">Linux</string>
     <string name="platform_android">Android</string>
     <string name="connect">Connect</string>
+    <string name="wake">Wake</string>
+    <string name="waking">%1$s was asked to wake up. It can take a minute.</string>
     <string name="send_files">Send files</string>
     <string name="may_do_here">What %1$s may do on this phone</string>
     <string name="right_view">See the screen</string>

@@ -12,7 +12,7 @@ use farhand_core::{
     PairingOffer, Result, Role, SessionId, SessionStatus, Settings, TransferId, TransferState,
     TransferStatus, ViewerEvents,
 };
-use farhand_proto::{DeviceId, EndReason, Platform, Rights};
+use farhand_proto::{DeviceId, EndReason, MacAddress, Platform, Rights, WakeTarget};
 
 use super::demo_viewer::DemoViewer;
 use crate::words::now;
@@ -40,6 +40,14 @@ fn device(n: u8, name: &str, platform: Platform, rights: Rights, ago: Option<u64
         rights,
         addresses: vec![],
         last_seen: ago.map(|ago| now().saturating_sub(ago)),
+        relays: vec![],
+        wake: match platform {
+            Platform::Windows | Platform::Linux => vec![WakeTarget {
+                mac: MacAddress([2, 0, 0, 0, 0, n]),
+                broadcast: vec![[192, 168, 1, 255].into()],
+            }],
+            Platform::Android => vec![],
+        },
     }
 }
 
@@ -246,6 +254,10 @@ impl Demo {
 
     pub fn unpair(&self, id: DeviceId) -> Result<()> {
         self.change(|state| state.devices.retain(|device| device.id != id));
+        Ok(())
+    }
+
+    pub fn wake(&self, _: DeviceId) -> Result<()> {
         Ok(())
     }
 

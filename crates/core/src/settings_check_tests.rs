@@ -7,7 +7,7 @@ fn the_defaults_are_good() {
 
 #[test]
 fn nonsense_is_refused() {
-    let bad: [fn(&mut Settings); 9] = [
+    let bad: [fn(&mut Settings); 13] = [
         |s| s.device_name = " ".into(),
         |s| s.device_name = "x".repeat(65),
         |s| s.pairing_seconds = 0,
@@ -17,6 +17,10 @@ fn nonsense_is_refused() {
         |s| s.codecs.clear(),
         |s| s.relay = RelayMode::Own(vec![]),
         |s| s.relay = RelayMode::Own(vec!["relay".into()]),
+        |s| s.relay = RelayMode::Own(vec!["relay.example.org:443".into()]),
+        |s| s.relay = RelayMode::Own(vec!["https://me:secret@relay.example.org".into()]),
+        |s| s.relay = RelayMode::Own(vec!["https://relay.example.org/?token=x".into()]),
+        |s| s.relay = RelayMode::Own(vec!["https://relay.example.org".into(); 5]),
     ];
     for (at, change) in bad.iter().enumerate() {
         let mut settings = Settings::default();

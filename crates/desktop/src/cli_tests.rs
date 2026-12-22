@@ -34,6 +34,15 @@ fn the_rest_is_understood_or_refused() {
     assert_eq!(say(&["stop"]), Ok(Command::Ask(Request::Stop)));
     assert_eq!(say(&["status"]), Ok(Command::Ask(Request::Status)));
     assert_eq!(say(&["--help"]), Ok(Command::Help));
+    assert_eq!(say(&["ids"]), Ok(Command::Ask(Request::Ids)));
+    let desk = String::from("Desk");
+    let wake = Request::Wake {
+        device: desk.clone(),
+    };
+    assert_eq!(say(&["wake", "Desk"]), Ok(Command::Ask(wake)));
+    let connect = Request::Connect { device: desk };
+    assert_eq!(say(&["connect", "Desk"]), Ok(Command::Ask(connect)));
+    assert!(say(&["wake"]).is_err());
     assert!(say(&["connect"]).is_err());
     assert!(say(&["connect", "my", "phone"]).is_err());
     assert!(say(&["--wrong"]).unwrap_err().contains("--wrong"));

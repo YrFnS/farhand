@@ -10,6 +10,7 @@ use farhand_proto::{
 
 use super::fake::FakeSystem;
 use super::log::{Log, eventually};
+use crate::endpoint::Adjust;
 use crate::{
     Event, Events, Node, NodeConfig, PairedDevice, Role, SessionStatus, Settings, Stats, Viewer,
     ViewerEvents,
@@ -40,17 +41,25 @@ pub(super) fn settings(name: &str) -> Settings {
 }
 
 pub(super) fn start(dir: &Path, settings: Settings) -> (Node, Arc<Log<Event>>, Arc<FakeSystem>) {
+    start_adjusted(dir, settings, |builder| builder)
+}
+
+fn start_adjusted(
+    dir: &Path,
+    settings: Settings,
+    adjust: Adjust,
+) -> (Node, Arc<Log<Event>>, Arc<FakeSystem>) {
     let events = Arc::new(Log::new());
     let system = Arc::new(FakeSystem::new());
-    let node = Node::start(NodeConfig {
+    let config = NodeConfig {
         data_dir: dir.join("data"),
         platform: Platform::Linux,
         app_version: "test".into(),
         first_settings: settings,
         backend: Arc::clone(&system) as _,
         events: Arc::new(Tell(Arc::clone(&events))),
-    })
-    .unwrap();
+    };
+    let node = Node::start_adjusted(config, adjust).unwrap();
     (node, events, system)
 }
 
@@ -60,8 +69,12 @@ impl Device {
     }
 
     pub(super) fn with(settings: Settings) -> Self {
+        Self::adjusted(settings, |builder| builder)
+    }
+
+    pub(super) fn adjusted(settings: Settings, adjust: Adjust) -> Self {
         let dir = tempfile::tempdir().unwrap();
-        let (node, events, system) = start(dir.path(), settings);
+        let (node, events, system) = start_adjusted(dir.path(), settings, adjust);
         Self {
             node,
             events,

@@ -1,7 +1,7 @@
 use std::sync::Arc;
 use std::time::Duration;
 
-use farhand_proto::{Screen, ScreenId, VideoParams, VideoRequest};
+use farhand_proto::{Screen, ScreenId, VideoParams, VideoRequest, WakeTarget};
 
 use crate::{AudioSource, Clipboard, EncodedPicture, Error, Frame, InputSink, Result};
 
@@ -33,6 +33,12 @@ pub trait HostBackend: Send + Sync {
 
     fn clipboard(&self) -> Option<Arc<dyn Clipboard>> {
         None
+    }
+
+    /// The network cards that a sleeping device listens on, with the
+    /// networks they are in now. None for a device that can't be woken.
+    fn wake_targets(&self) -> Vec<WakeTarget> {
+        Vec::new()
     }
 }
 

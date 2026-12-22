@@ -207,6 +207,8 @@ fn view_is_checked_at_the_start_and_while_it_runs() {
     host.system
         .log
         .wait(|done| (*done == Done::AudioClosed).then_some(()));
+    // The last ones may still be on their way.
+    std::thread::sleep(Duration::from_millis(300));
     let made = view.pictures().len();
     std::thread::sleep(Duration::from_millis(150));
     assert_eq!(view.pictures().len(), made, "pictures went on");

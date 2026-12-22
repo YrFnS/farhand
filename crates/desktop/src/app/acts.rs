@@ -45,6 +45,15 @@ impl App {
         }
     }
 
+    fn wake(&mut self, device: DeviceId) {
+        let woken = self
+            .net()
+            .and_then(|net| net.wake(device).map_err(|error| error.to_string()));
+        if self.check(woken).is_some() {
+            self.say(words::waking(&self.name_of(device)), false);
+        }
+    }
+
     /// The settings page changed.
     fn apply(&mut self) {
         let Some(main) = &self.main else {
@@ -140,6 +149,7 @@ fn for_device(id: &str, act: impl FnOnce(&mut App, DeviceId) + Send + 'static) {
 
 pub(super) fn connect_devices(act: &Act<'_>) {
     act.on_connect(|id| for_device(&id, App::connect));
+    act.on_wake(|id| for_device(&id, App::wake));
     act.on_send_files(|id| {
         for_device(&id, |_, id| {
             files::pick_files(move |paths| post(move |app| app.send_files(id, paths)));

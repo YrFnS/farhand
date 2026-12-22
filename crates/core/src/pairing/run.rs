@@ -4,7 +4,7 @@ use std::sync::Arc;
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::time::Duration;
 
-use farhand_proto::{ALPN_PAIR, DeviceId, DeviceInfo, EndReason};
+use farhand_proto::{ALPN_PAIR, DeviceId, DeviceInfo, EndReason, Reach};
 use iroh::EndpointAddr;
 use iroh::endpoint::Connection;
 
@@ -12,7 +12,7 @@ use super::exchange::{self, Binding, By, ExchangeError};
 use super::offer::{Begin, Try};
 use crate::shared::Shared;
 use crate::wire::{Close, read_message, write_message};
-use crate::{Event, PairedDevice, endpoint};
+use crate::{Event, PairedDevice, endpoint, reach};
 
 /// One device may not keep the others from trying.
 const ONE_TRY: Duration = Duration::from_secs(8);
@@ -100,8 +100,10 @@ async fn serve(
     };
     exchange::offer(&mut send, &mut recv, password, &binding, accept).await?;
     let info: DeviceInfo = read_message(&mut recv).await?;
-    let device = save(shared, conn, id, &info)?;
+    let told: Reach = read_message(&mut recv).await?;
+    let device = save(shared, conn, id, &info, told)?;
     write_message(&mut send, &shared.info()).await?;
+    write_message(&mut send, &reach::mine(shared).await).await?;
     let _ = send.finish();
     Ok(device)
 }
@@ -158,8 +160,10 @@ async fn try_to_join(
     };
     exchange::join(&mut send, &mut recv, by, password, &binding).await?;
     write_message(&mut send, &shared.info()).await?;
+    write_message(&mut send, &reach::mine(shared).await).await?;
     let info: DeviceInfo = read_message(&mut recv).await?;
-    save(shared, conn, id, &info)
+    let told: Reach = read_message(&mut recv).await?;
+    save(shared, conn, id, &info, told)
 }
 
 fn save(
@@ -167,6 +171,7 @@ fn save(
     conn: &Connection,
     id: DeviceId,
     info: &DeviceInfo,
+    told: Reach,
 ) -> Result<PairedDevice, ExchangeError> {
     let failed = |error: crate::Error| {
         shared.events.notice(error.to_string());
@@ -177,6 +182,7 @@ fn save(
         .store
         .seen(id, &endpoint::remote_addresses(conn))
         .map_err(failed)?;
+    reach::heard(shared, id, told);
     Ok(shared.store.device(id).unwrap_or(device))
 }
 

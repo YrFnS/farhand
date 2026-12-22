@@ -89,6 +89,8 @@ pub fn to_page(settings: &Settings, prefs: &Prefs, start_at_login: bool) -> Opti
 pub fn from_page(page: &Options, old: &Settings, old_prefs: &Prefs) -> (Settings, Prefs) {
     let relay = match page.relay {
         1 => RelayMode::Public,
+        // Chosen, and not one typed yet.
+        2 if page.own_relays.trim().is_empty() => old.relay.clone(),
         2 => {
             let list = page.own_relays.split_whitespace().map(str::to_owned);
             RelayMode::Own(list.collect())

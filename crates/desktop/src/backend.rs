@@ -8,7 +8,7 @@ use farhand_platform::{
     AudioSource, CaptureOptions, Clipboard, HostBackend, InputSink, Result, ScreenCapture,
     SoundCapture, VideoSource,
 };
-use farhand_proto::{Screen, VideoRequest};
+use farhand_proto::{Screen, VideoRequest, WakeTarget};
 
 /// Plenty for stereo music, and nothing beside a picture.
 const SOUND_KBPS: u32 = 128;
@@ -18,6 +18,8 @@ mod system {
     use farhand_linux::LinuxDesktop;
 
     use super::*;
+
+    pub use farhand_linux::wake_targets;
 
     pub struct Desktop(LinuxDesktop);
 
@@ -59,6 +61,8 @@ mod system {
     use farhand_windows::WindowsDesktop;
 
     use super::*;
+
+    pub use farhand_windows::wake_targets;
 
     pub struct Desktop(WindowsDesktop);
 
@@ -134,6 +138,10 @@ impl HostBackend for Pc {
 
     fn clipboard(&self) -> Option<Arc<dyn Clipboard>> {
         self.desktop().ok()?.clipboard().ok()
+    }
+
+    fn wake_targets(&self) -> Vec<WakeTarget> {
+        system::wake_targets()
     }
 }
 
