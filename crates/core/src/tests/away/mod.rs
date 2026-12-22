@@ -67,16 +67,27 @@ fn a_whole_session_through_the_relay() {
     wait_stats(&view, true);
 }
 
-/// Nobody but the paired devices themselves says where they wait.
+/// Nobody but the paired devices themselves says where they wait. A pairing
+/// link doesn't count, so they meet at one relay first, or at home.
 #[test]
 fn devices_with_different_relays_find_each_other() {
     let (one, other) = (Relay::plain(), Relay::plain());
     let (host, viewer) = (
         far_away("host", &[&one.url]),
-        far_away("viewer", &[&other.url]),
+        far_away("viewer", &[&one.url]),
     );
     join(&host, &viewer);
-    viewer.look_at(&host);
+    let (looking, view) = viewer.look_at(&host);
+    let settings = own("viewer", &[&other.url]);
+    assert!(!viewer.node.set_settings(settings).unwrap());
+    eventually(|| relays_of(&host, viewer.id()) == [other.url.as_str()]);
+    drop(looking);
+    view.wait_ended();
+    host.wait_ended();
+
+    let (looking, view) = viewer.look_at(&host);
+    drop(looking);
+    view.wait_ended();
     host.look_at(&viewer);
 }
 
