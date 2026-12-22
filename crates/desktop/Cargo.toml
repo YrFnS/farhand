@@ -97,6 +97,11 @@ widestring = "1.2"
 # Start at login: the Run key, without unsafe code.
 windows-registry = "0.101"
 
+[target.'cfg(target_os = "linux")'.dev-dependencies]
+# Private desktops for the end-to-end check.
+farhand-linux = { workspace = true, features = ["testing"] }
+png.workspace = true
+
 [build-dependencies]
 slint-build = "~1.19"
 # The icon and the manifest inside farhand.exe.

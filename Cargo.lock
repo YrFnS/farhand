@@ -1765,6 +1765,7 @@ dependencies = [
  "i-slint-backend-winit",
  "i-slint-core",
  "interprocess",
+ "png",
  "pollster",
  "qrcode",
  "raw-window-handle",
