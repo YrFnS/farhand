@@ -54,8 +54,8 @@ review.
   raises `PROTOCOL`.
 - **Core runs against a fake device in tests.** A bug fix lands with the test
   that failed before it.
-- **`unsafe` lives in the platform crates and `media`,** each block under a
-  `SAFETY:` comment naming what it relies on.
+- **`unsafe` lives in the platform crates, `media` and `desktop/src/sys`,** each
+  block under a `SAFETY:` comment naming what it relies on.
 - **Errors reach people.** Their text says what happened and what to do, in
   plain words. Shipped code has no bare `unwrap`; an `expect` says why it can't
   happen.
