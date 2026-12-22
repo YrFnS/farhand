@@ -31,6 +31,10 @@ const KEY_FRAME_EVERY: Duration = Duration::from_millis(250);
 /// A screen that is gone for less than this isn't worth a word.
 const TELL_AFTER: Duration = Duration::from_secs(2);
 
+/// How often to look for a monitor that was plugged in, while nothing on the
+/// screen moves and nobody waits for a picture.
+const NEW_SCREENS: Duration = Duration::from_secs(2);
+
 const NOT_ALLOWED: &str = "The other device doesn't let this one see its screen.";
 
 pub(crate) struct VideoThread {
@@ -42,6 +46,8 @@ pub(crate) struct VideoThread {
     pub line: Line,
     /// The screens as the viewer knows them.
     pub screens: Vec<Screen>,
+    /// When that list was made.
+    pub listed: Instant,
     /// The shape of the last picture.
     pub shape: Option<VideoParams>,
 }
@@ -102,6 +108,8 @@ impl VideoThread {
                 }
                 Over::Lost(reason) => reason,
             };
+            // A monitor that was pulled out leaves others to look at.
+            self.tell_screens();
             let since = *lost_since.get_or_insert_with(Instant::now);
             if !told && since.elapsed() > TELL_AFTER {
                 told = true;
@@ -211,7 +219,12 @@ impl VideoThread {
 
             let picture = match source.next(waiting.min(LOOK_UP)) {
                 Ok(Some(picture)) => picture,
-                Ok(None) => continue,
+                Ok(None) => {
+                    if self.listed.elapsed() > NEW_SCREENS {
+                        self.tell_screens();
+                    }
+                    continue;
+                }
                 Err(Error::Lost(reason)) => return Over::Lost(reason),
                 Err(error) => return Over::Failed(error.to_string()),
             };
@@ -284,9 +297,11 @@ impl VideoThread {
         }
     }
 
-    /// The picture's shape changes when a phone turns or a monitor changes,
-    /// and then the list of screens did too.
+    /// Tells of the screens when they aren't those the viewer knows. The
+    /// picture's shape changes when a phone turns or a monitor changes, and
+    /// then the list did too.
     fn tell_screens(&mut self) {
+        self.listed = Instant::now();
         if let Ok(screens) = self.backend.screens()
             && screens != self.screens
         {

@@ -194,6 +194,7 @@ impl Host {
             control: control.clone(),
             line: line.clone(),
             screens,
+            listed: std::time::Instant::now(),
             shape: None,
         };
         let audio = Arc::new(Wanted::new());
