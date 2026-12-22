@@ -13,6 +13,7 @@ pub use window::{Seen, Window};
 use std::time::{Duration, Instant};
 
 /// Skips the rest of a test, and says so, where a program isn't installed.
+#[cfg(test)]
 macro_rules! need {
     ($($program:literal),+) => {
         $(if !$crate::testing::has($program) {
@@ -21,6 +22,7 @@ macro_rules! need {
         })+
     };
 }
+#[cfg(test)]
 pub(crate) use need;
 
 pub fn has(program: &str) -> bool {

@@ -135,21 +135,25 @@ fn two_rows<const R: usize, const B: usize>(
         }
     }
     let (first, second) = (first.as_chunks::<8>().0, second.as_chunks::<8>().0);
-    for ((out, a), b) in colour
-        .as_chunks_mut::<2>()
-        .0
-        .iter_mut()
-        .zip(first)
-        .zip(second)
-    {
-        // Four pixels share one colour.
-        let mean = |i: usize| {
-            let sum = u16::from(a[i]) + u16::from(a[i + 4]) + u16::from(b[i]) + u16::from(b[i + 4]);
-            ((sum + 2) >> 2) as i16
+    let colour = colour.as_chunks_mut::<2>().0;
+    for ((out, a), b) in colour.iter_mut().zip(first).zip(second) {
+        // Four pixels share one colour. Red and blue are added up in one
+        // number, a half each, which goes twice as fast as each by itself.
+        let pixels = [
+            u32::from_le_bytes([a[0], a[1], a[2], a[3]]),
+            u32::from_le_bytes([a[4], a[5], a[6], a[7]]),
+            u32::from_le_bytes([b[0], b[1], b[2], b[3]]),
+            u32::from_le_bytes([b[4], b[5], b[6], b[7]]),
+        ];
+        let outer = pixels.iter().fold(0, |sum, p| sum + (p & 0xFF_00_FF));
+        let green = pixels.iter().fold(0, |sum, p| sum + (p >> 8 & 0xFF));
+        let mean = |sum: u32| ((sum + 2) >> 2) as i32;
+        let (low, high) = (mean(outer & 0xFFFF), mean(outer >> 16));
+        let (r, b) = if R == 0 { (low, high) } else { (high, low) };
+        let part = |by: [i16; 3]| {
+            let [x, y, z] = by.map(i32::from);
+            (((x * r + y * mean(green) + z * b + 128) >> 8) + 128) as u8
         };
-        let (r, g, b) = (mean(R), mean(1), mean(B));
-        // Flipping the top bit adds 128.
-        out[0] = ((CB[0] * r + CB[1] * g + CB[2] * b + 128) >> 8) as u8 ^ 0x80;
-        out[1] = ((CR[0] * r + CR[1] * g + CR[2] * b + 128) >> 8) as u8 ^ 0x80;
+        *out = [part(CB), part(CR)];
     }
 }

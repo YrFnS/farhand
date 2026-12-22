@@ -119,6 +119,14 @@ impl Viewers {
         (due, self.open.values().any(Screen::waits))
     }
 
+    /// Those whose device broke off and is among these.
+    pub fn waiting_for(&self, devices: &[DeviceId]) -> Vec<WindowId> {
+        let waiting = self.open.iter().filter(|(_, screen)| {
+            screen.broken && screen.session_id().is_none() && devices.contains(&screen.device)
+        });
+        waiting.map(|(id, _)| *id).collect()
+    }
+
     pub fn draw_overlays(&self) {
         for screen in self.open.values() {
             screen.draw_overlay();
@@ -126,8 +134,12 @@ impl Viewers {
     }
 
     pub fn mouse_motion(&mut self, delta: (f64, f64)) {
-        let locked = self.open.values().find(|screen| screen.mouse.locked);
-        if let Some(screen) = locked {
+        let mut open = self.open.values_mut();
+        if let Some(screen) = open.find(|screen| screen.mouse.locked) {
+            let twins = &mut screen.mouse.twins;
+            if twins.as_mut().is_some_and(|twins| twins.again(delta)) {
+                return;
+            }
             screen.send(InputEvent::PointerBy {
                 dx: delta.0 as f32,
                 dy: delta.1 as f32,

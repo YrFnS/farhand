@@ -6,6 +6,7 @@ use std::process::{Child, Command, Stdio};
 use std::sync::atomic::{AtomicU32, Ordering};
 
 use super::eventually;
+use crate::desktop::LinuxDesktop;
 use crate::place::Place;
 
 /// PipeWire and its session manager with two outputs, `one` and `two`, that
@@ -13,7 +14,7 @@ use crate::place::Place;
 pub struct Speakers {
     pipewire: Child,
     manager: Child,
-    folder: PathBuf,
+    pub folder: PathBuf,
 }
 
 /// A session manager without the parts that need real hardware or a login.
@@ -71,6 +72,10 @@ impl Speakers {
             hyprland: None,
             pipewire: Some(self.folder.join("pipewire-0")),
         }
+    }
+
+    pub fn desktop(&self) -> LinuxDesktop {
+        LinuxDesktop::at(self.place())
     }
 
     fn run(&self, program: &str, args: &[&str]) -> String {

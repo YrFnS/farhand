@@ -17,6 +17,8 @@ struct Network {
     round_trip: Duration,
     /// How much of its rate the picture uses.
     motion: f64,
+    /// Milliseconds from one picture to the next.
+    every: u32,
     seq: u64,
     line_free: Instant,
     arriving: VecDeque<(u64, Instant)>,
@@ -36,6 +38,7 @@ impl Network {
             line_kbps,
             round_trip,
             motion: 1.0,
+            every: 16,
             seq: 0,
             line_free: start,
             arriving: VecDeque::new(),
@@ -63,7 +66,7 @@ impl Network {
                 self.rate.answered(answer, self.round_trip);
                 self.got_through += 1;
             }
-            if tick % 16 == 0 && self.flow.has_room(self.window) {
+            if tick % self.every == 0 && self.flow.has_room(self.window) {
                 let mut bytes = f64::from(self.rate.kbps()) * 1000.0 / 8.0 / 60.0;
                 bytes *= self.wobble() * self.motion;
                 if self.seq == 0 {
@@ -96,6 +99,15 @@ impl Network {
 #[test]
 fn a_fast_network_gets_to_the_ceiling() {
     let mut network = Network::new(300_000, ms(4), 30_000);
+    network.run(Duration::from_secs(12));
+    network.assert_rate(29_000, 30_000);
+}
+
+/// A film has 24 pictures a second, and each gets a sixtieth of the rate.
+#[test]
+fn few_pictures_get_to_the_ceiling_too() {
+    let mut network = Network::new(300_000, ms(4), 30_000);
+    network.every = 42;
     network.run(Duration::from_secs(12));
     network.assert_rate(29_000, 30_000);
 }

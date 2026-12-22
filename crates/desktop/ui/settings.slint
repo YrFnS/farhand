@@ -37,8 +37,12 @@ component ThisDevice inherits Card {
             Toggle { label: "Keep running"; checked: Data.options.keep-running; toggled(on) => { Data.options.keep-running = on; Act.apply(); } } }
         if Data.windows : Row { name: "Stop key"; hint: "Ends every session that controls this PC, from anywhere."; last: true;
             Words { value: Data.options.stop-key; done(text) => { Data.options.stop-key = text; Act.apply(); } } }
-        if !Data.windows : Row { name: "Stop key"; hint: "Add this line to hyprland.conf. It ends every session that controls this PC."; last: true;
-            LineEdit { read-only: true; text: Data.options.stop-key; width: 330px; } }
+        if !Data.windows : Row { name: "Stop key"; hint: "Add this line to " + Data.hypr-file + ". It ends every session that controls this PC."; last: true;
+            HorizontalLayout {
+                spacing: 8px;
+                LineEdit { read-only: true; text: Data.options.stop-key; width: 220px; }
+                Btn { text: "Copy"; clicked => { Act.copy(Data.options.stop-key); } }
+            } }
     }
 }
 

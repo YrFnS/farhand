@@ -154,7 +154,7 @@ impl CustomApplicationHandler for Others {
     }
 
     fn about_to_wait(&mut self, _event_loop: &ActiveEventLoop) -> EventResult {
-        app::with(|app| app.viewers.draw_overlays());
+        app::with(|app| app.draw());
         EventResult::Propagate
     }
 }

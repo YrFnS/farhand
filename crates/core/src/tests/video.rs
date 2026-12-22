@@ -204,6 +204,28 @@ fn a_lost_screen_comes_back_and_the_viewer_hears_of_it() {
 }
 
 #[test]
+fn a_monitor_that_is_plugged_in_or_pulled_out_is_told_of() {
+    let (host, viewer) = pair();
+    let (looking, view) = viewer.look_at(&host);
+    looking.start_video(request()).unwrap();
+    view.wait_pictures(5);
+    // The screen comes to rest.
+    let video = &host.system.video;
+    video.every_us.store(60_000_000, Ordering::Relaxed);
+    let hears_of = |count| {
+        view.log
+            .wait(|seen| matches!(seen, Seen::Screens(s) if s.len() == count).then_some(()));
+    };
+    video.others.store(1, Ordering::Relaxed);
+    hears_of(2);
+    // The one that is shown goes, and the viewer has to know what is left.
+    video.others.store(2, Ordering::Relaxed);
+    video.lost.store(true, Ordering::Relaxed);
+    looking.start_video(request()).unwrap();
+    hears_of(3);
+}
+
+#[test]
 fn a_screen_that_can_t_be_shared_says_so_once() {
     let (host, viewer) = pair();
     host.system.video.broken.store(true, Ordering::Relaxed);

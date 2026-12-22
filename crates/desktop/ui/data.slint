@@ -71,6 +71,8 @@ export global Data {
     in property <string> version;
     in property <string> this-id;
     in property <bool> windows;
+    // Where a person's own shortcuts are, on Hyprland.
+    in property <string> hypr-file;
     // Something the person should read, until they close it.
     in-out property <string> notice;
     in-out property <bool> notice-bad;
@@ -92,6 +94,7 @@ export global Act {
     callback open-pairing();
     callback close-pairing();
     callback copy-link();
+    callback copy(string);
     callback pair-link(string);
     callback pair-code(string, string);
     callback cancel-transfer(int);

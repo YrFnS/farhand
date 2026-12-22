@@ -1,40 +1,64 @@
-//! Hyprland has no "always on top" that a window can ask for, so farhand
-//! asks for its strip through Hyprland's own socket.
+//! Lines for a person's own Hyprland settings. New versions read them from
+//! `hyprland.lua`, versions before that from `hyprland.conf`.
 
-use std::io::{Read, Write};
-use std::os::unix::net::UnixStream;
-use std::path::PathBuf;
-use std::time::Duration;
+use std::path::Path;
 
-use crate::shell::Role;
-
-fn socket() -> Option<PathBuf> {
-    let runtime = PathBuf::from(std::env::var_os("XDG_RUNTIME_DIR")?);
-    let instance = std::env::var_os("HYPRLAND_INSTANCE_SIGNATURE")?;
-    Some(runtime.join("hypr").join(instance).join(".socket.sock"))
+/// One wish in both languages.
+pub struct Line {
+    lua: &'static str,
+    conf: &'static str,
 }
 
-/// Floating, on every workspace, at the top. Nothing happens on another
-/// desktop. The tray icon shows the same when this doesn't work.
-pub fn pin_strip() {
-    let Some(socket) = socket() else {
-        return;
-    };
-    let window = format!("class:^({})$", Role::Strip.app_id());
-    let commands = format!(
-        "[[BATCH]]dispatch setfloating {window};dispatch pin {window};dispatch movewindowpixel exact 40% 6,{window}"
-    );
-    let asked = UnixStream::connect(socket).and_then(|mut stream| {
-        stream.set_read_timeout(Some(Duration::from_millis(300)))?;
-        stream.set_write_timeout(Some(Duration::from_millis(300)))?;
-        stream.write_all(commands.as_bytes())?;
-        let mut answer = String::new();
-        stream.read_to_string(&mut answer)?;
-        Ok(answer)
-    });
-    match asked {
-        Ok(answer) if answer.replace("ok", "").trim().is_empty() => {}
-        Ok(answer) => eprintln!("farhand: Hyprland didn't pin the strip: {}", answer.trim()),
-        Err(error) => eprintln!("farhand: Hyprland didn't pin the strip: {error}"),
+/// It works while a viewer has asked for the shortcuts too, and on the lock
+/// screen.
+pub const STOP: Line = Line {
+    lua: r#"hl.bind("CTRL + ALT + SHIFT + Escape", hl.dsp.exec_cmd("farhand stop"), { dont_inhibit = true, locked = true })"#,
+    conf: "bindpl = CTRL ALT SHIFT, Escape, exec, farhand stop",
+};
+
+pub const START: Line = Line {
+    lua: r#"hl.on("hyprland.start", function() hl.exec_cmd("farhand --background") end)"#,
+    conf: "exec-once = farhand --background",
+};
+
+impl Line {
+    /// The file this person's Hyprland reads, and the line for it.
+    pub fn here(&self) -> (&'static str, &'static str) {
+        let folder = dirs::config_dir().map(|folder| folder.join("hypr"));
+        self.of(folder.as_deref())
+    }
+
+    fn of(&self, folder: Option<&Path>) -> (&'static str, &'static str) {
+        let has = |name| folder.is_some_and(|folder| folder.join(name).is_file());
+        if has("hyprland.conf") && !has("hyprland.lua") {
+            ("hyprland.conf", self.conf)
+        } else {
+            ("hyprland.lua", self.lua)
+        }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use std::fs;
+
+    use super::*;
+
+    #[test]
+    fn the_line_fits_the_file_that_is_there() {
+        let folder = std::env::temp_dir().join(format!("farhand-hypr-{}", std::process::id()));
+        fs::create_dir_all(&folder).unwrap();
+        assert_eq!(STOP.of(None), ("hyprland.lua", STOP.lua));
+        assert_eq!(STOP.of(Some(&folder)), ("hyprland.lua", STOP.lua));
+        fs::write(folder.join("hyprland.conf"), "").unwrap();
+        assert_eq!(STOP.of(Some(&folder)), ("hyprland.conf", STOP.conf));
+        fs::write(folder.join("hyprland.lua"), "").unwrap();
+        assert_eq!(START.of(Some(&folder)), ("hyprland.lua", START.lua));
+        fs::remove_dir_all(folder).unwrap();
+    }
+
+    #[test]
+    fn the_help_has_the_same_lines() {
+        assert!(crate::cli::HELP.contains(STOP.lua) && crate::cli::HELP.contains(STOP.conf));
     }
 }

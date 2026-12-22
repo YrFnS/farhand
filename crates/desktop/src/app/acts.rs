@@ -213,6 +213,12 @@ pub(super) fn connect_rest(act: &Act<'_>) {
             }
         });
     });
+    act.on_copy(|text| {
+        post(move |app| {
+            shell::copy(&text);
+            app.say("The line is copied.".into(), false);
+        });
+    });
     act.on_pair_link(|link| {
         post(move |app| app.pair(|net| net.pair_with_link(link.trim())));
     });

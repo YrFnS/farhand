@@ -124,7 +124,7 @@ export component ViewerUi inherits Window {
             spacing: 8px;
             if root.panel == 1 : VerticalLayout {
                 spacing: 4px;
-                for item in root.screens : Choice { text: item.name; on: root.screen == item.id; clicked => { root.pick-screen(item.id); } }
+                for item in root.screens : Choice { text: item.name; on: root.screen == item.id; clicked => { root.panel = 0; root.pick-screen(item.id); } }
             }
             if root.panel == 2 : VerticalLayout {
                 spacing: 8px;

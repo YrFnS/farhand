@@ -74,21 +74,24 @@ struct Sheet {
 unsafe impl Send for Window {}
 
 impl Window {
-    pub fn open(place: &Place, screen: &str) -> Self {
+    /// Fills this screen, or shares one with other windows.
+    pub fn open<'a>(place: &Place, full: impl Into<Option<&'a str>>) -> Self {
         let mut link = Link::open(place, Desk::default()).unwrap();
         let handle = link.handle();
         let compositor: WlCompositor = link.bind(4).unwrap();
         let shell: XdgWmBase = link.bind(1).unwrap();
         let shm = link.bind(1).unwrap();
         link.state.seat = link.bind(8);
-        let mut outputs = Outputs::default();
-        let outputs = outputs.refresh(&mut link).unwrap();
-        let output = outputs.iter().find(|o| o.info().name == screen).unwrap();
         let surface = compositor.create_surface(&handle, ());
         let role = shell.get_xdg_surface(&surface, &handle, ());
         let top = role.get_toplevel(&handle, ());
         top.set_title("test".into());
-        top.set_fullscreen(Some(&output.proxy));
+        if let Some(screen) = full.into() {
+            let mut outputs = Outputs::default();
+            let outputs = outputs.refresh(&mut link).unwrap();
+            let output = outputs.iter().find(|o| o.info().name == screen).unwrap();
+            top.set_fullscreen(Some(&output.proxy));
+        }
         surface.commit();
         let mut window = Self {
             link,
@@ -139,7 +142,8 @@ impl Window {
         });
     }
 
-    fn draw(&mut self, draw: impl Fn(&mut [u8])) {
+    /// Shows what this makes of the window's pixels.
+    pub fn draw(&mut self, draw: impl Fn(&mut [u8])) {
         let (width, height) = self.size();
         self.sheets.retain(|sheet| sheet.size == (width, height));
         if self.sheets.len() < 3 {
@@ -197,7 +201,11 @@ impl Window {
 
     /// Everything until `enough`, and forgets it.
     pub fn see(&mut self, enough: impl Fn(&[Seen]) -> bool) -> Vec<Seen> {
-        let end = Instant::now() + Duration::from_secs(5);
+        self.see_within(Duration::from_secs(5), enough)
+    }
+
+    pub fn see_within(&mut self, most: Duration, enough: impl Fn(&[Seen]) -> bool) -> Vec<Seen> {
+        let end = Instant::now() + most;
         let came = self.link.wait(end, |desk| enough(&desk.seen)).unwrap();
         let seen = std::mem::take(&mut self.link.state.seen);
         assert!(came, "that is all that came: {seen:?}");

@@ -6,6 +6,7 @@
 //! empty.
 #![cfg(target_os = "linux")]
 
+mod banner;
 mod capture;
 mod cards;
 mod clipboard;
@@ -16,10 +17,12 @@ mod outputs;
 mod place;
 mod screens;
 mod sound;
-#[cfg(test)]
-mod testing;
+#[cfg(any(test, feature = "testing"))]
+#[allow(clippy::unwrap_used, reason = "only tests use it")]
+pub mod testing;
 mod wire;
 
+pub use banner::{Banner, BannerEvent, BannerPicture, OnBanner};
 pub use capture::Capture;
 pub use cards::wake_targets;
 pub use clipboard::LinuxClipboard;

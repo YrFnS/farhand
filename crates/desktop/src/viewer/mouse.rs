@@ -6,6 +6,7 @@ use winit::event::{ElementState, KeyEvent, MouseButton, MouseScrollDelta};
 use winit::keyboard::PhysicalKey;
 
 use super::screen::Screen;
+use super::twins::Twins;
 use crate::input::keys;
 use crate::input::router::{Outcome, Press};
 
@@ -19,6 +20,8 @@ pub struct Mouse {
     pub held: Vec<PointerButton>,
     /// Movement goes to the host instead of places.
     pub locked: bool,
+    /// Only while X11 holds the pointer.
+    pub twins: Option<Twins>,
 }
 
 fn button(button: MouseButton) -> Option<PointerButton> {

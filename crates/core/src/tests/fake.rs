@@ -43,6 +43,8 @@ pub(super) struct FakeSystem {
 /// The knobs of the made-up camera.
 pub(super) struct FakeVideo {
     pub width: AtomicU32,
+    /// Screens beside the one that is shown.
+    pub others: AtomicU32,
     pub bytes: AtomicU32,
     /// Pictures come this often when there is room, in microseconds.
     pub every_us: AtomicU64,
@@ -63,6 +65,7 @@ impl FakeSystem {
             }),
             video: Arc::new(FakeVideo {
                 width: AtomicU32::new(1920),
+                others: AtomicU32::new(0),
                 bytes: AtomicU32::new(5_000),
                 every_us: AtomicU64::new(2_000),
                 made: AtomicU64::new(0),
@@ -89,13 +92,15 @@ impl FakeSystem {
 
 impl HostBackend for FakeSystem {
     fn screens(&self) -> Result<Vec<Screen>> {
-        Ok(vec![Screen {
-            id: ScreenId(0),
+        let others = self.video.others.load(Ordering::Relaxed);
+        let screen = |id| Screen {
+            id: ScreenId(id),
             name: "made up".into(),
             width: self.video.width.load(Ordering::Relaxed),
             height: 1080,
-            primary: true,
-        }])
+            primary: id == 0,
+        };
+        Ok((0..=others).map(screen).collect())
     }
 
     fn open_video(&self, request: &VideoRequest) -> Result<Box<dyn VideoSource>> {

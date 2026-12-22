@@ -9,9 +9,11 @@ mod mouse;
 mod overlay;
 mod paint;
 mod planes;
+mod rows;
 mod screen;
 mod session;
 mod soft;
+mod twins;
 mod window;
 
 pub use screen::{Quality, Wants};

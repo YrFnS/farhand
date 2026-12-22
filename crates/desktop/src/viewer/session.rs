@@ -26,7 +26,12 @@ impl Screen {
     pub fn connect(&mut self, net: &Net, id: LinkId) {
         self.retry_at = None;
         self.end_session();
-        self.say_big(&format!("Connecting to {}", self.name), "", false);
+        if self.broken {
+            // What happened stays while it tries again and again.
+            self.overlay.ui.set_message_hint("Trying again now".into());
+        } else {
+            self.say_big(&format!("Connecting to {}", self.name), "", false);
+        }
         let link = Arc::new(Link::new(id, self.painter.canvas.clone()));
         let events: Arc<dyn farhand_core::ViewerEvents> = Arc::<Link>::clone(&link);
         match net.connect(self.device, events) {
@@ -109,6 +114,7 @@ impl Screen {
             .or_else(|| screens.first());
         self.screen = first.map_or(ScreenId(0), |screen| screen.id);
         self.set_screens(screens);
+        self.broken = false;
         self.say_big("Waiting for the picture", "", false);
         self.start_video();
         if self.wants.sound {
@@ -184,6 +190,7 @@ impl Screen {
         self.release();
         self.end_session();
         let (text, hint, again) = words::ended(reason, &self.name);
+        self.broken = again;
         if again && let Some(wait) = self.backoff.next() {
             self.retry_at = Some(Instant::now() + wait);
             app::keep_ticking();

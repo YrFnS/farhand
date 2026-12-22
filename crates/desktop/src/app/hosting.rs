@@ -6,11 +6,11 @@ use std::time::{Duration, Instant};
 use farhand_core::ApprovalId;
 use i_slint_backend_winit::WinitWindowAccessor;
 use slint::{CloseRequestResponse, ComponentHandle, PlatformError};
-use winit::dpi::PhysicalPosition;
 
+use super::strip::Shown;
 use super::{App, post};
+use crate::Approval;
 use crate::shell::{Role, with_role};
-use crate::{Approval, Strip};
 
 struct Question {
     id: ApprovalId,
@@ -21,7 +21,7 @@ struct Question {
 
 #[derive(Default)]
 pub struct Hosting {
-    strip: Option<Strip>,
+    strip: Option<Shown>,
     questions: Vec<Question>,
     window: Option<Approval>,
 }
@@ -31,33 +31,30 @@ impl Hosting {
     pub fn controlled(&mut self, text: &str) -> Result<(), PlatformError> {
         if text.is_empty() {
             if let Some(strip) = self.strip.take() {
-                strip.hide()?;
+                strip.close()?;
             }
             return Ok(());
         }
-        if self.strip.is_none() {
-            let strip = with_role(Role::Strip, Strip::new)?;
-            strip.on_stop(App::stop_hosting);
-            // It goes when the session does, not before.
-            strip
-                .window()
-                .on_close_requested(|| CloseRequestResponse::KeepWindowShown);
-            strip.show()?;
-            let weak = strip.as_weak();
-            // Once it is there.
-            slint::Timer::single_shot(Duration::from_millis(150), move || {
-                if let Some(strip) = weak.upgrade() {
-                    strip.window().with_winit_window(top_middle);
-                }
-                #[cfg(target_os = "linux")]
-                crate::sys::hyprland::pin_strip();
-            });
-            self.strip = Some(strip);
-        }
         if let Some(strip) = &self.strip {
-            strip.set_text(text.into());
+            strip.say(text);
+        } else {
+            self.strip = Some(Shown::open(text)?);
         }
         Ok(())
+    }
+
+    /// Draws the strip where that isn't Slint's own work.
+    pub fn draw(&self) {
+        if let Some(strip) = &self.strip {
+            strip.draw();
+        }
+    }
+
+    #[cfg(target_os = "linux")]
+    pub fn strip_event(&mut self, event: farhand_linux::BannerEvent) {
+        if let Some(strip) = &mut self.strip {
+            strip.event(event);
+        }
     }
 
     pub fn ask(
@@ -143,18 +140,4 @@ impl App {
         }
         self.hosting.tick(Instant::now());
     }
-}
-
-/// Wayland doesn't let a window say where it goes; Hyprland is asked in its
-/// own way.
-fn top_middle(window: &winit::window::Window) {
-    let Some(monitor) = window
-        .primary_monitor()
-        .or_else(|| window.current_monitor())
-    else {
-        return;
-    };
-    let (corner, size) = (monitor.position(), monitor.size());
-    let x = corner.x + (size.width as i32 - window.outer_size().width as i32) / 2;
-    window.set_outer_position(PhysicalPosition::new(x, corner.y + 6));
 }
