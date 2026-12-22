@@ -30,8 +30,8 @@ pub struct Settings {
     pub min_kbps: u32,
     /// The one to try first, then the rest.
     pub codecs: Vec<Codec>,
-    /// Pictures on their way at once. One is quickest on a good network, a
-    /// few keep the picture smooth over a long distance.
+    /// Pictures on their way at once. One is quickest on a good network, two
+    /// are smoother. A long way adds what it needs by itself.
     pub frames_in_flight: u8,
 
     pub sync_clipboard: bool,

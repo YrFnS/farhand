@@ -57,3 +57,14 @@ fn silence_counts_from_the_last_sign_of_life() {
     flow.answered(0, start + ms(300));
     assert_eq!(flow.silence(start + ms(350)), ms(50));
 }
+
+#[test]
+fn only_a_long_way_takes_more_pictures() {
+    let ms = Duration::from_millis;
+    assert_eq!(window(2, ms(0), 60.0), 2);
+    assert_eq!(window(2, ms(15), 60.0), 2, "Wi-Fi at home");
+    assert_eq!(window(2, ms(56), 60.0), 5);
+    assert_eq!(window(1, ms(56), 30.0), 2);
+    assert_eq!(window(2, ms(175), 60.0), 12);
+    assert_eq!(window(2, Duration::from_secs(9), 240.0), 14);
+}
