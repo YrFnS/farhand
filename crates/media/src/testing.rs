@@ -122,3 +122,25 @@ pub(crate) fn likeness(frame: &Frame, original: &Picture) -> f64 {
     let mean = error / f64::from(frame.width * frame.height);
     10.0 * (255.0f64.powi(2) / mean.max(1e-9)).log10()
 }
+
+/// A page of dark letters on white, as far as an encoder can tell: strokes a
+/// few pixels wide, with lines between them.
+pub(crate) fn page(width: u32, height: u32) -> Picture {
+    let mut bytes = Vec::with_capacity((width * height * 4) as usize);
+    for y in 0..height {
+        for x in 0..width {
+            let cell = (x / 3 * 7919 + y / 3 * 104_729) % 65_521;
+            let ink = y % 18 < 12 && x % 12 < 9 && (cell * cell % 65_521) % 5 < 2;
+            bytes.extend(if ink {
+                [30, 30, 30, 0]
+            } else {
+                [250, 250, 250, 0]
+            });
+        }
+    }
+    Picture {
+        width,
+        height,
+        bytes,
+    }
+}

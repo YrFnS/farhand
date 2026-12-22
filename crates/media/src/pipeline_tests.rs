@@ -7,7 +7,7 @@ use std::time::{Duration, Instant};
 use farhand_platform::{Decoder, DmaBuf, Error, Frame, Pixels, Result, ScreenCapture, VideoSource};
 use farhand_proto::{Codec, ScreenId, VideoRequest};
 
-use crate::testing::{likeness, pattern};
+use crate::testing::{likeness, page, pattern};
 use crate::{Memory, OpenCapture, PipelineSource, VideoDecoder};
 
 const SHORT: Duration = Duration::from_millis(5);
@@ -108,7 +108,7 @@ fn a_still_screen_gives_a_key_frame_then_gets_sharp_then_rests() {
             repeats += 1;
         }
     }
-    assert!((1..=12).contains(&repeats), "{repeats} repeats");
+    assert!((1..=60).contains(&repeats), "{repeats} repeats");
     assert!(source.next(Duration::from_millis(100)).unwrap().is_none());
 
     // Still nothing changes, but a viewer lost its place.
@@ -168,4 +168,29 @@ fn main_memory_takes_over_when_the_card_fails_later() {
     // It doesn't try a third time.
     desk.borrow_mut().frames.push_front(on_card());
     assert!(matches!(source.next(SHORT), Err(Error::Unsupported(_))));
+}
+
+#[test]
+fn text_gets_readable_on_a_slow_network_too() {
+    let (width, height) = (772, 540);
+    let whole = page(width, height);
+    let desk = desk([page(width, height).frame()]);
+    let request = VideoRequest {
+        fit: None,
+        max_kbps: 1_000,
+        ..request()
+    };
+    let mut source = PipelineSource::new(&request, opener(&desk)).unwrap();
+    let mut decoder = VideoDecoder::software().unwrap();
+    decoder.configure(&source.params()).unwrap();
+    let mut bytes = 0;
+    let mut shown = None;
+    // Until the source has nothing more to say.
+    while let Some(picture) = source.next(Duration::from_millis(300)).unwrap() {
+        bytes += picture.bytes.len();
+        shown = decoder.decode(&picture.bytes).unwrap();
+        assert!(bytes < 300_000, "it goes on for ever");
+    }
+    let seen = likeness(&shown.unwrap(), &whole);
+    assert!(seen > 28.0, "{seen:.1} dB after {bytes} bytes");
 }

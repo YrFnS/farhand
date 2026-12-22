@@ -28,8 +28,20 @@ const FIRST_PICTURE: Duration = Duration::from_secs(3);
 /// rough. A screen that then rests is sent again until it is sharp. It rests
 /// when nothing came for so many pictures' time, which a film never reaches.
 const REST: u32 = 3;
-/// How often it is sent again at most.
-const MOST_REPEATS: u32 = 12;
+/// So many times it goes as often as any picture. That is all it takes on a
+/// good network.
+const SMALL_REPEATS: u32 = 12;
+/// On a slow one each of those is too small to make text readable, however
+/// many there are. The same bytes in fewer pictures do, so the later ones are
+/// this large, as a part of what the whole may take.
+const LARGE_REPEATS: usize = 12;
+/// But never so large that a new picture has to wait for longer than this.
+const LARGEST: Duration = Duration::from_millis(134);
+/// So many small pictures in a row had room for more and nothing left to say.
+/// One alone can be the encoder's delay in following a new bitrate.
+const DONE: u32 = 3;
+/// To get sharp may take a byte for so many pixels.
+const PIXELS_A_BYTE: usize = 2;
 
 pub struct PipelineSource {
     screen: ScreenId,
@@ -41,10 +53,15 @@ pub struct PipelineSource {
     encoder: VideoEncoder,
     params: VideoParams,
     key_wanted: bool,
-    /// How often the last picture may still be sent again.
+    /// How many bytes may still go into sending the last picture again.
+    to_sharpen: usize,
+    /// How often it has been sent again. More than never means that the screen
+    /// rests.
     repeats: u32,
-    /// It has been sent again already, so the screen rests.
-    resting: bool,
+    /// How many small ones came last.
+    small: u32,
+    /// For how many pictures' time the next one counts.
+    grown: u32,
     sent_at: Instant,
 }
 
@@ -81,8 +98,10 @@ impl PipelineSource {
             params: params(request.screen, setup.fps, &encoder),
             encoder,
             key_wanted: true,
+            to_sharpen: 0,
             repeats: 0,
-            resting: false,
+            small: 0,
+            grown: 1,
             sent_at: Instant::now(),
         })
     }
@@ -126,18 +145,50 @@ impl PipelineSource {
         let fresh = fresh || picture.key;
         self.params = params(self.screen, self.fps, &self.encoder);
         self.key_wanted &= !picture.key;
-        let share = self.kbps as usize * 1000 / 8 / usize::from(self.fps);
-        self.resting = !fresh;
         self.sent_at = Instant::now();
-        self.repeats = if fresh {
-            MOST_REPEATS
-        } else if picture.bytes.len() < share / 4 {
-            // There was room for more and nothing left to say.
+        self.repeats = if fresh { 0 } else { self.repeats + 1 };
+        let small = picture.bytes.len() < self.share() * self.grown as usize / 4;
+        self.small = if small && !fresh { self.small + 1 } else { 0 };
+        self.to_sharpen = if fresh {
+            self.most_to_sharpen()
+        } else if self.small >= DONE
+            // Such an encoder starts anew when the bitrate has changed, with a
+            // key frame as rough as the first.
+            || (self.repeats >= SMALL_REPEATS && !self.encoder.live_bitrate())
+        {
             0
         } else {
-            self.repeats.saturating_sub(1)
+            self.to_sharpen.saturating_sub(picture.bytes.len())
         };
+        self.grow(if self.repeats < SMALL_REPEATS {
+            1
+        } else {
+            self.large()
+        });
         Some(picture)
+    }
+
+    /// The bytes that each picture gets.
+    fn share(&self) -> usize {
+        self.kbps as usize * 1000 / 8 / usize::from(self.fps)
+    }
+
+    fn most_to_sharpen(&self) -> usize {
+        self.params.width as usize * self.params.height as usize / PIXELS_A_BYTE
+    }
+
+    /// For how many pictures' time a large repeat counts.
+    fn large(&self) -> u32 {
+        let wanted = self.most_to_sharpen() / LARGE_REPEATS / self.share().max(1);
+        let most = LARGEST.as_millis() * u128::from(self.fps) / 1000;
+        u32::try_from(most.min(wanted as u128)).map_or(1, |grown| grown.max(1))
+    }
+
+    /// Makes the next pictures so much larger. As they come that much later,
+    /// the bitrate stays what it is.
+    fn grow(&mut self, grown: u32) {
+        self.grown = grown;
+        self.encoder.set_bitrate(self.kbps.saturating_mul(grown));
     }
 
     /// When the last picture is to be sent again if no new one comes.
@@ -145,10 +196,10 @@ impl PipelineSource {
         if self.key_wanted {
             return Some(self.sent_at);
         }
-        let pictures = match (self.repeats, self.resting) {
+        let pictures = match (self.to_sharpen, self.repeats) {
             (0, _) => return None,
-            (_, true) => 1,
-            (_, false) => REST,
+            (_, 0) => REST,
+            _ => self.grown,
         };
         Some(self.sent_at + Duration::from_secs(1) * pictures / u32::from(self.fps))
     }
@@ -167,10 +218,14 @@ impl VideoSource for PipelineSource {
             let wait = until.saturating_duration_since(Instant::now());
             let picture = match self.capture.next_frame(wait)? {
                 Some(frame) => {
+                    self.grow(1);
                     let picture = self.encode(frame)?;
                     self.sent(picture, true)
                 }
                 None if again.is_some_and(|at| at <= Instant::now()) => {
+                    if self.key_wanted {
+                        self.grow(1);
+                    }
                     let picture = self.encoder.encode_again(self.key_wanted)?;
                     self.sent(picture, false)
                 }
@@ -188,7 +243,7 @@ impl VideoSource for PipelineSource {
 
     fn set_bitrate(&mut self, kbps: u32) {
         self.kbps = kbps;
-        self.encoder.set_bitrate(kbps);
+        self.grow(self.grown);
     }
 }
 

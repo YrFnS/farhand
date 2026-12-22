@@ -127,6 +127,11 @@ impl VideoEncoder {
         self.running.choice.name
     }
 
+    /// Whether its bitrate changes without a key frame.
+    pub(crate) fn live_bitrate(&self) -> bool {
+        self.running.choice.live_bitrate
+    }
+
     /// What was tried before the encoder that works, and why it didn't.
     pub fn failures(&self) -> &[String] {
         &self.failures
