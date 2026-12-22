@@ -38,6 +38,7 @@ mod ff;
 mod fit;
 mod hardware;
 mod order;
+mod pipeline;
 mod pool;
 #[cfg(windows)]
 mod qsv;
@@ -56,6 +57,8 @@ mod fit_tests;
 #[cfg(test)]
 mod order_tests;
 #[cfg(test)]
+mod pipeline_tests;
+#[cfg(test)]
 mod rgb_tests;
 #[cfg(test)]
 mod scale_tests;
@@ -69,4 +72,5 @@ mod video_tests;
 pub use decoder::VideoDecoder;
 pub use encoder::{VideoEncoder, open_encoder, open_encoder_named};
 pub use ff::show_ffmpeg_log;
+pub use pipeline::{Memory, OpenCapture, PipelineSource};
 pub use sound::{OpusDecoder, OpusSource};
