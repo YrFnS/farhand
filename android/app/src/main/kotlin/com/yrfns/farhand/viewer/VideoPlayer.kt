@@ -63,8 +63,8 @@ class VideoPlayer(private val panelRates: List<Float>, private val events: Event
         last = -1
         if (old?.codec != new.codec || old.width != new.width || old.height != new.height) {
             closeDecoder()
-            failures = 0
         }
+        failures = 0
         setRate()
     }
 

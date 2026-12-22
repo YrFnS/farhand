@@ -164,6 +164,12 @@ class ViewerLink(
         call { it.startVideo(request) }
     }
 
+    /** The owner changed what to ask for, so a decoder that failed before gets another chance. */
+    fun showAnew() {
+        failedCodecs.clear()
+        show()
+    }
+
     fun sound(on: Boolean) = call { it.setAudio(on) }
 
     private fun connect() {

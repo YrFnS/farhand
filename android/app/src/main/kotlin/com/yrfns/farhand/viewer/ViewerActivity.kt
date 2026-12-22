@@ -261,7 +261,7 @@ class ViewerActivity : FarhandActivity(), ViewerLink.Listener {
         if (reason == null) return veil.hide()
         val retry = Veil.Choice(R.string.try_again) {
             veil.hide()
-            link.show()
+            link.showAnew()
         }
         veil.show(getString(R.string.picture_stopped), reason, retry, Veil.Choice(R.string.close, ::finish))
     }
@@ -302,7 +302,7 @@ class ViewerActivity : FarhandActivity(), ViewerLink.Listener {
         ) { look(it, again = true) }
 
         override fun quality() {
-            quality?.choose(this@ViewerActivity, app.prefs.fitToPhone, { app.prefs.fitToPhone = it }, link::show)
+            quality?.choose(this@ViewerActivity, app.prefs.fitToPhone, { app.prefs.fitToPhone = it }, link::showAnew)
         }
 
         override fun sound() {
