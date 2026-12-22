@@ -1,7 +1,7 @@
 //! The Kotlin `HostBackend` and what it opens, as the core knows them.
 
 use std::cell::Cell;
-use std::sync::Arc;
+use std::sync::{Arc, OnceLock};
 use std::time::Duration;
 
 use farhand_platform::{
@@ -26,12 +26,18 @@ use crate::jvm;
 
 pub struct Backend {
     java: Global<JHostBackend<'static>>,
+    /// Kept, because what `watch` was given has to be called for as long as
+    /// the backend lives, and the core asks for the clipboard anew each time.
+    clipboard: OnceLock<Arc<Board>>,
 }
 
 impl Backend {
     pub fn new(env: &mut Env<'_>, java: &JObject<'_>) -> Result<Self, Error> {
         let java = env.new_cast_global_ref::<JHostBackend<'_>>(java)?;
-        Ok(Self { java })
+        Ok(Self {
+            java,
+            clipboard: OnceLock::new(),
+        })
     }
 }
 
@@ -74,6 +80,9 @@ impl HostBackend for Backend {
     }
 
     fn clipboard(&self) -> Option<Arc<dyn Clipboard>> {
+        if let Some(clipboard) = self.clipboard.get() {
+            return Some(clipboard.clone());
+        }
         let java = jvm::call(|env| {
             let clipboard = self.java.clipboard(env)?;
             if clipboard.is_null() {
@@ -81,8 +90,8 @@ impl HostBackend for Backend {
             }
             Ok(Some(env.new_cast_global_ref::<JClipboard<'_>>(&clipboard)?))
         });
-        let java = java.ok().flatten()?;
-        Some(Arc::new(Board::new(java)))
+        let board = Arc::new(Board::new(java.ok().flatten()?));
+        Some(self.clipboard.get_or_init(|| board).clone())
     }
 }
 
