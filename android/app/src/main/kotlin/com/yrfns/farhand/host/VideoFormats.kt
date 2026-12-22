@@ -43,7 +43,6 @@ internal class EncoderChoice(
         // One picture in, one out.
         format.setInteger(MediaFormat.KEY_LATENCY, 1)
         format.setInteger(MediaFormat.KEY_MAX_B_FRAMES, 0)
-        format.setInteger(MediaFormat.KEY_PREPEND_HEADER_TO_SYNC_FRAMES, 1)
         if (encoder?.isBitrateModeSupported(EncoderCapabilities.BITRATE_MODE_CBR) == true) {
             format.setInteger(MediaFormat.KEY_BITRATE_MODE, EncoderCapabilities.BITRATE_MODE_CBR)
         }
