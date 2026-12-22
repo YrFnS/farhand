@@ -123,7 +123,7 @@ export component DetailsPage inherits Rectangle {
             HorizontalLayout {
                 spacing: 8px;
                 Btn { icon: @image-url("icons/back.svg"); label: "Back"; kind: Kind.quiet; clicked => { root.back(); } }
-                Title { text: root.device.name; horizontal-stretch: 1; overflow: elide; vertical-alignment: center; }
+                Title { text: root.device.name; horizontal-stretch: 1; overflow: elide; }
                 Btn { text: "Connect"; kind: Kind.primary; clicked => { Act.connect(root.device.id); } }
             }
             Hint { text: root.device.status; }

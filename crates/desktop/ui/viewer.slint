@@ -1,4 +1,4 @@
-import { ViewBtn, Choice, MessageCard } from "viewer-parts.slint";
+import { ViewBtn, Choice, MessageCard, Hint } from "viewer-parts.slint";
 
 export struct ViewScreen { id: int, name: string }
 
@@ -96,9 +96,19 @@ export component ViewerUi inherits Window {
             if root.can-control && root.platform == "android" : ViewBtn { icon: @image-url("icons/power.svg"); tip: "Power"; clicked => { root.system("power"); } }
             if root.can-control && root.platform == "windows" : ViewBtn { word: "Ctrl+Alt+Del"; tip: "Send Ctrl+Alt+Del"; clicked => { root.system("attention"); } }
             Rectangle { width: 8px; }
-            ViewBtn { icon: @image-url("icons/chevron.svg"); turned: true; tip: "Hide this bar"; clicked => { root.open = false; root.panel = 0; } }
+            ViewBtn { icon: @image-url("icons/up.svg"); tip: "Hide this bar"; clicked => { root.open = false; root.panel = 0; } }
             ViewBtn { icon: @image-url("icons/close.svg"); tip: "Disconnect"; clicked => { root.leave(); } }
         }
+    }
+
+    if root.open && root.panel == 0 && Hint.text != "" : Rectangle {
+        x: (root.width - self.width) / 2;
+        y: 49px;
+        width: said.preferred-width + 20px;
+        height: 26px;
+        border-radius: 7px;
+        background: #15181af2;
+        said := Text { text: Hint.text; color: white; font-size: 12px; }
     }
 
     sheet := Rectangle {
@@ -143,11 +153,11 @@ export component ViewerUi inherits Window {
     if root.stats && root.stats-text != "" : Rectangle {
         x: 10px;
         y: root.height - self.height - 10px;
-        width: 210px;
+        width: 230px;
         height: numbers.min-height;
         background: #15181acc;
         border-radius: 8px;
-        numbers := VerticalLayout { padding: 9px; Text { text: root.stats-text; color: white; font-size: 12px; } }
+        numbers := VerticalLayout { padding: 9px; Text { text: root.stats-text; color: white; font-size: 12px; wrap: word-wrap; } }
     }
 
     if root.toast != "" : Rectangle {

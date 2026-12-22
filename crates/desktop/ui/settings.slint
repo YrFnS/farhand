@@ -12,7 +12,7 @@ component Number inherits HorizontalLayout {
     callback edited(int);
     spacing: 8px;
     SpinBox { value: root.value; minimum: root.least; maximum: root.most; step-size: root.step; width: 120px; edited(v) => { root.edited(v); } }
-    if root.unit != "" : Hint { text: root.unit; vertical-alignment: center; width: 44px; }
+    if root.unit != "" : Hint { text: root.unit; vertical-alignment: center; width: 54px; }
 }
 
 component Words inherits HorizontalLayout {

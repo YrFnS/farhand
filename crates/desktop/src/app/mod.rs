@@ -57,6 +57,8 @@ pub fn with(act: impl FnOnce(&mut App)) {
             && let Some(app) = app.as_mut()
         {
             act(app);
+            // The event loop may go to sleep right after this.
+            app.viewers.draw_overlays();
         }
     });
 }

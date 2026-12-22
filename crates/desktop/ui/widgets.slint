@@ -81,12 +81,16 @@ export component Title inherits Text {
     color: Theme.text;
     font-size: Theme.big;
     font-weight: 650;
+    vertical-alignment: center;
 }
 
 export component Section inherits Text {
     color: Theme.muted;
     font-size: Theme.small;
     font-weight: 600;
+    // Closer to what it names than to what is above it.
+    min-height: 28px;
+    vertical-alignment: bottom;
 }
 
 export component Body inherits Text {

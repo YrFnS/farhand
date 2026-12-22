@@ -1,9 +1,11 @@
+// What the button under the pointer does.
+export global Hint { in-out property <string> text; }
+
 export component ViewBtn inherits Rectangle {
     in property <image> icon;
     in property <string> word;
     in property <string> tip;
     in property <bool> on;
-    in property <bool> turned;
     callback clicked();
     width: root.word != "" ? label.preferred-width + 16px : 34px;
     height: 34px;
@@ -12,9 +14,14 @@ export component ViewBtn inherits Rectangle {
     accessible-role: button;
     accessible-label: root.tip;
     accessible-action-default => { root.clicked(); }
-    if root.word == "" : Image { source: root.icon; width: 19px; height: 19px; colorize: white; transform-rotation: root.turned ? -90deg : 0deg; }
+    if root.word == "" : Image { source: root.icon; width: 19px; height: 19px; colorize: white; }
     label := Text { text: root.word; color: white; font-size: 12px; font-weight: 600; }
-    touch := TouchArea { clicked => { root.clicked(); } }
+    touch := TouchArea {
+        clicked => { root.clicked(); }
+        changed has-hover => {
+            if (self.has-hover) { Hint.text = root.tip; } else if (Hint.text == root.tip) { Hint.text = ""; }
+        }
+    }
 }
 
 export component Choice inherits Rectangle {

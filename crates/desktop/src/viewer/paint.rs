@@ -135,10 +135,11 @@ impl Painter {
                 let with = gpu.name.clone();
                 (Brush::Gpu(Box::new(gpu)), with)
             }
-            Err(why) => (
-                Brush::Soft(Box::new(Soft::new(window)?)),
-                format!("no graphics card ({why})"),
-            ),
+            Err(why) => {
+                eprintln!("farhand: pictures are drawn without a graphics card: {why}");
+                let soft = Soft::new(window)?;
+                (Brush::Soft(Box::new(soft)), "Drawn by the processor".into())
+            }
         };
         let canvas = Canvas(Arc::clone(&shared));
         let thread = thread::Builder::new()

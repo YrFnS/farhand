@@ -22,7 +22,7 @@ export component AboutPage inherits Rectangle {
                         Body { text: "farhand " + Data.version; font-weight: 600; vertical-alignment: top; }
                         Hint { text: "Your own devices, from any of them. No account, no ads, no server."; }
                     }
-                    Btn { text: "Quit farhand"; clicked => { Act.quit(); } }
+                    VerticalLayout { alignment: center; Btn { text: "Quit farhand"; clicked => { Act.quit(); } } }
                 }
             }
             Card {

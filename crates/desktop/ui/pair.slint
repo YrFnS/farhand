@@ -15,7 +15,7 @@ export component PairPage inherits Rectangle {
             HorizontalLayout {
                 spacing: 8px;
                 Btn { icon: @image-url("icons/back.svg"); label: "Back"; kind: Kind.quiet; clicked => { root.back(); } }
-                Title { text: "Pair a device"; horizontal-stretch: 1; vertical-alignment: center; }
+                Title { text: "Pair a device"; horizontal-stretch: 1; }
             }
             Section { text: "Show a code here"; }
             Card {

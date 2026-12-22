@@ -28,11 +28,10 @@ export component TransfersPage inherits Rectangle {
                     VerticalLayout {
                         alignment: center;
                         Image {
-                            source: @image-url("icons/send.svg");
+                            source: item.sending ? @image-url("icons/send.svg") : @image-url("icons/receive.svg");
                             width: 20px;
                             height: 20px;
                             colorize: Theme.muted;
-                            transform-rotation: item.sending ? 0deg : 180deg;
                         }
                     }
                     VerticalLayout {
