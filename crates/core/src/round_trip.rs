@@ -28,6 +28,12 @@ impl LowestRoundTrip {
         self.current = self.current.min(sample);
         self.current.min(self.previous)
     }
+
+    /// `None` until there was a sample.
+    pub(crate) fn get(&self) -> Option<Duration> {
+        let lowest = self.current.min(self.previous);
+        (lowest != Duration::MAX).then_some(lowest)
+    }
 }
 
 #[cfg(test)]

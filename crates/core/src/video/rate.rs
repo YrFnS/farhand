@@ -13,7 +13,7 @@
 use std::collections::VecDeque;
 use std::time::{Duration, Instant};
 
-use super::flow::Answer;
+use super::flow::{Answer, window};
 use crate::round_trip::LowestRoundTrip;
 
 /// Where it starts when nothing is known. Good on any home network, and it
@@ -107,6 +107,11 @@ impl RateControl {
     pub(crate) fn restart(&mut self, now: Instant) {
         self.samples.clear();
         self.since = now;
+    }
+
+    /// How many pictures may be unanswered, where the person set `setting`.
+    pub(crate) fn window(&self, setting: u8) -> u8 {
+        window(setting, self.lowest.get().unwrap_or_default(), self.fps)
     }
 
     /// A picture arrived. `round_trip` is the network's own at this moment.

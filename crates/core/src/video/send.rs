@@ -333,7 +333,7 @@ impl VideoThread {
     /// Whether there is room for a picture, and how much longer to wait for
     /// an answer before calling it a stall.
     fn look(&self, rate: &RateControl, patience: Duration) -> (bool, Duration) {
-        let window = self.store.settings().frames_in_flight;
+        let window = rate.window(self.store.settings().frames_in_flight);
         let answers = lock(&self.desk.flow);
         let bytes = answers.flow.unanswered_bytes();
         if bytes == 0 {

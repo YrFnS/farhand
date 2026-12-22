@@ -1,6 +1,19 @@
 use std::collections::VecDeque;
 use std::time::{Duration, Instant};
 
+/// More than this wouldn't help the picture, only hide a slow line.
+const MOST_ON_A_LONG_WAY: f64 = 12.0;
+
+/// How many pictures may be unanswered. Over a long way the answer to each
+/// comes late even when nothing waits, so the pictures that fit into the
+/// empty line's round trip come on top of what the person set. At home that
+/// is none.
+pub(crate) fn window(setting: u8, lowest_round_trip: Duration, fps: f64) -> u8 {
+    let under_way = lowest_round_trip.as_secs_f64() * fps;
+    // The cast cuts to a whole number, and the limit is a small one.
+    setting.saturating_add(under_way.min(MOST_ON_A_LONG_WAY) as u8)
+}
+
 /// Which pictures are on their way. The host sends the next one only while
 /// fewer than a few are unanswered, so none can queue up in between.
 pub(crate) struct Flow {
