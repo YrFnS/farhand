@@ -1,0 +1,103 @@
+export struct Device {
+    id: string,
+    name: string,
+    platform: string,
+    status: string,
+    nearby: bool,
+    view: bool,
+    control: bool,
+    clipboard: bool,
+    files: bool,
+    unattended: bool,
+}
+
+export struct Near { id: string, name: string }
+
+export struct Transfer {
+    id: int,
+    name: string,
+    detail: string,
+    sending: bool,
+    progress: float,
+    running: bool,
+    failed: bool,
+    place: string,
+}
+
+export struct Session { id: int, name: string, detail: string, hosting: bool }
+
+export struct Offer { open: bool, code: string, left: string, qr: image }
+
+export struct Options {
+    device-name: string,
+    theme: int,
+    start-at-login: bool,
+    keep-running: bool,
+    stop-key: string,
+    port: int,
+    discoverable: bool,
+    relay: int,
+    own-relays: string,
+    view: bool,
+    control: bool,
+    clipboard: bool,
+    files: bool,
+    unattended: bool,
+    pairing-seconds: int,
+    approval-seconds: int,
+    max-fps: int,
+    max-mbps: int,
+    min-mbps: int,
+    codec: int,
+    in-flight: int,
+    sync-clipboard: bool,
+    clipboard-mb: int,
+    download-dir: string,
+    viewer-sound: bool,
+    viewer-stats: bool,
+    viewer-grab: bool,
+    viewer-size: int,
+}
+
+export global Data {
+    in property <[Device]> devices;
+    in property <[Near]> nearby;
+    in property <[Transfer]> transfers;
+    in property <[Session]> sessions;
+    in property <Offer> offer;
+    in-out property <Options> options;
+    in property <string> version;
+    in property <string> this-id;
+    in property <bool> windows;
+    // Something the person should read, until they close it.
+    in-out property <string> notice;
+    in-out property <bool> notice-bad;
+    in property <bool> pairing-busy;
+    // Files dropped on the window that wait for a device.
+    in property <string> dropped;
+    // Why nothing works, when the network part didn't start.
+    in property <string> broken;
+}
+
+export global Act {
+    callback connect(string);
+    callback send-files(string);
+    // Which: view, control, clipboard, files, unattended.
+    callback set-right(string, int, bool);
+    callback rename(string, string);
+    callback forget(string);
+    callback open-pairing();
+    callback close-pairing();
+    callback copy-link();
+    callback pair-link(string);
+    callback pair-code(string, string);
+    callback cancel-transfer(int);
+    callback clear-transfers();
+    callback show-folder(string);
+    callback end-session(int);
+    callback apply();
+    callback pick-folder();
+    callback send-dropped(string);
+    callback drop-over();
+    callback quit();
+}

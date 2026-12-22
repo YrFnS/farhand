@@ -1,0 +1,158 @@
+//! The network, as this app uses it: the core's node or, in a `demo` build,
+//! a pretend one. Nothing else in the app knows which it is.
+
+use std::path::PathBuf;
+use std::sync::Arc;
+
+use farhand_core::{
+    ApprovalId, NearbyDevice, Node, NodeConfig, PairedDevice, PairingOffer, Result, SessionId,
+    Settings, TransferId, Viewer, ViewerEvents,
+};
+use farhand_proto::{DeviceId, InputEvent, Rights, VideoRequest};
+
+#[cfg(feature = "demo")]
+pub mod demo;
+#[cfg(feature = "demo")]
+pub mod demo_picture;
+#[cfg(feature = "demo")]
+mod demo_viewer;
+
+pub enum Net {
+    Node(Node),
+    #[cfg(feature = "demo")]
+    Demo(demo::Demo),
+}
+
+pub enum Peer {
+    Viewer(Viewer),
+    #[cfg(feature = "demo")]
+    Demo(demo_viewer::DemoViewer),
+}
+
+/// One call, passed on to whichever it is.
+macro_rules! pass {
+    ($self:ident, $real:ident, $name:ident($($arg:expr),*)) => {
+        match $self {
+            Self::$real(real) => real.$name($($arg),*),
+            #[cfg(feature = "demo")]
+            Self::Demo(demo) => demo.$name($($arg),*),
+        }
+    };
+}
+
+impl Net {
+    pub fn start(config: NodeConfig, demo: bool) -> Result<Self> {
+        #[cfg(feature = "demo")]
+        if demo {
+            return Ok(Self::Demo(demo::Demo::start(config)));
+        }
+        let _ = demo;
+        Node::start(config).map(Self::Node)
+    }
+
+    pub fn id(&self) -> DeviceId {
+        pass!(self, Node, id())
+    }
+
+    pub fn settings(&self) -> Settings {
+        pass!(self, Node, settings())
+    }
+
+    pub fn set_settings(&self, settings: Settings) -> Result<bool> {
+        pass!(self, Node, set_settings(settings))
+    }
+
+    pub fn open_pairing(&self) -> Result<PairingOffer> {
+        pass!(self, Node, open_pairing())
+    }
+
+    pub fn close_pairing(&self) {
+        pass!(self, Node, close_pairing());
+    }
+
+    pub fn pair_with_link(&self, link: &str) -> Result<()> {
+        pass!(self, Node, pair_with_link(link))
+    }
+
+    pub fn pair_with_code(&self, device: DeviceId, code: &str) -> Result<()> {
+        pass!(self, Node, pair_with_code(device, code))
+    }
+
+    pub fn nearby(&self) -> Vec<NearbyDevice> {
+        pass!(self, Node, nearby())
+    }
+
+    pub fn devices(&self) -> Vec<PairedDevice> {
+        pass!(self, Node, devices())
+    }
+
+    pub fn set_rights(&self, device: DeviceId, rights: Rights) -> Result<()> {
+        pass!(self, Node, set_rights(device, rights))
+    }
+
+    pub fn rename(&self, device: DeviceId, name: &str) -> Result<()> {
+        pass!(self, Node, rename(device, name))
+    }
+
+    pub fn unpair(&self, device: DeviceId) -> Result<()> {
+        pass!(self, Node, unpair(device))
+    }
+
+    pub fn answer(&self, id: ApprovalId, yes: bool) {
+        pass!(self, Node, answer(id, yes));
+    }
+
+    pub fn connect(&self, device: DeviceId, events: Arc<dyn ViewerEvents>) -> Result<Peer> {
+        match self {
+            Self::Node(node) => node.connect(device, events).map(Peer::Viewer),
+            #[cfg(feature = "demo")]
+            Self::Demo(demo) => demo.connect(device, events).map(Peer::Demo),
+        }
+    }
+
+    pub fn end(&self, session: SessionId) {
+        pass!(self, Node, end(session));
+    }
+
+    pub fn stop_all(&self) {
+        pass!(self, Node, stop_all());
+    }
+
+    pub fn send_files(&self, device: DeviceId, paths: Vec<PathBuf>) -> Result<Vec<TransferId>> {
+        pass!(self, Node, send_files(device, paths))
+    }
+
+    pub fn cancel_transfer(&self, transfer: TransferId) {
+        pass!(self, Node, cancel_transfer(transfer));
+    }
+}
+
+impl Peer {
+    pub fn id(&self) -> SessionId {
+        pass!(self, Viewer, id())
+    }
+
+    pub fn start_video(&self, request: VideoRequest) -> Result<()> {
+        pass!(self, Viewer, start_video(request))
+    }
+
+    pub fn request_key_frame(&self) {
+        pass!(self, Viewer, request_key_frame());
+    }
+
+    pub fn shown(&self, seq: u64) {
+        pass!(self, Viewer, shown(seq));
+    }
+
+    pub fn set_audio(&self, on: bool) {
+        pass!(self, Viewer, set_audio(on));
+    }
+
+    pub fn input(&self, event: InputEvent) {
+        pass!(self, Viewer, input(event));
+    }
+
+    pub fn end(&self) {
+        pass!(self, Viewer, end());
+    }
+}

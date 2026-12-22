@@ -1,0 +1,35 @@
+import { Theme } from "theme.slint";
+
+// Always on top while someone controls this PC.
+export component Strip inherits Window {
+    in property <string> text;
+    callback stop();
+    title: "farhand: this PC is controlled";
+    icon: @image-url("../assets/icon.png");
+    always-on-top: true;
+    no-frame: true;
+    width: 380px;
+    height: 40px;
+    background: #a52a22;
+    HorizontalLayout {
+        padding-left: 14px;
+        padding-right: 6px;
+        spacing: 10px;
+        VerticalLayout { alignment: center; Rectangle { width: 9px; height: 9px; border-radius: 4.5px; background: white; } }
+        Text { text: root.text; color: white; font-size: 13px; font-weight: 600; vertical-alignment: center; overflow: elide; horizontal-stretch: 1; }
+        VerticalLayout {
+            alignment: center;
+            Rectangle {
+                width: 64px;
+                height: 28px;
+                border-radius: 6px;
+                background: touch.has-hover ? #ffe9e7 : white;
+                accessible-role: button;
+                accessible-label: "Stop";
+                accessible-action-default => { root.stop(); }
+                Text { text: "Stop"; color: #a52a22; font-size: 13px; font-weight: 700; }
+                touch := TouchArea { clicked => { root.stop(); } }
+            }
+        }
+    }
+}

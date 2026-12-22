@@ -1,0 +1,94 @@
+//! What can be asked for on the command line.
+
+use std::ffi::OsString;
+use std::path::{Path, PathBuf};
+
+use crate::control::Request;
+
+pub const HELP: &str = "\
+farhand: control your own devices from each other
+
+  farhand                         open the window, or show the one that is open
+  farhand --background            start without a window
+  farhand connect <device>        look at a paired device
+  farhand send <device> <files>   send files and folders
+  farhand status                  what is connected now
+  farhand stop                    end every session that controls this PC
+  farhand --help, --version
+
+A device is named as in the window. The start of its name is enough when no
+other begins the same way.
+
+To stop with a key on Hyprland, add this to hyprland.conf:
+  bindp = CTRL ALT SHIFT, Escape, exec, farhand stop
+";
+
+/// The line for hyprland.conf, for the settings page. The `p` lets it work
+/// while a viewer has asked for the shortcuts.
+pub const HYPRLAND_STOP: &str = "bindp = CTRL ALT SHIFT, Escape, exec, farhand stop";
+
+#[derive(Debug, PartialEq, Eq)]
+pub enum Command {
+    /// Run the app, or ask the running one to show itself.
+    Open {
+        background: bool,
+        /// Pretend devices, in a `demo` build.
+        demo: bool,
+    },
+    /// For the app that already runs.
+    Ask(Request),
+    Help,
+    Version,
+}
+
+/// `folder` is where relative file names start.
+pub fn parse(args: &[OsString], folder: &Path) -> Result<Command, String> {
+    let words: Vec<Option<&str>> = args.iter().map(|arg| arg.to_str()).collect();
+    let device = |arg: Option<&OsString>| {
+        arg.and_then(|name| name.to_str())
+            .filter(|name| !name.trim().is_empty())
+            .map(str::to_owned)
+            .ok_or_else(|| String::from("Say which device. farhand status lists them."))
+    };
+    match words.as_slice() {
+        [Some("--help" | "-h" | "help"), ..] => Ok(Command::Help),
+        [Some("--version" | "-V")] => Ok(Command::Version),
+        [Some("stop")] => Ok(Command::Ask(Request::Stop)),
+        [Some("status")] => Ok(Command::Ask(Request::Status)),
+        [Some("connect"), rest @ ..] => {
+            if rest.len() > 1 {
+                return Err("farhand connect takes one device. Put quotes around a name with a space in it.".into());
+            }
+            Ok(Command::Ask(Request::Connect {
+                device: device(args.get(1))?,
+            }))
+        }
+        [Some("send"), ..] => {
+            let device = device(args.get(1))?;
+            let paths: Vec<PathBuf> = args.iter().skip(2).map(|arg| folder.join(arg)).collect();
+            if paths.is_empty() {
+                return Err("Say which files to send.".into());
+            }
+            Ok(Command::Ask(Request::Send { device, paths }))
+        }
+        flags => {
+            let mut background = false;
+            let mut demo = false;
+            for flag in flags {
+                match flag {
+                    Some("--background") => background = true,
+                    Some("--demo") if cfg!(feature = "demo") => demo = true,
+                    Some(other) => {
+                        return Err(format!("farhand doesn't know {other}. Try farhand --help."));
+                    }
+                    None => return Err("That isn't text. Try farhand --help.".into()),
+                }
+            }
+            Ok(Command::Open { background, demo })
+        }
+    }
+}
+
+#[cfg(test)]
+#[path = "cli_tests.rs"]
+mod tests;

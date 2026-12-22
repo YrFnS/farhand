@@ -1,0 +1,17 @@
+export component Tray inherits SystemTrayIcon {
+    // Who controls this PC now, or nothing.
+    in property <string> controlled-by;
+    callback open();
+    callback stop();
+    callback quit();
+    icon: root.controlled-by != "" ? @image-url("../assets/tray-on.png") : @image-url("../assets/tray.png");
+    title: "farhand";
+    tooltip: root.controlled-by != "" ? root.controlled-by : "farhand is running";
+    clicked => { root.open(); }
+    Menu {
+        MenuItem { title: "Open farhand"; activated => { root.open(); } }
+        if root.controlled-by != "" : MenuItem { title: root.controlled-by + ": stop"; activated => { root.stop(); } }
+        MenuSeparator { }
+        MenuItem { title: "Quit"; activated => { root.quit(); } }
+    }
+}

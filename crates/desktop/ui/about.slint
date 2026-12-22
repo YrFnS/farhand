@@ -1,0 +1,36 @@
+import { AboutSlint, ScrollView } from "std-widgets.slint";
+import { Theme } from "theme.slint";
+import { Btn, Kind, Card, Title, Section, Body, Hint, Row } from "widgets.slint";
+import { Data, Act } from "data.slint";
+
+export component AboutPage inherits Rectangle {
+    ScrollView {
+        VerticalLayout {
+            padding: 24px;
+            spacing: 12px;
+            alignment: start;
+            Title { text: "About"; }
+            Card {
+                HorizontalLayout {
+                    padding: 18px;
+                    spacing: 16px;
+                    Image { source: @image-url("../assets/icon.png"); width: 56px; height: 56px; }
+                    VerticalLayout {
+                        alignment: center;
+                        spacing: 4px;
+                        horizontal-stretch: 1;
+                        Body { text: "farhand " + Data.version; font-weight: 600; vertical-alignment: top; }
+                        Hint { text: "Your own devices, from any of them. No account, no ads, no server."; }
+                    }
+                    VerticalLayout { alignment: center; Btn { text: "Quit farhand"; clicked => { Act.quit(); } } }
+                }
+            }
+            Card {
+                Row { name: "This device's id"; hint: Data.this-id == "" ? "Not known until farhand has started." : Data.this-id; last: true; }
+            }
+            Section { text: "Made with"; }
+            // Slint's royalty-free licence asks for this widget here.
+            Card { height: 128px; AboutSlint { } }
+        }
+    }
+}

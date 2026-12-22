@@ -1,0 +1,92 @@
+//! What the core reports.
+
+use std::time::Instant;
+
+use farhand_core::{Event, Role, TransferState};
+
+use super::{App, post};
+
+/// More finished transfers than this and the oldest leave the list.
+const MOST_TRANSFERS: usize = 200;
+
+impl App {
+    pub(super) fn event(&mut self, event: Event) {
+        match event {
+            Event::Approval { id, name, .. } => {
+                let seconds = self.net().map_or(30, |net| net.settings().approval_seconds);
+                let theme = crate::options::theme(&self.prefs);
+                let shown = self.hosting.ask(id, name, seconds, theme);
+                self.check(shown);
+                self.start_ticking();
+            }
+            Event::ApprovalOver(id) => self.hosting.answered(id),
+            Event::Paired(device) => {
+                self.offer = None;
+                self.show_offer(Instant::now());
+                self.pairing_busy(false);
+                self.show_devices();
+                self.say(format!("{} is paired", device.name), false);
+            }
+            Event::PairingFailed(why) => {
+                self.pairing_busy(false);
+                self.say(why, true);
+            }
+            Event::PairingClosed => {
+                self.offer = None;
+                self.show_offer(Instant::now());
+            }
+            Event::DevicesChanged | Event::NearbyChanged => self.show_devices(),
+            Event::SessionStarted(status) => {
+                self.sessions.retain(|session| session.id != status.id);
+                self.sessions.push(status);
+                self.sessions_changed();
+            }
+            Event::SessionEnded { id, .. } => {
+                self.sessions.retain(|session| session.id != id);
+                self.sessions_changed();
+            }
+            Event::Transfer(status) => {
+                let old = self.transfers.iter_mut().find(|old| old.id == status.id);
+                if let Some(old) = old {
+                    *old = status;
+                } else {
+                    self.transfers.insert(0, status);
+                }
+                if self.transfers.len() > MOST_TRANSFERS {
+                    let last = self
+                        .transfers
+                        .iter()
+                        .rposition(|transfer| transfer.state != TransferState::Running);
+                    last.map(|place| self.transfers.remove(place));
+                }
+                self.show_transfers();
+            }
+            Event::Notice(text) => self.say(text, true),
+        }
+    }
+
+    fn sessions_changed(&mut self) {
+        let names: Vec<String> = self
+            .sessions
+            .iter()
+            .filter(|session| session.role == Role::Host)
+            .map(|session| session.name.clone())
+            .collect();
+        let text = crate::words::controlled_by(&names);
+        if let Some(tray) = &self.tray {
+            tray.set_controlled_by(text.as_str().into());
+        }
+        let shown = self.hosting.controlled(&text);
+        self.check(shown);
+        self.show_sessions();
+    }
+
+    /// Ends every session in which this PC is controlled.
+    pub(super) fn stop_hosting() {
+        post(|app| {
+            if let Ok(net) = &app.net {
+                net.stop_all();
+            }
+        });
+    }
+}

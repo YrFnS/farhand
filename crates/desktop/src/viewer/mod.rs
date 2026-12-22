@@ -1,0 +1,18 @@
+//! Looking at another device: one window for each session.
+
+mod acts;
+mod decode;
+mod gpu;
+mod gpu_start;
+mod link;
+mod mouse;
+mod overlay;
+mod paint;
+mod planes;
+mod screen;
+mod session;
+mod soft;
+mod window;
+
+pub use screen::{Quality, Wants};
+pub use window::{Viewers, make_window};

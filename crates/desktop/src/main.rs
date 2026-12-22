@@ -1,0 +1,98 @@
+//! farhand for Windows and Linux: the windows, the tray, the command line,
+//! and the only place where the core meets a PC's own parts.
+#![cfg_attr(all(windows, not(debug_assertions)), windows_subsystem = "windows")]
+#![cfg_attr(
+    windows,
+    allow(
+        clippy::missing_const_for_thread_local,
+        reason = "on this target it also reports the ones that are const"
+    )
+)]
+
+mod app;
+mod backend;
+mod backoff;
+mod cli;
+mod codec;
+mod control;
+mod files;
+mod icon;
+mod input;
+mod net;
+mod options;
+mod prefs;
+mod shell;
+mod sound;
+mod sys;
+mod viewer;
+mod words;
+
+#[allow(
+    clippy::all,
+    clippy::wildcard_enum_match_arm,
+    clippy::unwrap_used,
+    clippy::undocumented_unsafe_blocks,
+    clippy::todo,
+    reason = "Slint's compiler wrote it"
+)]
+mod windows_made {
+    slint::include_modules!();
+}
+use windows_made::*;
+
+use std::io::Write;
+use std::process::ExitCode;
+
+use cli::Command;
+use control::{Answer, Instance, Request};
+
+fn main() -> ExitCode {
+    let args: Vec<_> = std::env::args_os().skip(1).collect();
+    #[cfg(windows)]
+    if !args.is_empty() {
+        sys::console::attach();
+    }
+    let folder = std::env::current_dir().unwrap_or_default();
+    match cli::parse(&args, &folder).and_then(run) {
+        Ok(text) => {
+            if !text.is_empty() {
+                // Whoever reads this may have stopped listening.
+                let _ = writeln!(std::io::stdout(), "{}", text.trim_end());
+            }
+            ExitCode::SUCCESS
+        }
+        Err(text) => {
+            eprintln!("{text}");
+            ExitCode::FAILURE
+        }
+    }
+}
+
+fn run(command: Command) -> Result<String, String> {
+    match command {
+        Command::Help => Ok(cli::HELP.into()),
+        Command::Version => Ok(format!("farhand {}", env!("CARGO_PKG_VERSION"))),
+        Command::Ask(request) => match control::ask(&request)? {
+            Some(answer) => told(answer),
+            // Nobody can be controlling this PC then.
+            None if request == Request::Stop => Ok("farhand isn't running.".into()),
+            None => Err("farhand isn't running. Start it with: farhand --background".into()),
+        },
+        Command::Open { background, demo } => match Instance::claim()? {
+            Some(instance) => app::run(instance, background, demo).map(|()| String::new()),
+            None if background => Ok("farhand runs already.".into()),
+            None => control::ask(&Request::Show)?.map_or_else(
+                || Err("Another farhand is starting or closing. Try again.".into()),
+                told,
+            ),
+        },
+    }
+}
+
+fn told(answer: Answer) -> Result<String, String> {
+    if answer.ok {
+        Ok(answer.text)
+    } else {
+        Err(answer.text)
+    }
+}
