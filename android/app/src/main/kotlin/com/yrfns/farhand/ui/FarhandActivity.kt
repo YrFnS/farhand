@@ -35,6 +35,8 @@ abstract class FarhandActivity : Activity(), Approvals.Asker {
     private var cover: View? = null
     private val dialogs = mutableListOf<Dialog>()
     private var question: CancellationSignal? = null
+    /** Whether the owner was asked since this screen came up. */
+    private var asked = false
     private val asks = mutableMapOf<Long, AlertDialog>()
     private var opened = false
     protected var showing = false
@@ -63,7 +65,22 @@ abstract class FarhandActivity : Activity(), Approvals.Asker {
     override fun onStart() {
         super.onStart()
         setRecentsScreenshotEnabled(!app.prefs.lockOpening)
+        asked = false
         if (app.lock.open()) show() else coverUp()
+    }
+
+    override fun onResume() {
+        super.onResume()
+        // Android takes its question away again when the app isn't in front yet. Asked once: after
+        // a no there is the button.
+        if (cover == null || asked) return
+        asked = true
+        askOwner()
+    }
+
+    override fun onDestroy() {
+        dialogs.forEach { it.dismiss() }
+        super.onDestroy()
     }
 
     override fun onStop() {
@@ -117,7 +134,6 @@ abstract class FarhandActivity : Activity(), Approvals.Asker {
             cover = panel
             frame.addView(panel, FrameLayout.LayoutParams(MATCH_PARENT, MATCH_PARENT))
         }
-        askOwner()
     }
 
     private fun askOwner() {
@@ -189,6 +205,8 @@ abstract class FarhandActivity : Activity(), Approvals.Asker {
             }
         }
         root.addView(whole, FrameLayout.LayoutParams(MATCH_PARENT, MATCH_PARENT))
+        // Android tells only views that are there from the start where its bars are.
+        whole.requestApplyInsets()
         return body
     }
 }
