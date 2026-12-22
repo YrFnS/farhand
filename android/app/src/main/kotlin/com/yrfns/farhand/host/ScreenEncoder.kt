@@ -247,8 +247,9 @@ internal class ScreenEncoder(private val request: VideoRequest, private val mirr
                 }
             }
         }
-        if (last != null) throw broken(last)
+        // One that was accepted and gave nothing says more than one that was refused after it.
         if (useless.isNotEmpty()) throw broken(IllegalStateException("none of them makes a picture"))
+        if (last != null) throw broken(last)
         throw BackendException(
             BackendException.Kind.Unsupported,
             "This phone has no video encoder that the other device can read.",
