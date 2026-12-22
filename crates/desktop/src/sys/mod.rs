@@ -9,8 +9,6 @@ pub mod grab;
 #[cfg(windows)]
 #[path = "grab_windows.rs"]
 pub mod grab;
-#[cfg(target_os = "linux")]
-pub mod hyprland;
 #[cfg(windows)]
 pub mod keyboard;
 #[cfg(any(windows, test))]

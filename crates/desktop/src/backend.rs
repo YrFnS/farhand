@@ -140,3 +140,10 @@ impl HostBackend for Pc {
 pub fn host(max_clipboard_bytes: usize) -> Arc<dyn HostBackend> {
     Arc::new(Pc(system::Desktop::new(max_clipboard_bytes).map(Arc::new)))
 }
+
+/// The strip above all windows, where the desktop has a place for one.
+#[cfg(target_os = "linux")]
+pub fn banner(on_event: farhand_linux::OnBanner) -> Result<farhand_linux::Banner> {
+    let name = crate::shell::Role::Strip.app_id();
+    farhand_linux::LinuxDesktop::new()?.open_banner(name, on_event)
+}

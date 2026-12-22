@@ -1,27 +1,35 @@
 import { Theme } from "theme.slint";
 
-// Always on top while someone controls this PC.
+// Above everything while someone controls this PC.
 export component Strip inherits Window {
     in property <string> text;
+    // Drawn over other windows by itself, without a window's own frame.
+    in property <bool> bare;
     callback stop();
+    out property <length> wide: min(460px, Math.ceil(row.preferred-width / 1px) * 1px);
+    out property <length> high: 34px;
     title: "farhand: this PC is controlled";
     icon: @image-url("../assets/icon.png");
     always-on-top: true;
     no-frame: true;
-    width: 380px;
-    height: 40px;
-    background: #a52a22;
-    HorizontalLayout {
-        padding-left: 14px;
-        padding-right: 6px;
+    width: root.wide;
+    height: root.high;
+    background: root.bare ? transparent : #a52a22;
+    Rectangle {
+        background: #a52a22;
+        border-radius: root.bare ? 10px : 0px;
+    }
+    row := HorizontalLayout {
+        padding-left: 13px;
+        padding-right: 5px;
         spacing: 10px;
         VerticalLayout { alignment: center; Rectangle { width: 9px; height: 9px; border-radius: 4.5px; background: white; } }
         Text { text: root.text; color: white; font-size: 13px; font-weight: 600; vertical-alignment: center; overflow: elide; horizontal-stretch: 1; }
         VerticalLayout {
             alignment: center;
             Rectangle {
-                width: 64px;
-                height: 28px;
+                width: 58px;
+                height: 24px;
                 border-radius: 6px;
                 background: touch.has-hover ? #ffe9e7 : white;
                 accessible-role: button;

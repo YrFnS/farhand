@@ -1,10 +1,13 @@
 //! The running app. It lives on the thread of the windows, and other threads
 //! reach it with [`post`].
 
+#[cfg(target_os = "linux")]
+mod above;
 mod acts;
 mod events;
 mod hosting;
 mod requests;
+mod strip;
 mod ui;
 
 use std::cell::RefCell;
@@ -58,7 +61,7 @@ pub fn with(act: impl FnOnce(&mut App)) {
         {
             act(app);
             // The event loop may go to sleep right after this.
-            app.viewers.draw_overlays();
+            app.draw();
         }
     });
 }
@@ -207,6 +210,12 @@ pub fn quit() {
 }
 
 impl App {
+    /// What this app draws itself, if anything of it changed.
+    pub fn draw(&self) {
+        self.viewers.draw_overlays();
+        self.hosting.draw();
+    }
+
     fn net(&self) -> Result<&Arc<Net>, String> {
         self.net.as_ref().map_err(Clone::clone)
     }
