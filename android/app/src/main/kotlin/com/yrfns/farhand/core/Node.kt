@@ -24,6 +24,10 @@ class Node private constructor(private val handle: Long) : AutoCloseable {
     fun setRights(device: String, rights: Rights) = nodeSetRights(handle, device, rights)
     fun rename(device: String, name: String) = nodeRename(handle, device, name)
     fun unpair(device: String) = nodeUnpair(handle, device)
+    /** Wakes a sleeping PC on this network. Nobody answers: it shows when it can be reached. */
+    fun wake(device: String) = nodeWake(handle, device)
+    /** Android says that the network changed, which the core can't see by itself. */
+    fun networkChanged() = nodeNetworkChanged(handle)
     fun answer(approval: Long, yes: Boolean) = nodeAnswer(handle, approval, yes)
     fun sessions(): List<SessionStatus> = nodeSessions(handle).asList()
     fun end(session: Long) = nodeEnd(handle, session)

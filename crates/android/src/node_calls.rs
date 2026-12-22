@@ -66,6 +66,8 @@ bind_java_type! {
         ),
         static fn node_rename(node: jlong, device: JString, name: JString),
         static fn node_unpair(node: jlong, device: JString),
+        static fn node_wake(node: jlong, device: JString),
+        static fn node_network_changed(node: jlong),
         static fn node_answer(node: jlong, approval: jlong, yes: jboolean),
         static fn node_sessions(node: jlong) -> com.yrfns.farhand.core.SessionStatus[],
         static fn node_end(node: jlong, session: jlong),
@@ -238,6 +240,25 @@ impl NodeCallsNativeInterface for NodeCallsAPI {
     ) -> Result<()> {
         let node = node(handle)?;
         Ok(node.unpair(device(env, &id)?)?)
+    }
+
+    fn node_wake<'local>(
+        env: &mut Env<'local>,
+        _class: JClass<'local>,
+        handle: jlong,
+        id: JString<'local>,
+    ) -> Result<()> {
+        let node = node(handle)?;
+        Ok(node.wake(device(env, &id)?)?)
+    }
+
+    fn node_network_changed<'local>(
+        _env: &mut Env<'local>,
+        _class: JClass<'local>,
+        handle: jlong,
+    ) -> Result<()> {
+        node(handle)?.network_changed();
+        Ok(())
     }
 
     fn node_answer<'local>(

@@ -27,6 +27,8 @@ internal external fun nodeDevices(node: Long): Array<PairedDevice>
 internal external fun nodeSetRights(node: Long, device: String, rights: Rights)
 internal external fun nodeRename(node: Long, device: String, name: String)
 internal external fun nodeUnpair(node: Long, device: String)
+internal external fun nodeWake(node: Long, device: String)
+internal external fun nodeNetworkChanged(node: Long)
 internal external fun nodeAnswer(node: Long, approval: Long, yes: Boolean)
 internal external fun nodeSessions(node: Long): Array<SessionStatus>
 internal external fun nodeEnd(node: Long, session: Long)

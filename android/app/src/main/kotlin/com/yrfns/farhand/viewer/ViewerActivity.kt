@@ -197,6 +197,11 @@ class ViewerActivity : FarhandActivity(), ViewerLink.Listener {
         notice(getString(R.string.back_again))
     }
 
+    /** It is tried again and again meanwhile, so it shows as soon as it is awake. */
+    private fun wake() {
+        if (holder.ask { it.wake(device) } != null) notice(getString(R.string.waking, name))
+    }
+
     // What the link says.
 
     override fun state(state: ViewerLink.State) {
@@ -206,7 +211,8 @@ class ViewerActivity : FarhandActivity(), ViewerLink.Listener {
                 veil.show(getString(R.string.connecting_to, name), getString(R.string.connecting_help), close)
             is ViewerLink.State.Waiting -> {
                 val what = if (state.lost) R.string.connection_lost else R.string.no_answer
-                veil.show(getString(what, name), getString(R.string.trying_again), close)
+                val wake = Veil.Choice(R.string.wake, ::wake).takeIf { holder.device(device)?.canWake == true }
+                veil.show(getString(what, name), getString(R.string.trying_again), *listOfNotNull(wake, close).toTypedArray())
             }
             is ViewerLink.State.Ended ->
                 veil.show(endText(state.reason, name), null, Veil.Choice(R.string.connect_again, link::again), close)

@@ -207,7 +207,9 @@ impl ToJava for PairedDevice {
             None => JObject::null(),
         };
         let platform = enums::to_java(self.platform);
-        Ok(JPairedDevice::new(env, &id, &name, platform, &rights, &last_seen)?.into())
+        let can_wake = !self.wake.is_empty();
+        let device = JPairedDevice::new(env, &id, &name, platform, &rights, &last_seen, can_wake)?;
+        Ok(device.into())
     }
 }
 

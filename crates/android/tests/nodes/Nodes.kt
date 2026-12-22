@@ -183,6 +183,7 @@ private class Nodes(private val folder: File) {
         stop(viewer, look)
         approval()
         closeFromACallback()
+        network()
         unpair()
         phone.node.close()
         phone.node.close()
@@ -268,7 +269,9 @@ private class Nodes(private val folder: File) {
             }
         }
         goes(phone, tablet, ClipboardContent("نسخة", "<b>نسخة</b>", null))
-        goes(tablet, phone, ClipboardContent(null, null, ByteArray(300_000) { it.toByte() }))
+        // The core takes nothing for a picture that doesn't start like one.
+        val start = byteArrayOf(0x89.toByte(), 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a)
+        goes(tablet, phone, ClipboardContent(null, null, start + ByteArray(300_000) { it.toByte() }))
         ok("clipboard, both ways")
     }
 
@@ -330,6 +333,18 @@ private class Nodes(private val folder: File) {
         check(tablet.node.devices().single().id == phone.node.id)
         tablet.node.connect(phone.node.id, Look()).close()
         ok("closing from a callback, and starting again")
+    }
+
+    /** A phone can't be woken, and hearing of the network again does no harm. */
+    private fun network() {
+        val refused = runCatching { tablet.node.wake(phone.node.id) }.exceptionOrNull()
+        check(refused is CoreException && !tablet.node.devices().single().canWake) { "$refused" }
+        tablet.node.networkChanged()
+        val look = Look()
+        val viewer = tablet.node.connect(phone.node.id, look)
+        look.hears<List<*>>("welcome") { true }
+        viewer.close()
+        ok("waking and another network")
     }
 
     private fun unpair() {
