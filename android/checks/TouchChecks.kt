@@ -24,12 +24,18 @@ fun main() {
 /**
  * The rules by which Android's MotionEventInjector goes on with a gesture, as
  * far as its source says: a gesture that continues must bring back each
- * finger that is down, where it was.
+ * finger that is down, where it was. Where a stroke ends is worked out as
+ * Android's PathMeasure does it, and compared to the last bit.
  */
 private class FakeInjector {
     val down = LinkedHashMap<Long, Pair<Float, Float>>()
     var taps = 0
     var most = 0
+
+    private fun end(from: Float, to: Float): Float {
+        val way = to - from
+        return from + way
+    }
 
     fun play(strokes: List<GestureChain.Stroke>) {
         check(strokes.isNotEmpty() && strokes.size <= 10) { "a gesture of ${strokes.size}" }
@@ -37,7 +43,7 @@ private class FakeInjector {
         same(strokes.filter { it.continues }.map { it.finger }.toSet(), down.keys.toSet())
         for (stroke in strokes) {
             if (stroke.continues) same(stroke.fromX to stroke.fromY, down[stroke.finger])
-            down[stroke.finger] = stroke.toX to stroke.toY
+            down[stroke.finger] = end(stroke.fromX, stroke.toX) to end(stroke.fromY, stroke.toY)
         }
         most = maxOf(most, down.size)
         for (stroke in strokes) if (!stroke.more) {
@@ -123,7 +129,7 @@ private fun gestures() {
             val phone = FakeInjector()
             repeat(400) {
                 val phase = TouchPhase.entries.random(random)
-                chain.touch(random.nextInt(14), phase, random.nextFloat() * 999, random.nextFloat() * 999)
+                chain.touch(random.nextInt(14), phase, random.nextFloat() * 3_199, random.nextFloat() * 3_199)
                 if (random.nextInt(4) == 0) chain.step().takeIf { it.isNotEmpty() }?.let(phone::play)
             }
             chain.liftAll()
