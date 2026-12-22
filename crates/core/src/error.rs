@@ -16,6 +16,9 @@ pub enum Error {
         path: String,
         source: std::io::Error,
     },
+    /// A file couldn't be sent or kept, and why.
+    #[error("{0}")]
+    File(String),
     #[error("the network failed: {0}")]
     Network(String),
     #[error(transparent)]

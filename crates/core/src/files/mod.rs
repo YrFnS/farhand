@@ -1,128 +1,69 @@
-//! A stand-in with the real part's interface, to be replaced by it. It carries
-//! single files whole, never over one that is there, and nothing else.
+//! Sending and receiving files, over whatever stream the caller has open.
+//!
+//! The sender offers a file with its hash. The receiver says from where, the
+//! bytes follow, and the receiver says how it went. What arrives is written
+//! to a partial file in a private folder. It gets its name only once all of
+//! it is there and matches the hash, so a break leaves nothing half done in
+//! sight, and a second try carries on from the partial file.
 
-use std::path::{Path, PathBuf};
+mod collect;
+mod names;
+mod partial;
+mod place;
+mod receive;
+mod send;
+pub(crate) mod wire;
 
-use farhand_proto::{FileAnswer, FileOffer, FileOutcome};
-use tokio::io::{AsyncRead, AsyncReadExt, AsyncWrite, AsyncWriteExt};
+use std::fs::File;
+use std::io::{self, Read};
+use std::path::PathBuf;
 
-use crate::wire::{read_message, write_message};
-use crate::{Error, Result, disk};
+pub(crate) use collect::collect;
+pub(crate) use receive::receive_file;
+pub(crate) use send::send_file;
 
+/// One file to send.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub(crate) struct Outgoing {
     pub path: PathBuf,
+    /// What the other device calls it: names separated by `/`.
     pub relative: String,
+    /// Its size when it was found, for the lists.
     pub size: u64,
 }
 
-const LARGEST: u64 = 64 * 1024 * 1024;
+/// What is read and written at once. A transfer holds two of these.
+const CHUNK: usize = 512 * 1024;
 
-pub(crate) fn collect(paths: &[PathBuf]) -> Result<Vec<Outgoing>> {
-    paths
-        .iter()
-        .map(|path| {
-            let about = std::fs::metadata(path).map_err(disk::storage(path))?;
-            let name = path.file_name().and_then(|name| name.to_str());
-            match name {
-                Some(name) if about.is_file() => Ok(Outgoing {
-                    path: path.clone(),
-                    relative: name.to_owned(),
-                    size: about.len(),
-                }),
-                _ => Err(failed("only files can be sent")),
-            }
+/// How much is hashed before a dropped future is noticed.
+const HASH_STEP: u64 = 32 * 1024 * 1024;
+
+/// Runs disk work away from the async threads. When the future is dropped
+/// the work still ends by itself, so it has to be short.
+async fn blocking<T: Send + 'static>(work: impl FnOnce() -> T + Send + 'static) -> io::Result<T> {
+    tokio::task::spawn_blocking(work)
+        .await
+        .map_err(io::Error::other)
+}
+
+/// Hashes the file from where it stands until its end or until `most` bytes.
+/// The hasher's count says how many there were.
+async fn hash_up_to(mut file: File, most: u64) -> io::Result<(File, blake3::Hasher)> {
+    let mut hasher = blake3::Hasher::new();
+    loop {
+        let before = hasher.count();
+        let step = HASH_STEP.min(most - before);
+        (file, hasher) = blocking(move || {
+            hasher.update_reader(Read::by_ref(&mut file).take(step))?;
+            io::Result::Ok((file, hasher))
         })
-        .collect()
-}
-
-pub(crate) async fn send_file<W, R>(
-    file: &Outgoing,
-    to: &mut W,
-    from: &mut R,
-    progress: &mut (dyn FnMut(u64) + Send),
-) -> Result<()>
-where
-    W: AsyncWrite + Unpin,
-    R: AsyncRead + Unpin,
-{
-    let bytes = std::fs::read(&file.path).map_err(disk::storage(&file.path))?;
-    let offer = FileOffer {
-        transfer: crate::util::random()?,
-        path: file.relative.clone(),
-        size: bytes.len() as u64,
-        hash: *blake3::hash(&bytes).as_bytes(),
-    };
-    write_message(to, &offer).await.map_err(failed)?;
-    match read_message(from).await.map_err(failed)? {
-        FileAnswer::From(0) => {}
-        FileAnswer::Have => return Ok(()),
-        FileAnswer::From(_) | FileAnswer::Refused | FileAnswer::NoSpace => {
-            return Err(failed("the other device doesn't take the file"));
+        .await??;
+        if hasher.count() == before || hasher.count() == most {
+            return Ok((file, hasher));
         }
     }
-    let mut done = 0;
-    for part in bytes.chunks(64 * 1024) {
-        to.write_all(part).await.map_err(failed)?;
-        done += part.len() as u64;
-        progress(done);
-    }
-    match read_message(from).await.map_err(failed)? {
-        FileOutcome::Saved => Ok(()),
-        FileOutcome::Damaged => Err(failed("the file arrived damaged")),
-        FileOutcome::Failed(reason) => Err(failed(reason)),
-    }
 }
 
-pub(crate) async fn receive_file<W, R>(
-    folder: &Path,
-    to: &mut W,
-    from: &mut R,
-    on_offer: &mut (dyn FnMut(&FileOffer) + Send),
-    progress: &mut (dyn FnMut(u64) + Send),
-) -> Result<PathBuf>
-where
-    W: AsyncWrite + Unpin,
-    R: AsyncRead + Unpin,
-{
-    let offer: FileOffer = read_message(from).await.map_err(failed)?;
-    let plain = Path::new(&offer.path).file_name() == Some(offer.path.as_ref());
-    let path = folder.join(&offer.path);
-    if !plain || path.exists() || offer.size > LARGEST {
-        write_message(to, &FileAnswer::Refused)
-            .await
-            .map_err(failed)?;
-        return Err(failed("this file can't be saved here"));
-    }
-    on_offer(&offer);
-    write_message(to, &FileAnswer::From(0))
-        .await
-        .map_err(failed)?;
-    let mut bytes = Vec::new();
-    let mut part = vec![0; 64 * 1024];
-    while (bytes.len() as u64) < offer.size {
-        let missing = usize::try_from(offer.size - bytes.len() as u64).unwrap_or(usize::MAX);
-        let most = missing.min(part.len());
-        let read = from.read(&mut part[..most]).await.map_err(failed)?;
-        if read == 0 {
-            return Err(failed("the file ended too early"));
-        }
-        bytes.extend_from_slice(&part[..read]);
-        progress(bytes.len() as u64);
-    }
-    if *blake3::hash(&bytes).as_bytes() != offer.hash {
-        write_message(to, &FileOutcome::Damaged)
-            .await
-            .map_err(failed)?;
-        return Err(failed("the file arrived damaged"));
-    }
-    std::fs::write(&path, &bytes).map_err(disk::storage(&path))?;
-    write_message(to, &FileOutcome::Saved)
-        .await
-        .map_err(failed)?;
-    Ok(path)
-}
-
-fn failed(error: impl std::fmt::Display) -> Error {
-    Error::Network(error.to_string())
-}
+#[cfg(test)]
+#[path = "round_trip_tests.rs"]
+mod tests;
