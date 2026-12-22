@@ -42,6 +42,8 @@ const TROUBLE_LASTS: Duration = Duration::from_secs(20);
 pub(crate) struct RateControl {
     min: u32,
     max: u32,
+    /// For how many pictures a second the encoder shares out its rate.
+    fps: f64,
     kbps: f64,
     lowest: LowestRoundTrip,
     samples: VecDeque<Sample>,
@@ -69,6 +71,7 @@ impl RateControl {
         Self {
             min,
             max: max.max(min),
+            fps: 60.0,
             kbps: f64::from(START_KBPS.clamp(min, max.max(min))),
             lowest: LowestRoundTrip::new(now),
             samples: VecDeque::new(),
@@ -93,6 +96,10 @@ impl RateControl {
         self.min = min;
         self.max = max.max(min);
         self.set(self.kbps);
+    }
+
+    pub(crate) fn set_pace(&mut self, fps: u16) {
+        self.fps = f64::from(fps.max(1));
     }
 
     /// Pictures start from the beginning: what was measured no longer counts,
@@ -153,7 +160,7 @@ impl RateControl {
             self.trouble = Some((self.kbps, now));
             self.set(through.min(self.kbps) * DOWN);
             self.restart(now);
-        } else if perhaps < ROOM && through > self.kbps * USES_ITS_RATE {
+        } else if perhaps < ROOM && self.wanted_kbps() > self.kbps * USES_ITS_RATE {
             let near_trouble = self.trouble.is_some_and(|(rate, at)| {
                 now.saturating_duration_since(at) < TROUBLE_LASTS && self.kbps > rate * DOWN * DOWN
             });
@@ -166,6 +173,16 @@ impl RateControl {
         #[expect(clippy::cast_precision_loss, reason = "the bytes of a moment fit")]
         let bits = bytes as f64 * 8.0;
         bits / 1000.0 / span.as_secs_f64()
+    }
+
+    /// What it would be if as many pictures came as the encoder counts on. A
+    /// film has fewer, and so has a PC that can't encode more. Each still
+    /// gets only its share, so what gets through says too little then.
+    fn wanted_kbps(&self) -> f64 {
+        let bytes: usize = self.samples.iter().map(|sample| sample.bytes).sum();
+        #[expect(clippy::cast_precision_loss, reason = "the bytes of a moment fit")]
+        let picture = bytes as f64 / self.samples.len().max(1) as f64;
+        picture * 8.0 / 1000.0 * self.fps
     }
 
     fn set(&mut self, kbps: f64) {

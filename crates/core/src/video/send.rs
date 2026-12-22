@@ -76,6 +76,7 @@ impl VideoThread {
             let settings = self.store.settings();
             let request = within(request, &settings);
             rate.set_limits(settings.min_kbps, request.max_kbps);
+            rate.set_pace(request.max_fps);
             let over = if self.rights.borrow().view {
                 match self.backend.open_video(&request) {
                     Ok(mut source) => {
