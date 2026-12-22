@@ -97,7 +97,7 @@ internal class PhoneInput(private val context: Context, private val link: Helper
     }
 
     /** Does it once more by the other way when this one has just gone. */
-    private fun act(work: () -> Unit) = synchronized(lock) {
+    private fun act(work: () -> Unit): Unit = synchronized(lock) {
         if (closed) return
         choose()
         try {

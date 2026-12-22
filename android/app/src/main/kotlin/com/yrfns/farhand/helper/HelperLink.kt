@@ -53,7 +53,7 @@ internal class HelperLink private constructor(context: Context) {
     }
 
     /** Looks for the helper, unless it is there. Returns at once. */
-    fun wake() = synchronized(lock) {
+    fun wake(): Unit = synchronized(lock) {
         if (joining || !prefs.contains(TOKEN)) return
         joining = true
         looking = true
