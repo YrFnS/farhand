@@ -18,6 +18,9 @@
 //!   the C++ build tools of Visual Studio. The DLLs in the build's `bin`
 //!   folder have to be on `PATH`, or next to farhand's exe.
 //!
+//! `cargo run --release -p farhand-media --example check_media` then shows
+//! which encoders and decoders work and how fast they are.
+//!
 //! # How far it is
 //!
 //! Main memory with software codecs runs in the tests. No graphics card route
