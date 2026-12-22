@@ -25,6 +25,10 @@ class Typing(private val target: TypingTarget) {
     /** What of `text` the other device has. */
     private var sent = ""
 
+    /** How many letters went into shortcuts, so that whoever writes here can tell. */
+    var shortcuts = 0
+        private set
+
     val composing: String get() = composingFrom?.let { text.substring(it) }.orEmpty()
 
     fun compose(new: String) {
@@ -61,6 +65,15 @@ class Typing(private val target: TypingTarget) {
         send()
     }
 
+    /** The keyboard writes over something in the middle, as spelling helpers do. */
+    fun replace(start: Int, end: Int, new: String) {
+        finish()
+        val from = minOf(start, end).coerceIn(0, text.length)
+        val to = maxOf(start, end).coerceIn(0, text.length)
+        text = text.substring(0, from) + new + text.substring(to)
+        send()
+    }
+
     /** Deletes behind the finished part, in UTF-16 units as keyboards count. */
     fun delete(units: Int) {
         if (units <= 0) return
@@ -92,6 +105,7 @@ class Typing(private val target: TypingTarget) {
 
     private fun shortcut(new: String) {
         // A keyboard that composes sends the whole word again; the last letter is the new one.
+        shortcuts++
         finish()
         val letter = new.last()
         val key = keyFor(letter)
