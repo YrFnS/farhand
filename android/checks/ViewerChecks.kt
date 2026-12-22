@@ -1,10 +1,5 @@
-package com.yrfns.farhand.checks
+package com.yrfns.farhand.checks.viewer
 
-import com.yrfns.farhand.checks.viewer.check
-import com.yrfns.farhand.checks.viewer.finish
-import com.yrfns.farhand.checks.viewer.holds
-import com.yrfns.farhand.checks.viewer.near
-import com.yrfns.farhand.checks.viewer.same
 import com.yrfns.farhand.core.Codec
 import com.yrfns.farhand.core.EndReason
 import com.yrfns.farhand.viewer.Backoff

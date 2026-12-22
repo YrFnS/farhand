@@ -204,8 +204,10 @@ class ViewerActivity : FarhandActivity(), ViewerLink.Listener {
         when (state) {
             ViewerLink.State.Connecting ->
                 veil.show(getString(R.string.connecting_to, name), getString(R.string.connecting_help), close)
-            ViewerLink.State.Waiting ->
-                veil.show(getString(R.string.connection_lost, name), getString(R.string.trying_again), close)
+            is ViewerLink.State.Waiting -> {
+                val what = if (state.lost) R.string.connection_lost else R.string.no_answer
+                veil.show(getString(what, name), getString(R.string.trying_again), close)
+            }
             is ViewerLink.State.Ended ->
                 veil.show(endText(state.reason, name), null, Veil.Choice(R.string.connect_again, link::again), close)
             ViewerLink.State.Live -> trouble(if (hands.screen == null) getString(R.string.no_screens) else null)

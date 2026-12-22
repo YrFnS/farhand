@@ -38,8 +38,8 @@ class ViewerLink(
     sealed interface State {
         data object Connecting : State
         data object Live : State
-        /** Lost. Tried again by itself. */
-        data object Waiting : State
+        /** Tried again by itself: a session that was lost, or a device that didn't answer yet. */
+        class Waiting(val lost: Boolean) : State
         class Ended(val reason: EndReason) : State
     }
 
@@ -77,6 +77,8 @@ class ViewerLink(
     private var surface = false
     private var active = false
     private var liveSince = 0L
+    /** There was a picture since the owner last asked to connect. */
+    private var wasLive = false
 
     var state: State = State.Connecting
         private set(value) {
@@ -86,7 +88,7 @@ class ViewerLink(
 
     private val networkBack = object : ConnectivityManager.NetworkCallback() {
         override fun onAvailable(network: Network) {
-            main.post { if (state == State.Waiting) connect() }
+            main.post { if (state is State.Waiting) connect() }
         }
     }
 
@@ -135,6 +137,7 @@ class ViewerLink(
     /** Connects at once, also after the other side ended it. */
     fun again() {
         backoff.reset()
+        wasLive = false
         connect()
     }
 
@@ -179,13 +182,14 @@ class ViewerLink(
     }
 
     private fun retry() {
-        state = State.Waiting
+        state = State.Waiting(wasLive)
         if (active) main.postDelayed(connectAgain, backoff.next())
     }
 
     private fun live() {
         if (!welcomed) return
         state = State.Live
+        wasLive = true
         show()
         if (screen.sound) sound(true)
     }

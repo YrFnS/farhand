@@ -7,7 +7,7 @@ here=$(cd "$(dirname "$0")" && pwd)
 out=$(realpath "$1")
 std=${KOTLIN_STDLIB:-$(find /opt/gradle*/lib -name 'kotlin-stdlib-2*.jar' | sort | tail -n 1)}
 for file in "$here"/*Checks.kt; do
-    name=$(basename "$file" .kt)
+    name=$(sed -n 's/^package //p' "$file").$(basename "$file" .kt)
     echo "== $name"
-    java -cp "$out/classes:$std" -Drepo="$here/../.." "com.yrfns.farhand.checks.${name}Kt"
+    java -cp "$out/classes:$std" -Drepo="$here/../.." "${name}Kt"
 done

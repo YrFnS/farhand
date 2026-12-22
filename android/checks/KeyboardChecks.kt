@@ -1,9 +1,5 @@
-package com.yrfns.farhand.checks
+package com.yrfns.farhand.checks.viewer
 
-import com.yrfns.farhand.checks.viewer.check
-import com.yrfns.farhand.checks.viewer.finish
-import com.yrfns.farhand.checks.viewer.holds
-import com.yrfns.farhand.checks.viewer.same
 import com.yrfns.farhand.input.CharKey
 import com.yrfns.farhand.input.Modifier
 import com.yrfns.farhand.input.StickyKeys
