@@ -53,6 +53,16 @@ internal class PhoneClipboard(private val context: Context, private val link: He
         }
     }
 
+    /** Hands on what is there, even if it went before. False when there is nothing to send. */
+    fun sendNow(): Boolean {
+        val content = manager.primaryClip?.let { Clips.read(context, it) } ?: return false
+        worker.post {
+            last = content
+            tell?.changed(content)
+        }
+        return true
+    }
+
     private fun read(from: Context, clip: ClipData) {
         Clips.read(from, clip)?.let(::changed)
     }

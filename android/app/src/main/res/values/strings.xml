@@ -54,6 +54,16 @@
     <string name="node_failed">farhand couldn\'t start. Tap to try again.</string>
     <string name="node_missing">This installation is incomplete. Install farhand again. (%1$s)</string>
 
+    <string name="route_screen">Showing the screen</string>
+    <string name="route_touch">Touching and typing</string>
+    <string name="route_sound">Playing the sound</string>
+    <string name="way_helper">Through the helper, also on the lock screen</string>
+    <string name="way_app">With Android\'s permission</string>
+    <string name="way_none">A permission is missing</string>
+    <string name="copies_always">Whatever you copy is shared</string>
+    <string name="copies_button">Shared when you tap Copy or Cut</string>
+    <string name="copies_open">Shared while farhand is open</string>
+
     <!-- Notifications and questions -->
     <string name="channel_status">Connection</string>
     <string name="channel_asks">Requests to connect</string>

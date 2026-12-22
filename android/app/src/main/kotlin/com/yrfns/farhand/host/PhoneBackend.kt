@@ -56,6 +56,9 @@ class PhoneBackend(context: Context) : HostBackend {
      */
     fun appOpened() = clipboard.appOpened()
 
+    /** Hands on what is on the clipboard now, for a button. Only while farhand is in front. */
+    fun sendClipboard(): Boolean = clipboard.sendNow()
+
     /** Ends the helper until the setup script starts it again. */
     fun stopHelper() = link.quit()
 

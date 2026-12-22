@@ -4,6 +4,7 @@ import android.app.Activity
 import android.app.Application
 import android.os.Bundle
 import com.yrfns.farhand.files.TransferBook
+import com.yrfns.farhand.host.HostStarter
 import com.yrfns.farhand.lock.AppLock
 import com.yrfns.farhand.node.Approvals
 import com.yrfns.farhand.node.Channels
@@ -11,7 +12,7 @@ import com.yrfns.farhand.node.NodeHolder
 import com.yrfns.farhand.settings.AppPrefs
 
 /** Owns the parts that live as long as the process. */
-class FarhandApp : Application() {
+class FarhandApp : Application(), HostStarter {
     lateinit var prefs: AppPrefs
         private set
     lateinit var lock: AppLock
@@ -45,7 +46,7 @@ class FarhandApp : Application() {
     }
 
     /** For whoever hears that the phone has started, or that Android brought the process back. */
-    fun startHost() = node.refresh()
+    override fun startHost() = node.refresh()
 
     /** Counts the screens that show, over all activities. */
     private inner class Screens : ActivityLifecycleCallbacks {
