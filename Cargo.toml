@@ -1,6 +1,6 @@
 [workspace]
 resolver = "3"
-members = ["crates/core", "crates/platform", "crates/proto"]
+members = ["crates/android", "crates/core", "crates/platform", "crates/proto"]
 # Throwaway tests with their own lock file.
 exclude = ["phase0"]
 
@@ -15,8 +15,17 @@ publish = false
 farhand-core = { path = "crates/core" }
 farhand-platform = { path = "crates/platform" }
 farhand-proto = { path = "crates/proto" }
+# Kotlin and Rust calling each other. 0.22 checks exceptions and frames itself.
+jni = "0.22"
+# iroh asks Android for the DNS servers through this. It has to be the same
+# copy that iroh uses.
+ndk-context = "0.1"
 # The wire format: small, and the same bytes on every device.
 postcard = { version = "1.2", default-features = false, features = ["use-std"] }
+# Draws the pairing code.
+qrcode = { version = "0.15", default-features = false, features = ["std"] }
+# Reads the pairing code from the camera, without a picture library.
+rqrr = { version = "0.11", default-features = false }
 serde = { version = "1.0", features = ["derive"] }
 serde_json = "1.0"
 thiserror = "2.0"
