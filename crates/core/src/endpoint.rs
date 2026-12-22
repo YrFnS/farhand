@@ -12,6 +12,7 @@ use iroh::endpoint::{
 use iroh::{Endpoint, EndpointAddr, NetReportConfig, SecretKey};
 
 use crate::congestion::ShortQueues;
+use crate::pairing::link::PairingLink;
 use crate::settings_check::relay_url;
 use crate::wire::Close;
 use crate::{Error, RelayMode, Result, Settings, addresses, identity};
@@ -96,6 +97,16 @@ fn own_relays(relay: &RelayMode) -> Result<Vec<iroh::RelayUrl>> {
     }
 }
 
+/// Whether the person picked the server at `url`. One that only a link from
+/// somewhere else names is never contacted.
+fn is_picked(url: &iroh::RelayUrl, relay: &RelayMode) -> bool {
+    match relay {
+        RelayMode::Off => false,
+        RelayMode::Public => iroh::RelayMode::Default.relay_map().contains(url),
+        RelayMode::Own(_) => own_relays(relay).is_ok_and(|own| own.contains(url)),
+    }
+}
+
 fn transport() -> QuicTransportConfig {
     QuicTransportConfig::builder()
         .max_idle_timeout(Some(
@@ -163,6 +174,15 @@ pub(crate) fn address(
         .fold(address, EndpointAddr::with_relay_url))
 }
 
+/// Where a pairing link leads. Anyone can write one, so it is held to the
+/// same as an address from anywhere else, and names no server of its own.
+pub(crate) fn address_in(link: &PairingLink, relay: &RelayMode) -> Result<EndpointAddr> {
+    let direct = addresses::best(link.addresses.iter().copied());
+    let address = address(link.id, direct, relay).map_err(|_| Error::BadLink)?;
+    let named = link.relay.iter().filter(|url| is_picked(url, relay));
+    Ok(named.cloned().fold(address, EndpointAddr::with_relay_url))
+}
+
 pub(crate) async fn connect(
     endpoint: &Endpoint,
     address: EndpointAddr,
@@ -224,3 +244,7 @@ pub(crate) fn confirmations(conn: &Connection) -> u64 {
     let stats = conn.stats();
     stats.frame_rx.acks + stats.frame_rx.path_acks
 }
+
+#[cfg(test)]
+#[path = "endpoint_tests.rs"]
+mod tests;

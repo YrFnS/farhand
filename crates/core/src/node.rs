@@ -112,15 +112,7 @@ impl Node {
         if link.id == self.shared.id {
             return Err(Error::BadLink);
         }
-        let mut address = endpoint::address(link.id, link.addresses, &self.shared.relay)
-            .map_err(|_| Error::BadLink)?;
-        // Without a relay in its own settings, this device contacts none.
-        if let Some(relay) = link
-            .relay
-            .filter(|_| self.shared.relay != crate::RelayMode::Off)
-        {
-            address = address.with_relay_url(relay);
-        }
+        let address = endpoint::address_in(&link, &self.shared.relay)?;
         let shared = Arc::clone(&self.shared);
         self.shared.spawn(async move {
             pairing::join(&shared, address, By::Link, link.secret.to_vec()).await;
