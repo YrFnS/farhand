@@ -40,6 +40,25 @@ For an emulator add `-Pfarhand.abis=arm64-v8a,x86_64` and run
 The core alone: `./gradlew buildRustRelease` leaves `libfarhand_android.so`
 under `app/build/generated/`.
 
+## Set up a phone to be controlled
+
+farhand works without this, but Android then asks each time someone wants to
+see the screen, may stop when the phone locks, and shares the clipboard only
+now and then. With the phone plugged in, in `android/scripts/` (on Windows in
+the Command Prompt or PowerShell, not in Git Bash):
+
+```
+adb push farhand-setup.sh /data/local/tmp/
+adb shell sh /data/local/tmp/farhand-setup.sh setup
+```
+
+After each restart of the phone and each update of farhand only the helper is
+missing: the same with `helper` in place of `setup`. `status` says what is on,
+`log` what the helper said last, and `undo` takes all of it back.
+
+When something doesn't work, "Share a report" at the bottom of farhand's first
+screen has the phone's model, what works on it and what went wrong.
+
 ## What the core needs from the app
 
 - **Permissions** in the manifest: `INTERNET`, `ACCESS_NETWORK_STATE` (the core
