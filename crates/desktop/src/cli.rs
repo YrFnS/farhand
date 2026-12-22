@@ -19,13 +19,11 @@ farhand: control your own devices from each other
 A device is named as in the window. The start of its name is enough when no
 other begins the same way.
 
-To stop with a key on Hyprland, add this to hyprland.conf:
-  bindp = CTRL ALT SHIFT, Escape, exec, farhand stop
+To stop with a key on Hyprland, add this to hyprland.lua:
+  hl.bind(\"CTRL + ALT + SHIFT + Escape\", hl.dsp.exec_cmd(\"farhand stop\"), { dont_inhibit = true, locked = true })
+or, in a version that still reads hyprland.conf:
+  bindpl = CTRL ALT SHIFT, Escape, exec, farhand stop
 ";
-
-/// The line for hyprland.conf, for the settings page. The `p` lets it work
-/// while a viewer has asked for the shortcuts.
-pub const HYPRLAND_STOP: &str = "bindp = CTRL ALT SHIFT, Escape, exec, farhand stop";
 
 #[derive(Debug, PartialEq, Eq)]
 pub enum Command {

@@ -47,11 +47,10 @@ pub fn to_page(settings: &Settings, prefs: &Prefs, start_at_login: bool) -> Opti
         RelayMode::Public => (1, String::new()),
         RelayMode::Own(list) => (2, list.join(" ")),
     };
-    let stop_key = if cfg!(windows) {
-        prefs.stop_key.as_str()
-    } else {
-        crate::cli::HYPRLAND_STOP
-    };
+    #[cfg(windows)]
+    let stop_key = prefs.stop_key.as_str();
+    #[cfg(target_os = "linux")]
+    let stop_key = crate::sys::hyprland::STOP.here().1;
     let hevc = settings.codecs.first() == Some(&Codec::Hevc);
     Options {
         device_name: settings.device_name.as_str().into(),

@@ -37,5 +37,4 @@ fn the_rest_is_understood_or_refused() {
     assert!(say(&["connect"]).is_err());
     assert!(say(&["connect", "my", "phone"]).is_err());
     assert!(say(&["--wrong"]).unwrap_err().contains("--wrong"));
-    assert!(HELP.contains(HYPRLAND_STOP));
 }

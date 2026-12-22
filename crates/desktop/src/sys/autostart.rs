@@ -11,11 +11,6 @@ use std::path::Path;
 
 pub use here::{is_on, set};
 
-/// What a person has to add when their desktop doesn't tell systemd that it
-/// runs.
-#[cfg(target_os = "linux")]
-const NO_TARGET: &str = "It is set, but this desktop doesn't tell systemd when it starts. Add this line to hyprland.conf: exec-once = farhand --background";
-
 /// One argument of a unit's `ExecStart`.
 #[cfg_attr(windows, expect(dead_code, reason = "Linux only"))]
 fn quoted(program: &Path) -> String {
@@ -47,7 +42,8 @@ mod here {
     use std::path::{Path, PathBuf};
     use std::process::Command;
 
-    use super::{NO_TARGET, unit};
+    use super::unit;
+    use crate::sys::hyprland::START;
 
     const NAME: &str = "farhand.service";
 
@@ -82,7 +78,16 @@ mod here {
         let _ = Command::new("systemctl")
             .args(["--user", "daemon-reload"])
             .output();
-        Ok((on && !target_is_up()).then(|| NO_TARGET.into()))
+        Ok((on && !target_is_up()).then(no_target))
+    }
+
+    /// What a person has to add when their desktop doesn't tell systemd that
+    /// it runs.
+    fn no_target() -> String {
+        let (file, line) = START.here();
+        format!(
+            "It is set, but this desktop doesn't tell systemd when it starts. Add this line to {file}: {line}"
+        )
     }
 
     pub(super) fn change(folder: &Path, program: &Path, on: bool) -> io::Result<()> {
