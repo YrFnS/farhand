@@ -41,8 +41,14 @@ fn a_second_is_measured_on_the_host_s_clock() {
     assert_eq!(stats.encode_us, 3_000);
     // The other clock is known to half a round trip, which a busy machine makes longer than none.
     let unsure = stats.round_trip_us.div_ceil(2);
-    assert!((17_000 - unsure..40_000).contains(&stats.network_us), "{stats:?}");
-    assert!((20_000 - unsure..45_000).contains(&stats.glass_us), "{stats:?}");
+    assert!(
+        (17_000 - unsure..40_000).contains(&stats.network_us),
+        "{stats:?}"
+    );
+    assert!(
+        (20_000 - unsure..45_000).contains(&stats.glass_us),
+        "{stats:?}"
+    );
     assert_eq!(stats.glass_us, stats.glass_worst_us);
     assert!(stats.relayed && stats.fps > 0.0 && stats.kbps > 0);
 
