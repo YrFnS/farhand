@@ -102,7 +102,9 @@ fn typing_arrives_as_typed() {
     for key in rest {
         hands.tap(key);
     }
-    let seen = window.see(|seen| typed(seen).ends_with('\n'));
+    // Enter comes up in a message of its own, a moment after it went down.
+    let enter = |s: &Seen| matches!(s, Seen::Key(28, false, _));
+    let seen = window.see(|seen| seen.iter().any(enter));
     assert_eq!(typed(&seen), "Hello 7\n");
     let ups = seen.iter().filter(|s| matches!(s, Seen::Key(_, false, _)));
     assert_eq!(ups.count(), 9, "{seen:?}");
