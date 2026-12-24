@@ -81,6 +81,28 @@ fn it_comes_in_shape_turns_and_goes() {
     }
 }
 
+/// It is slow to answer while a monitor comes or goes, which is just when a
+/// person sits down at the PC again.
+#[test]
+fn a_busy_hyprland_gets_everything_back_later() {
+    // Wherever on the way back it begins to be busy.
+    for before in 0..10 {
+        let fake = FakeHyprland::new(Version::Words, &["eDP-1", "DP-2"]);
+        fake.open("1", "0xa");
+        fake.open("3", "0xb");
+        let picture = fake.picture();
+        let hyprland = Hyprland::at(&fake.socket).unwrap();
+        let homes = Homes::now(&hyprland).unwrap().to_json();
+        let own = OwnScreen::add(&fake.socket, &PHONE, &mut idle()).unwrap();
+        let socket = fake.socket.display();
+        let note = format!(r#"{{"socket":"{socket}","lua":false,"homes":{homes}}}"#);
+        fake.be_busy_after(before, 4);
+        mind(Cursor::new(note + "\n"));
+        assert_eq!(fake.picture(), picture, "busy after {before} questions");
+        drop(own);
+    }
+}
+
 #[test]
 fn a_minder_that_was_told_nothing_does_nothing() {
     let fake = FakeHyprland::new(Version::Lua, &["eDP-1"]);

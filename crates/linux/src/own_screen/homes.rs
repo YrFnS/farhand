@@ -48,25 +48,24 @@ fn is_parked(workspace: &str) -> bool {
 
 /// Every screen but ours, and what each shows. The one with the focus is the
 /// last.
-fn screens(hyprland: &Hyprland) -> Vec<(String, String)> {
-    let mut screens = hyprland.list("j/monitors");
+fn screens(hyprland: &Hyprland) -> Result<Vec<(String, String)>> {
+    let mut screens = hyprland.list("j/monitors")?;
     screens.sort_by_key(|screen| screen["focused"] == true);
-    screens
+    let screens = screens
         .iter()
         .map(|screen| {
             let shown = workspace(&screen["activeWorkspace"]);
             (text(screen, "name"), shown.unwrap_or_default())
         })
         .filter(|(name, _)| name != NAME)
-        .collect()
+        .collect();
+    Ok(screens)
 }
 
-fn workspaces(hyprland: &Hyprland) -> Vec<(String, String)> {
-    hyprland
-        .list("j/workspaces")
-        .iter()
-        .filter_map(|found| Some((workspace(found)?, text(found, "monitor"))))
-        .collect()
+fn workspaces(hyprland: &Hyprland) -> Result<Vec<(String, String)>> {
+    let workspaces = hyprland.list("j/workspaces")?;
+    let place = |found| Some((workspace(found)?, text(found, "monitor")));
+    Ok(workspaces.iter().filter_map(place).collect())
 }
 
 /// Goes on where Hyprland only refuses, and stops where it doesn't answer.
@@ -78,13 +77,13 @@ fn tried(done: Result<()>) -> Result<()> {
 }
 
 impl Homes {
-    pub fn now(hyprland: &Hyprland) -> Self {
-        let mut workspaces = workspaces(hyprland);
+    pub fn now(hyprland: &Hyprland) -> Result<Self> {
+        let mut workspaces = workspaces(hyprland)?;
         workspaces.retain(|(name, screen)| !is_parked(name) && screen != NAME);
-        Self {
-            screens: screens(hyprland),
+        Ok(Self {
+            screens: screens(hyprland)?,
             workspaces,
-        }
+        })
     }
 
     /// Brings every workspace to our screen, and shows there the one that
@@ -109,12 +108,13 @@ impl Homes {
     }
 
     /// Puts everything back and takes our screen away. The person goes on
-    /// with the workspace they last had on the phone.
+    /// with the workspace they last had on the phone. After an error it can
+    /// be tried again: what is back already stays there.
     pub fn come_back(&self, hyprland: &Hyprland) -> Result<()> {
-        let ours = hyprland.list("j/monitors");
+        let ours = hyprland.list("j/monitors")?;
         let ours = ours.iter().find(|screen| screen["name"] == NAME);
         let last = ours.and_then(|screen| workspace(&screen["activeWorkspace"]));
-        let on_ours = workspaces(hyprland);
+        let on_ours = workspaces(hyprland)?;
         for (workspace, screen) in &self.workspaces {
             // The person may have moved it on their own.
             if on_ours.contains(&(workspace.clone(), NAME.into())) {
@@ -124,13 +124,13 @@ impl Homes {
         // Hyprland itself moves what was opened there to another screen.
         tried(hyprland.order(&Order::Remove(NAME)))?;
 
-        let now = workspaces(hyprland);
+        let now = workspaces(hyprland)?;
         let place = |name: &str| {
             let found = now.iter().find(|(found, _)| found == name);
             found.map(|(_, screen)| screen.as_str())
         };
         let last = last.filter(|last| !is_parked(last) && place(last).is_some());
-        let mut screens = screens(hyprland);
+        let mut screens = screens(hyprland)?;
         // The last one that is gone to keeps the focus.
         screens.sort_by_key(|(screen, _)| {
             let last = last.as_deref().and_then(place);
@@ -166,7 +166,7 @@ impl Homes {
     /// left where no shortcut leads.
     fn bring_strays(&self, hyprland: &Hyprland, screen: &str, to: &str) -> Result<()> {
         let parked = format!("{PARKED}{screen}");
-        for window in hyprland.list("j/clients") {
+        for window in hyprland.list("j/clients")? {
             if workspace(&window["workspace"]).as_ref() == Some(&parked) {
                 tried(hyprland.order(&Order::MoveWindow {
                     window: &text(&window, "address"),
@@ -178,10 +178,10 @@ impl Homes {
     }
 
     /// Whether a farhand that is gone left something behind.
-    pub fn were_left(hyprland: &Hyprland) -> bool {
-        let monitors = hyprland.list("j/monitors");
-        monitors.iter().any(|screen| screen["name"] == NAME)
-            || screens(hyprland).iter().any(|(_, shown)| is_parked(shown))
+    pub fn were_left(hyprland: &Hyprland) -> Result<bool> {
+        let monitors = hyprland.list("j/monitors")?;
+        Ok(monitors.iter().any(|screen| screen["name"] == NAME)
+            || screens(hyprland)?.iter().any(|(_, shown)| is_parked(shown)))
     }
 
     pub fn to_json(&self) -> Value {

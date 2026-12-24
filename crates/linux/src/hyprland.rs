@@ -42,6 +42,22 @@ pub fn ask(socket: &Path, question: &str) -> Option<Value> {
     serde_json::from_slice(&answer(socket, question).ok()?).ok()
 }
 
+/// Whether Hyprland still runs, also when it has no time to answer.
+pub fn is_there(socket: &Path) -> bool {
+    UnixStream::connect(socket).is_ok()
+}
+
+/// An answer that is a list. `Lost` means that it says nothing, which is not
+/// the same as an empty list.
+pub fn list(socket: &Path, question: &str) -> Result<Vec<Value>> {
+    match serde_json::from_str(&tell(socket, question)?) {
+        Ok(Value::Array(list)) => Ok(list),
+        _ => Err(Error::Lost(format!(
+            "Hyprland's answer to {question} isn't a list."
+        ))),
+    }
+}
+
 /// Gives an order, and returns what Hyprland says to it. `Lost` means that it
 /// says nothing.
 pub fn tell(socket: &Path, order: &str) -> Result<String> {

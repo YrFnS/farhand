@@ -25,6 +25,8 @@ pub enum Version {
 pub struct FakeHyprland {
     pub socket: PathBuf,
     state: Arc<Mutex<State>>,
+    /// How many more questions get an answer, and how many after them none.
+    busy: Arc<Mutex<(u32, u32)>>,
 }
 
 impl FakeHyprland {
@@ -61,13 +63,21 @@ impl FakeHyprland {
         let socket = folder.join(".socket.sock");
         let listener = UnixListener::bind(&socket).unwrap();
         let shared = state.clone();
+        let busy = Arc::new(Mutex::new((0, 0)));
+        let unanswered = busy.clone();
         // It ends with the test.
         thread::spawn(move || {
             for stream in listener.incoming().flatten() {
-                serve(stream, &shared);
+                if answers(&mut unanswered.lock().unwrap()) {
+                    serve(stream, &shared);
+                }
             }
         });
-        Self { socket, state }
+        Self {
+            socket,
+            state,
+            busy,
+        }
     }
 
     /// In a folder of its own.
@@ -80,6 +90,11 @@ impl FakeHyprland {
 
     fn state(&self) -> MutexGuard<'_, State> {
         self.state.lock().unwrap_or_else(PoisonError::into_inner)
+    }
+
+    /// After so many questions and orders it has no time for a few.
+    pub fn be_busy_after(&self, answers: u32, silent: u32) {
+        *self.busy.lock().unwrap() = (answers, silent);
     }
 
     /// Hears of every order that was taken, before the answer goes out.
@@ -137,6 +152,15 @@ impl Drop for FakeHyprland {
     fn drop(&mut self) {
         _ = fs::remove_file(&self.socket);
     }
+}
+
+fn answers((answers, silent): &mut (u32, u32)) -> bool {
+    if *silent == 0 {
+        return true;
+    }
+    let has_time = *answers > 0;
+    *(if has_time { answers } else { silent }) -= 1;
+    has_time
 }
 
 fn serve(mut stream: UnixStream, state: &Mutex<State>) {

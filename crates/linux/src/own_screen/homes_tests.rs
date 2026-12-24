@@ -19,7 +19,7 @@ fn at_work(version: Version) -> (FakeHyprland, Hyprland) {
 }
 
 fn leave(hyprland: &Hyprland) -> Homes {
-    let homes = Homes::now(hyprland);
+    let homes = Homes::now(hyprland).unwrap();
     hyprland.order(&Order::Create(NAME)).unwrap();
     homes.leave(hyprland).unwrap();
     homes
@@ -120,9 +120,9 @@ fn a_monitor_that_was_pulled_out_meanwhile_is_no_trouble() {
 fn what_nobody_remembers_is_still_cleared_up() {
     for version in VERSIONS {
         let (fake, hyprland) = at_work(version);
-        assert!(!Homes::were_left(&hyprland));
+        assert!(!Homes::were_left(&hyprland).unwrap());
         leave(&hyprland);
-        assert!(Homes::were_left(&hyprland));
+        assert!(Homes::were_left(&hyprland).unwrap());
         // Which monitor each was on is lost, and the windows aren't.
         Homes::default().come_back(&hyprland).unwrap();
         let picture = fake.picture();
@@ -135,7 +135,7 @@ fn what_nobody_remembers_is_still_cleared_up() {
 #[test]
 fn a_note_keeps_everything() {
     let (_fake, hyprland) = at_work(Version::Lua);
-    let homes = Homes::now(&hyprland);
+    let homes = Homes::now(&hyprland).unwrap();
     let last = homes.screens.last().unwrap();
     assert_eq!((last.0.as_str(), last.1.as_str()), ("eDP-1", "3"));
     assert_eq!(homes.workspaces.len(), 4);

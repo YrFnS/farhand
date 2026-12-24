@@ -8,7 +8,7 @@ use farhand_platform::{Error, Result};
 use farhand_proto::ScreenShape;
 use serde_json::Value;
 
-use crate::hyprland::{ask, tell};
+use crate::hyprland::{list, tell};
 
 pub struct Hyprland {
     pub socket: PathBuf,
@@ -57,11 +57,8 @@ impl Hyprland {
         }
     }
 
-    pub fn list(&self, question: &str) -> Vec<Value> {
-        match ask(&self.socket, question) {
-            Some(Value::Array(list)) => list,
-            _ => Vec::new(),
-        }
+    pub fn list(&self, question: &str) -> Result<Vec<Value>> {
+        list(&self.socket, question)
     }
 }
 

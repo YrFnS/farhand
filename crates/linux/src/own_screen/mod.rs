@@ -23,11 +23,18 @@ use serde_json::{Value, json};
 use homes::Homes;
 use orders::{Hyprland, Order};
 
+use crate::hyprland::is_there;
+
 /// Hyprland calls the screen so, and people see it in their bar.
 pub const NAME: &str = "farhand";
 /// Hyprland sets up a screen in its own time.
 const PATIENCE: Duration = Duration::from_secs(2);
 const LOOK_AGAIN: Duration = Duration::from_millis(15);
+/// How long the way back is tried while Hyprland gives no answer.
+const STUBBORN: Duration = Duration::from_secs(120);
+const AGAIN: Duration = Duration::from_millis(250);
+/// How long farhand waits for that. The minder goes on without it.
+const POLITE: Duration = Duration::from_secs(5);
 
 /// The screen goes when this is dropped.
 pub struct OwnScreen {
@@ -40,7 +47,7 @@ impl OwnScreen {
     pub fn add(socket: &Path, shape: &ScreenShape, minder: &mut Command) -> Result<Self> {
         tidy(socket)?;
         let hyprland = Hyprland::at(socket)?;
-        let homes = Homes::now(&hyprland);
+        let homes = Homes::now(&hyprland)?;
         let minder = start(minder, &hyprland, &homes)
             .map_err(|e| Error::Failed(format!("The screen's helper can't start: {e}.")))?;
         // From here on whatever goes wrong is put back.
@@ -65,7 +72,8 @@ impl OwnScreen {
     fn wait(&self, shape: &ScreenShape) -> Result<()> {
         let end = Instant::now() + PATIENCE;
         loop {
-            let screens = self.hyprland.list("j/monitors");
+            // It can be too busy with the new screen for an answer.
+            let screens = self.hyprland.list("j/monitors").unwrap_or_default();
             let found = screens.iter().find(|screen| screen["name"] == NAME);
             let fits = found.is_some_and(|screen| {
                 screen["width"] == shape.width && screen["height"] == shape.height
@@ -87,7 +95,10 @@ impl Drop for OwnScreen {
     fn drop(&mut self) {
         // The end of its input is the sign to begin.
         drop(self.minder.stdin.take());
-        _ = self.minder.wait();
+        let end = Instant::now() + POLITE;
+        while matches!(self.minder.try_wait(), Ok(None)) && Instant::now() < end {
+            sleep(LOOK_AGAIN);
+        }
     }
 }
 
@@ -145,14 +156,22 @@ pub fn mind(mut from: impl BufRead) {
         socket: PathBuf::from(note["socket"].as_str().unwrap_or_default()),
         lua: note["lua"] == true,
     };
-    // Without an answer there is no Hyprland any more, and no windows.
-    _ = Homes::from_json(&note["homes"]).come_back(&hyprland);
+    let homes = Homes::from_json(&note["homes"]);
+    let end = Instant::now() + STUBBORN;
+    while let Err(Error::Lost(_)) = homes.come_back(&hyprland) {
+        // Where nobody listens any more there are no windows either. One
+        // that only has no time, as while monitors change, has some later.
+        if !is_there(&hyprland.socket) || Instant::now() > end {
+            break;
+        }
+        sleep(AGAIN);
+    }
 }
 
 /// Takes away what is left of a farhand whose minder was ended too.
 pub fn tidy(socket: &Path) -> Result<()> {
     let hyprland = Hyprland::at(socket)?;
-    if Homes::were_left(&hyprland) {
+    if Homes::were_left(&hyprland)? {
         Homes::default().come_back(&hyprland)?;
     }
     Ok(())
