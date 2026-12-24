@@ -2,6 +2,7 @@ package com.yrfns.farhand.viewer
 
 import android.media.AudioAttributes
 import android.media.AudioFormat
+import android.media.AudioManager
 import android.media.AudioTrack
 import android.media.MediaCodec
 import android.media.MediaFormat
@@ -12,7 +13,9 @@ import java.nio.ByteBuffer
 import kotlin.math.max
 
 /** Decodes and plays the other device's sound. Any thread may call, one at a time gets in. */
-class SoundPlayer : AutoCloseable {
+class SoundPlayer(audio: AudioManager) : AutoCloseable {
+    private val focus = SoundFocus(audio, ATTRIBUTES, ::quiet)
+    private var silent = false
     private var codec: MediaCodec? = null
     private var track: AudioTrack? = null
     private var backlog = SoundBacklog(48_000)
@@ -25,7 +28,8 @@ class SoundPlayer : AutoCloseable {
         channels = params.channels
         backlog = SoundBacklog(params.sampleRate)
         try {
-            track = speaker(params)
+            silent = !focus.take()
+            track = speaker(params).also { if (silent) it.setVolume(0f) }
             codec = decoder(params)
         } catch (e: IOException) {
             gaveUp(e)
@@ -52,12 +56,7 @@ class SoundPlayer : AutoCloseable {
         val least = AudioTrack.getMinBufferSize(params.sampleRate, mask, AudioFormat.ENCODING_PCM_16BIT)
         val room = params.sampleRate * params.channels * 2 * ROOM_MILLIS / 1_000
         val track = AudioTrack.Builder()
-            .setAudioAttributes(
-                AudioAttributes.Builder()
-                    .setUsage(AudioAttributes.USAGE_MEDIA)
-                    .setContentType(AudioAttributes.CONTENT_TYPE_MOVIE)
-                    .build(),
-            )
+            .setAudioAttributes(ATTRIBUTES)
             .setAudioFormat(
                 AudioFormat.Builder()
                     .setSampleRate(params.sampleRate)
@@ -73,6 +72,13 @@ class SoundPlayer : AutoCloseable {
         track.setStartThresholdInFrames(max(1, params.sampleRate * START_MILLIS / 1_000))
         track.play()
         return track
+    }
+
+    /** The sound goes on unheard, so that it is in step when it comes back. */
+    @Synchronized
+    private fun quiet(quiet: Boolean) {
+        silent = quiet
+        track?.setVolume(if (quiet) 0f else 1f)
     }
 
     @Synchronized
@@ -122,9 +128,15 @@ class SoundPlayer : AutoCloseable {
         codec = null
         track?.release()
         track = null
+        focus.give()
     }
 
     private companion object {
+        val ATTRIBUTES: AudioAttributes = AudioAttributes.Builder()
+            .setUsage(AudioAttributes.USAGE_MEDIA)
+            .setContentType(AudioAttributes.CONTENT_TYPE_MOVIE)
+            .build()
+
         /** Room for what may wait at most, and a little more. */
         const val ROOM_MILLIS = 140
         const val START_MILLIS = 20

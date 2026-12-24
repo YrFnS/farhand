@@ -1,5 +1,6 @@
 package com.yrfns.farhand.checks.viewer
 
+import android.media.AudioManager
 import com.yrfns.farhand.core.Codec
 import com.yrfns.farhand.core.EndReason
 import com.yrfns.farhand.core.PointerLook
@@ -15,6 +16,7 @@ import com.yrfns.farhand.viewer.ViewTransform
 import com.yrfns.farhand.viewer.codecOrder
 import com.yrfns.farhand.viewer.fitBox
 import com.yrfns.farhand.viewer.fitted
+import com.yrfns.farhand.viewer.isQuiet
 import com.yrfns.farhand.viewer.opusDelay
 import com.yrfns.farhand.viewer.opusHead
 import com.yrfns.farhand.viewer.panelRate
@@ -32,10 +34,19 @@ fun main() {
     startChecks()
     ownScreenChecks()
     soundChecks()
+    focusChecks()
     finish()
 }
 
 private const val SLACK = 0.05f
+
+/** A call ends the sound for its own time, and a notification doesn't end it at all. */
+private fun focusChecks() {
+    check("a call is quiet") { require(isQuiet(AudioManager.AUDIOFOCUS_LOSS_TRANSIENT) == true) }
+    check("after it the sound is back") { require(isQuiet(AudioManager.AUDIOFOCUS_GAIN) == false) }
+    check("another player takes over") { require(isQuiet(AudioManager.AUDIOFOCUS_LOSS) == true) }
+    check("a short sound changes nothing") { require(isQuiet(AudioManager.AUDIOFOCUS_LOSS_TRANSIENT_CAN_DUCK) == null) }
+}
 
 private fun ownScreenChecks() {
     val tall = ScreenShape(1080, 2290, 184, 60)

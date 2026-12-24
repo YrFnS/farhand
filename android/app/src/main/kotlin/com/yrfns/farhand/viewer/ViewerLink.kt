@@ -1,5 +1,6 @@
 package com.yrfns.farhand.viewer
 
+import android.media.AudioManager
 import android.net.ConnectivityManager
 import android.net.Network
 import android.net.NetworkCapabilities
@@ -35,6 +36,7 @@ import kotlin.concurrent.thread
 class ViewerLink(
     private val holder: NodeHolder,
     private val network: ConnectivityManager,
+    audio: AudioManager,
     private val device: String,
     panelRates: List<Float>,
     private val screen: Listener,
@@ -73,7 +75,7 @@ class ViewerLink(
     private val connectAgain = Runnable { connect() }
     private val giveUpRest = Runnable { dropSession() }
     private val player = VideoPlayer(panelRates, PlayerEvents())
-    private val speaker = SoundPlayer()
+    private val speaker = SoundPlayer(audio)
     private val failedCodecs = mutableSetOf<Codec>()
 
     /** Counts sessions. The core's threads look at it, to drop what an old one still says. */
