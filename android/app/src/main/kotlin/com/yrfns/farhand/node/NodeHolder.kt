@@ -182,7 +182,8 @@ class NodeHolder(private val context: Context, private val host: HostGate, priva
 
     private fun holdLocks() {
         val discoverable = node?.let { quietly { it.settings.discoverable } } == true
-        locks.hold(nearby = discoverable, session = sessions.isNotEmpty())
+        val session = sessions.isNotEmpty()
+        locks.hold(nearby = discoverable, session = session, work = session || need.transfers > 0)
     }
 
     private fun tell(event: NodeEvent) = watchers.toList().forEach { it(event) }
