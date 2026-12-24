@@ -2,6 +2,8 @@
 
 pub mod autostart;
 #[cfg(windows)]
+pub mod awake;
+#[cfg(windows)]
 pub mod console;
 #[cfg(target_os = "linux")]
 #[path = "grab_linux.rs"]

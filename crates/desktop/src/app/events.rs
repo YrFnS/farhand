@@ -70,6 +70,7 @@ impl App {
                         .rposition(|transfer| transfer.state != TransferState::Running);
                     last.map(|place| self.transfers.remove(place));
                 }
+                self.stay_awake();
                 self.show_transfers();
             }
             Event::Notice(text) => self.say(text, true),
@@ -100,11 +101,30 @@ impl App {
         }
         let shown = self.hosting.controlled(&text);
         self.check(shown);
+        self.stay_awake();
         self.show_sessions();
         self.show_trouble();
         // One that is connected needs no waking.
         self.show_devices();
     }
+
+    /// The PC doesn't fall asleep in the middle of something.
+    #[cfg(windows)]
+    fn stay_awake(&self) {
+        let looks = self
+            .sessions
+            .iter()
+            .any(|session| session.role == Role::Viewer);
+        let sends = self
+            .transfers
+            .iter()
+            .any(|transfer| transfer.state == TransferState::Running);
+        crate::sys::awake::Awake::when(looks, sends || !self.sessions.is_empty()).wish();
+    }
+
+    /// Capturing keeps the screen on, and Hyprland itself never sleeps.
+    #[cfg(target_os = "linux")]
+    fn stay_awake(&self) {}
 
     /// Ends every session in which this PC is controlled.
     pub(super) fn stop_hosting() {
