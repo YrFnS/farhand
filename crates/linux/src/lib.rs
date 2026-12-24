@@ -16,6 +16,7 @@ mod input;
 mod outputs;
 mod own_screen;
 mod place;
+mod power;
 mod screens;
 mod sound;
 #[cfg(any(test, feature = "testing"))]
@@ -30,4 +31,5 @@ pub use clipboard::LinuxClipboard;
 pub use desktop::LinuxDesktop;
 pub use input::LinuxInput;
 pub use own_screen::mind as mind_screen;
+pub use power::power;
 pub use sound::PipeWireSound;

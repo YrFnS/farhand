@@ -10,7 +10,7 @@ use std::sync::Arc;
 use std::time::{Duration, Instant};
 
 use farhand_platform::{Error, InputSink, Result};
-use farhand_proto::{InputEvent, ScreenId};
+use farhand_proto::{InputEvent, ScreenId, SystemKey};
 use wayland_client::protocol::wl_keyboard::{self, WlKeyboard};
 use wayland_client::protocol::wl_seat::{self, Capability, WlSeat};
 use wayland_client::{Connection, Dispatch, QueueHandle, WEnum};
@@ -140,6 +140,10 @@ impl LinuxInput {
             InputEvent::System(key) => {
                 if let Some(code) = keycodes::system(*key) {
                     keyboard.tap(code)?;
+                }
+                if *key == SystemKey::Lock {
+                    // Few people bind the key for it.
+                    crate::power::lock();
                 }
             }
             InputEvent::ReleaseAll => {

@@ -28,6 +28,8 @@ mod monitor_names;
 mod pointer_look;
 #[cfg(windows)]
 mod pointer_shown;
+#[cfg(windows)]
+mod power;
 mod quiet;
 #[cfg(windows)]
 mod screens;
@@ -48,5 +50,7 @@ pub use dpi::use_real_pixels;
 pub use input::WindowsInput;
 #[cfg(windows)]
 pub use pointer_look::pointer_look;
+#[cfg(windows)]
+pub use power::power;
 #[cfg(windows)]
 pub use sound::WindowsSound;

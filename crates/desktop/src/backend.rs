@@ -8,7 +8,7 @@ use farhand_platform::{
     AudioSource, CaptureOptions, Clipboard, Error, HostBackend, InputSink, Result, ScreenCapture,
     SoundCapture, VideoSource,
 };
-use farhand_proto::{PointerLook, Screen, VideoRequest, WakeTarget};
+use farhand_proto::{PointerLook, PowerAct, Screen, VideoRequest, WakeTarget};
 #[cfg(target_os = "linux")]
 use farhand_proto::{ScreenId, ScreenShape};
 
@@ -21,7 +21,7 @@ mod system {
 
     use super::*;
 
-    pub use farhand_linux::wake_targets;
+    pub use farhand_linux::{power, wake_targets};
 
     /// `wlr-screencopy` keeps that to itself.
     pub fn pointer_look() -> Option<PointerLook> {
@@ -86,7 +86,7 @@ mod system {
 
     use super::*;
 
-    pub use farhand_windows::{pointer_look, wake_targets};
+    pub use farhand_windows::{pointer_look, power, wake_targets};
 
     pub struct Desktop(WindowsDesktop);
 
@@ -212,6 +212,10 @@ impl HostBackend for Pc {
 
     fn clipboard(&self) -> Option<Arc<dyn Clipboard>> {
         self.desktop().ok()?.clipboard().ok()
+    }
+
+    fn power(&self, act: PowerAct) -> Result<()> {
+        system::power(act)
     }
 
     fn wake_targets(&self) -> Vec<WakeTarget> {
