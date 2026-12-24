@@ -100,6 +100,9 @@ What each test decides. Both ways stay in the code until it has run.
 | A Windows PC after a touch | the viewer still shows the pointer | count that as an arrow too |
 | Hyprland with the viewer's own pointer | one pointer | with two, the setting is off by default for a Linux host |
 | A game on the PC, from the phone's trackpad | the PC hides its pointer, so steps go out and not places | a switch in the viewer, as on the PC |
+| Ctrl+Shift+Esc from a viewer on a Windows PC, then an ordinary window in front | Ctrl isn't stuck, also after the session | read what Windows says of such a window, in `windows/src/input/owed.rs` |
+| A change of the resolution or of the graphics driver on a Windows PC while it is looked at | the picture comes back by itself | see which error stays, in `windows/src/capture/source.rs` |
+| The first connection to a Windows PC | it goes through, or the script named what is in the way | read the firewall's rules there |
 | The small FFmpeg on the Windows PC | NVENC and the card's decoder work with it | read what `-Check` says, and add what it lacks |
 | The first seconds on Wi-Fi | sharp at once, without a stall | a lower `START_NEAR_KBPS`, in `core/src/video/rate.rs` |
 | A week of use on Wi-Fi | QUIC stays | WebRTC under the same `Viewer` and `Node` |
