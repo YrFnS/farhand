@@ -68,6 +68,7 @@ impl FakeSystem {
         let log = Arc::new(Log::new());
         Self {
             clipboard: Arc::new(FakeClipboard {
+                fails: AtomicU32::new(0),
                 on_change: Mutex::new(None),
                 log: Arc::clone(&log),
             }),
@@ -304,6 +305,8 @@ impl Drop for FakeSound {
 }
 
 pub(super) struct FakeClipboard {
+    /// So many tries to listen for copies fail, as while a desktop starts.
+    pub fails: AtomicU32,
     on_change: Mutex<Option<Arc<OnClipboard>>>,
     log: Arc<Log<Done>>,
 }
@@ -324,6 +327,14 @@ impl FakeClipboard {
 
 impl Clipboard for FakeClipboard {
     fn watch(&self, on_change: OnClipboard) -> Result<()> {
+        let left = self
+            .fails
+            .fetch_update(Ordering::Relaxed, Ordering::Relaxed, |left| {
+                left.checked_sub(1)
+            });
+        if left.is_ok() {
+            return Err(Error::Failed("It isn't there yet.".into()));
+        }
         *lock(&self.on_change) = Some(Arc::new(on_change));
         Ok(())
     }

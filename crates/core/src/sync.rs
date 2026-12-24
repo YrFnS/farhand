@@ -3,7 +3,7 @@
 //! A copy goes from one device to the other only when both have the setting
 //! on and each lets the other at its clipboard.
 
-use std::sync::atomic::{AtomicBool, Ordering};
+use std::sync::atomic::Ordering;
 use std::sync::{Arc, Weak};
 use std::time::Duration;
 
@@ -18,10 +18,22 @@ use crate::wire::{give_up, open_uni};
 
 pub(crate) struct Clipboards {
     guard: ClipboardGuard,
-    watching: AtomicBool,
+    watching: Mutex<Watching>,
     /// One copy is put on the clipboard at a time.
     setting: Mutex<()>,
 }
+
+/// Whether the system tells of copies made here.
+#[derive(Clone, Copy, PartialEq, Eq)]
+enum Watching {
+    No,
+    /// Not yet, and the person knows.
+    Failed,
+    Yes,
+}
+
+/// A clipboard that couldn't be reached is tried again after this long.
+const TRY_AGAIN: Duration = Duration::from_secs(5);
 
 /// A copy that takes longer than this is of no use any more.
 const TIME: Duration = Duration::from_secs(120);
@@ -30,7 +42,7 @@ impl Clipboards {
     pub(crate) fn new() -> Self {
         Self {
             guard: ClipboardGuard::new(),
-            watching: AtomicBool::new(false),
+            watching: Mutex::new(Watching::No),
             setting: Mutex::new(()),
         }
     }
@@ -45,24 +57,44 @@ fn most(shared: &Shared) -> usize {
 }
 
 /// Starts listening for copies with the first session, and not before: some
-/// systems ask the person for it.
-async fn watch(shared: &Arc<Shared>) {
-    if shared.clipboards.watching.swap(true, Ordering::Relaxed) {
-        return;
+/// systems ask the person for it. Returns whether it does. A failure is said
+/// once, and the next call tries again.
+async fn watch(shared: &Arc<Shared>) -> bool {
+    let mut watching = shared.clipboards.watching.lock().await;
+    if *watching == Watching::Yes {
+        return true;
     }
-    let Some(clipboard) = shared.backend.clipboard() else {
-        return;
+    let started = match shared.backend.clipboard() {
+        Some(clipboard) => {
+            // The system keeps this function, and must not keep the node
+            // alive.
+            let weak = Arc::downgrade(shared);
+            let watching = tokio::task::spawn_blocking(move || {
+                clipboard.watch(Box::new(move |content| copied(&weak, content)))
+            });
+            watching
+                .await
+                .unwrap_or_else(|error| Err(farhand_platform::Error::Failed(error.to_string())))
+        }
+        None => Err(farhand_platform::Error::Lost(
+            "this device's clipboard can't be reached".into(),
+        )),
     };
-    // The system keeps this function, and must not keep the node alive.
-    let weak = Arc::downgrade(shared);
-    let watching = tokio::task::spawn_blocking(move || {
-        clipboard.watch(Box::new(move |content| copied(&weak, content)))
-    });
-    if let Ok(Err(error)) = watching.await {
+    let Err(error) = started else {
+        *watching = Watching::Yes;
+        return true;
+    };
+    // Who doesn't share copies has nothing to know.
+    if !shared.store.settings().sync_clipboard {
+        return false;
+    }
+    if *watching == Watching::No {
         shared.events.notice(format!(
-            "What is copied here won't reach other devices: {error}"
+            "What is copied here won't reach other devices for now: {error}"
         ));
     }
+    *watching = Watching::Failed;
+    false
 }
 
 /// Someone copied something on this device.
@@ -89,11 +121,19 @@ pub(crate) async fn send(shared: &Arc<Shared>, session: &Session) -> EndReason {
     copies.mark_changed();
     let mut rights = session.rights.subscribe();
     let _ = rights.wait_for(|rights| rights.clipboard).await;
-    watch(shared).await;
+    let mut watched = watch(shared).await;
     let mut newer = false;
     loop {
-        if !newer && copies.changed().await.is_err() {
-            return std::future::pending().await;
+        if !newer {
+            tokio::select! {
+                changed = copies.changed() => if changed.is_err() {
+                    return std::future::pending().await;
+                },
+                () = tokio::time::sleep(TRY_AGAIN), if !watched => {
+                    watched = watch(shared).await;
+                    continue;
+                }
+            }
         }
         newer = false;
         let content = copies.borrow_and_update().clone();

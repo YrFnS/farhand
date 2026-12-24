@@ -127,3 +127,18 @@ fn a_copy_that_is_too_large_stays() {
     viewer.system.clipboard.copy(text("small too"));
     eventually(|| got(&host) == [text("small too")]);
 }
+
+#[test]
+fn a_clipboard_that_fails_at_first_is_tried_again() {
+    let (host, viewer) = pair();
+    host.system.clipboard.fails.store(2, Ordering::Relaxed);
+    let (_looking, _view) = viewer.look_at(&host);
+    ready(&host, &viewer);
+    host.system.clipboard.copy(text("late"));
+    eventually(|| got(&viewer) == [text("late")]);
+    // It was said once, not at each try.
+    let said = host.events.all().into_iter().filter(|event| {
+        matches!(event, crate::Event::Notice(text) if text.contains("won't reach other devices"))
+    });
+    assert_eq!(said.count(), 1);
+}
