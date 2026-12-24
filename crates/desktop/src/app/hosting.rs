@@ -7,22 +7,16 @@ use farhand_core::ApprovalId;
 use i_slint_backend_winit::WinitWindowAccessor;
 use slint::{CloseRequestResponse, ComponentHandle, PlatformError};
 
+use super::questions::Questions;
 use super::strip::Shown;
 use super::{App, post};
 use crate::Approval;
 use crate::shell::{Role, with_role};
 
-struct Question {
-    id: ApprovalId,
-    name: String,
-    until: Instant,
-    seconds: u32,
-}
-
 #[derive(Default)]
 pub struct Hosting {
     strip: Option<Shown>,
-    questions: Vec<Question>,
+    questions: Questions,
     window: Option<Approval>,
 }
 
@@ -64,13 +58,7 @@ impl Hosting {
         seconds: u32,
         theme: i32,
     ) -> Result<(), PlatformError> {
-        let until = Instant::now() + Duration::from_secs(seconds.into());
-        self.questions.push(Question {
-            id,
-            name,
-            until,
-            seconds,
-        });
+        self.questions.ask(id, name, seconds, Instant::now());
         if self.window.is_none() {
             let window = with_role(Role::Approval, Approval::new)?;
             window.invoke_theme(theme);
@@ -101,8 +89,7 @@ impl Hosting {
     /// Whether a question still waits. One whose time is over gets no answer
     /// from here: the core has said no by itself.
     pub fn tick(&mut self, now: Instant) -> bool {
-        self.questions.retain(|question| question.until > now);
-        let Some(first) = self.questions.first() else {
+        let Some(first) = self.questions.first(now) else {
             if let Some(window) = self.window.take() {
                 // A window that can't be hidden has gone already.
                 let _ = window.hide();
@@ -114,30 +101,25 @@ impl Hosting {
             window.set_name(first.name.as_str().into());
             window.set_left(left.ceil() as i32);
             window.set_of(first.seconds as i32);
-            window.set_waiting(self.questions.len() as i32 - 1);
+            window.set_waiting(self.questions.waiting() as i32 - 1);
         }
         true
     }
 
-    /// The question that is on the screen, now answered.
-    fn take(&mut self) -> Option<ApprovalId> {
-        (!self.questions.is_empty()).then(|| self.questions.remove(0).id)
-    }
-
     pub fn answered(&mut self, id: ApprovalId) {
-        self.questions.retain(|question| question.id != id);
+        self.questions.over(id);
         self.tick(Instant::now());
     }
 }
 
 impl App {
     fn answer(&mut self, yes: bool) {
-        let Some(id) = self.hosting.take() else {
-            return;
-        };
-        if let Ok(net) = &self.net {
+        let now = Instant::now();
+        if let Some(id) = self.hosting.questions.answer(yes, now)
+            && let Ok(net) = &self.net
+        {
             net.answer(id, yes);
         }
-        self.hosting.tick(Instant::now());
+        self.hosting.tick(now);
     }
 }
