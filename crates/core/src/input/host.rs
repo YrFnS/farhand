@@ -52,12 +52,15 @@ impl InputDesk {
         }
     }
 
-    /// Waits while the system is far behind.
+    /// Waits while the system is far behind, but not after the end.
     pub(crate) async fn push(&self, event: InputEvent) {
         loop {
             let room = self.room.notified();
             {
                 let mut state = lock(&self.state);
+                if state.closed {
+                    return;
+                }
                 if state.queue.len() < CROWDED {
                     // It fits, as the queue takes far more than this.
                     let _ = state.queue.push(event);
@@ -212,3 +215,7 @@ pub(crate) async fn read(
         }
     }
 }
+
+#[cfg(test)]
+#[path = "host_tests.rs"]
+mod tests;
