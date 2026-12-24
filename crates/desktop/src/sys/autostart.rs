@@ -122,6 +122,9 @@ mod here {
     use windows_registry::CURRENT_USER;
 
     const RUN: &str = r"Software\Microsoft\Windows\CurrentVersion\Run";
+    /// Where the Task Manager and the Settings switch such an entry off.
+    const SWITCHES: &str =
+        r"Software\Microsoft\Windows\CurrentVersion\Explorer\StartupApproved\Run";
     const NAME: &str = "farhand";
 
     fn odd(error: impl std::fmt::Display) -> String {
@@ -129,25 +132,64 @@ mod here {
     }
 
     pub fn is_on() -> bool {
-        CURRENT_USER
-            .options()
-            .read()
-            .open(RUN)
-            .is_ok_and(|key| key.get_string(NAME).is_ok())
+        starts(NAME)
+    }
+
+    fn starts(name: &str) -> bool {
+        let read = |path| CURRENT_USER.options().read().open(path);
+        let is_there = read(RUN).is_ok_and(|key| key.get_string(name).is_ok());
+        // The first byte is odd for one that is switched off, and a time
+        // follows. Most entries have none.
+        let switch = read(SWITCHES).and_then(|key| key.get_value(name));
+        let is_off = switch.is_ok_and(|switch| switch.first().is_some_and(|byte| byte & 1 != 0));
+        is_there && !is_off
     }
 
     /// Something the person has to know, if there is.
     pub fn set(on: bool) -> Result<Option<String>, String> {
+        change(NAME, on).map(|()| None)
+    }
+
+    fn change(name: &str, on: bool) -> Result<(), String> {
         let key = CURRENT_USER.create(RUN).map_err(odd)?;
         if on {
             let program = std::env::current_exe()
                 .map_err(|error| format!("farhand can't tell where it is: {error}"))?;
-            key.set_string(NAME, format!("\"{}\" --background", program.display()))
+            key.set_string(name, format!("\"{}\" --background", program.display()))
                 .map_err(odd)?;
-        } else if key.get_string(NAME).is_ok() {
-            key.remove_value(NAME).map_err(odd)?;
+        } else if key.get_string(name).is_ok() {
+            key.remove_value(name).map_err(odd)?;
         }
-        Ok(None)
+        // What was switched here last counts.
+        if let Ok(switches) = CURRENT_USER.options().read().write().open(SWITCHES)
+            && switches.get_value(name).is_ok()
+        {
+            switches.remove_value(name).map_err(odd)?;
+        }
+        Ok(())
+    }
+
+    #[cfg(test)]
+    #[test]
+    fn a_switch_in_the_task_manager_counts() {
+        use windows_registry::Type;
+
+        let name = "farhand-test";
+        change(name, true).unwrap();
+        assert!(starts(name));
+        let switches = CURRENT_USER.create(SWITCHES).unwrap();
+        for (first, on) in [(3, false), (2, true)] {
+            let switch = [first, 0, 0, 0, 1, 2, 3, 4, 5, 6, 7, 8];
+            switches.set_bytes(name, Type::Bytes, &switch).unwrap();
+            assert_eq!(starts(name), on);
+        }
+        switches
+            .set_bytes(name, Type::Bytes, &[3, 0, 0, 0])
+            .unwrap();
+        change(name, true).unwrap();
+        assert!(starts(name));
+        change(name, false).unwrap();
+        assert!(!starts(name));
     }
 }
 
