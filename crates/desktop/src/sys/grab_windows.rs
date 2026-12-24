@@ -18,8 +18,7 @@ impl Grab {
 
     /// Whether the shortcuts go to the window now.
     pub fn set(&mut self, on: bool) -> bool {
-        keyboard::hook(self.id, on);
-        on
+        keyboard::hook(self.id, on)
     }
 }
 

@@ -4,9 +4,10 @@
 
 use std::cell::RefCell;
 use std::sync::atomic::{AtomicU32, Ordering};
-use std::sync::mpsc::channel;
+use std::sync::mpsc::{SyncSender, channel, sync_channel};
 use std::sync::{Mutex, OnceLock, PoisonError};
 use std::thread;
+use std::time::Duration;
 
 use farhand_proto::Key;
 use windows::Win32::Foundation::{LPARAM, LRESULT, WPARAM};
@@ -31,12 +32,15 @@ const STOP_KEY: u32 = WM_APP + 3;
 const STOP_NOW: u32 = WM_APP + 4;
 /// Any number: this thread has one hot key.
 const ID: i32 = 1;
+const PATIENCE: Duration = Duration::from_millis(500);
 
 type OnStop = Box<dyn Fn() + Send>;
 
 static THREAD: OnceLock<u32> = OnceLock::new();
 /// The stop key as modifiers and code, until the thread takes it.
 static WANTED: Mutex<(u32, u32)> = Mutex::new((0, 0));
+/// Who waits to hear whether the hook is there.
+static ASKED: Mutex<Option<SyncSender<bool>>> = Mutex::new(None);
 /// The viewer window that has the system's own keys, or 0.
 static OWNER: AtomicU32 = AtomicU32::new(0);
 
@@ -90,19 +94,33 @@ pub fn new_owner() -> u32 {
     LAST.fetch_add(1, Ordering::Relaxed) + 1
 }
 
-/// Takes the system's own keys for the viewer that has the keyboard. Only
-/// that one can give them back: another may lose its connection meanwhile.
-pub fn hook(owner: u32, on: bool) {
+/// Takes the system's own keys for the viewer that has the keyboard, and
+/// says whether it has them. Only that one can give them back: another may
+/// lose its connection meanwhile.
+pub fn hook(owner: u32, on: bool) -> bool {
     if on {
-        if OWNER.swap(owner, Ordering::AcqRel) == 0 {
-            tell(HOOK_ON);
+        if THREAD.get().is_none() {
+            return false;
         }
-    } else if OWNER
+        OWNER.store(owner, Ordering::Release);
+        let (send, answer) = sync_channel(1);
+        *ASKED.lock().unwrap_or_else(PoisonError::into_inner) = Some(send);
+        tell(HOOK_ON);
+        // That thread does nothing else, so this is only for one that never
+        // started.
+        let took = answer.recv_timeout(PATIENCE).unwrap_or(false);
+        if !took {
+            _ = OWNER.compare_exchange(owner, 0, Ordering::AcqRel, Ordering::Relaxed);
+        }
+        return took;
+    }
+    if OWNER
         .compare_exchange(owner, 0, Ordering::AcqRel, Ordering::Relaxed)
         .is_ok()
     {
         tell(HOOK_OFF);
     }
+    false
 }
 
 fn wait(on_stop: &OnStop) {
@@ -113,7 +131,12 @@ fn wait(on_stop: &OnStop) {
         match message.message {
             WM_HOTKEY | STOP_NOW => on_stop(),
             STOP_KEY => register(),
-            HOOK_ON if hook.is_none() => hook = install(),
+            HOOK_ON => {
+                hook = hook.or_else(install);
+                let asked = ASKED.lock().unwrap_or_else(PoisonError::into_inner).take();
+                // Nobody waits any more if this took too long.
+                asked.map(|asked| asked.try_send(hook.is_some()));
+            }
             HOOK_OFF => {
                 TAKEN.take();
                 if let Some(hook) = hook.take() {
