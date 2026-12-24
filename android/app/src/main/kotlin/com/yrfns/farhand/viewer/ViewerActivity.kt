@@ -14,7 +14,6 @@ import android.view.ViewGroup.LayoutParams.WRAP_CONTENT
 import android.view.WindowInsets
 import android.view.WindowInsetsController.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE
 import android.view.WindowManager
-import android.view.inputmethod.InputMethodManager
 import android.widget.FrameLayout
 import android.widget.TextView
 import android.window.OnBackInvokedDispatcher
@@ -50,6 +49,7 @@ class ViewerActivity : FarhandActivity(), ViewerLink.Listener {
     private lateinit var pointer: PointerInput
     private lateinit var keyboard: KeyboardInput
     private lateinit var keyRow: KeyRow
+    private lateinit var writing: Writing
     private lateinit var toolbar: Toolbar
     private lateinit var buttons: ViewerButtons
     private lateinit var veil: Veil
@@ -60,14 +60,12 @@ class ViewerActivity : FarhandActivity(), ViewerLink.Listener {
     private var platform: Platform? = null
     /** Chosen by hand for this device, or null for what suits it. */
     private var chosenMode: TouchMode? = null
-    private var imeSeen = false
     private var backAt = 0L
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         // Made anew after Android ended the app. Whoever comes back starts from the list.
         if (savedInstanceState != null) return finish()
-        window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
         volumeControlStream = AudioManager.STREAM_MUSIC
         window.attributes = window.attributes.apply {
             layoutInDisplayCutoutMode = WindowManager.LayoutParams.LAYOUT_IN_DISPLAY_CUTOUT_MODE_ALWAYS
@@ -77,12 +75,14 @@ class ViewerActivity : FarhandActivity(), ViewerLink.Listener {
 
     override fun onOpen() {
         val rates = panelRates(display)
-        link = ViewerLink(holder, getSystemService(ConnectivityManager::class.java), device, rates, this)
+        val network = getSystemService(ConnectivityManager::class.java)
+        link = ViewerLink(holder, network, getSystemService(AudioManager::class.java), device, rates, this)
         remote = RemoteScreens(this, link, app.prefs) { look(it, again = true) }
         stage = Stage(this) { link.surface(it?.surface) }.also(remote::follow)
         val sticky = StickyKeys { usage, down -> link.input { key(usage, down) } }
         keyboard = KeyboardInput(this, link, sticky) { keyRow.composing(it) }
         keyRow = KeyRow(this, keyboard) { key -> link.input { system(key) } }.apply { visibility = View.GONE }
+        writing = Writing(window, keyboard, keyRow) { stage.post(::cover) }
         hands = RemoteHands(stage, link, sticky, ::switchScreen, keyboard::startOver)
         val sizes = GestureSizes(
             resources.displayMetrics.density, app.prefs.pointerSpeedPercent / 100f, app.prefs.reverseScroll,
@@ -129,8 +129,7 @@ class ViewerActivity : FarhandActivity(), ViewerLink.Listener {
         whole.setPadding(hole.left, hole.top, hole.right, hole.bottom)
         val ime = insets.getInsets(WindowInsets.Type.ime()).bottom
         (keyRow.layoutParams as FrameLayout.LayoutParams).bottomMargin = maxOf(0, ime - hole.bottom)
-        if (ime > 0 && keyboard.writing) imeSeen = true
-        if (ime == 0 && imeSeen) stopWriting() else keyRow.requestLayout()
+        writing.height(ime)
         stage.post(::cover)
     }
 
@@ -206,6 +205,12 @@ class ViewerActivity : FarhandActivity(), ViewerLink.Listener {
         notice(getString(R.string.back_again))
     }
 
+    /** Whether the phone's screen stays on although nobody touches it. */
+    private fun lit(lit: Boolean) {
+        val flag = WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON
+        if (lit) window.addFlags(flag) else window.clearFlags(flag)
+    }
+
     /** It is tried again and again meanwhile, so it shows as soon as it is awake. */
     private fun wake() {
         if (holder.ask { it.wake(device) } != null) notice(getString(R.string.waking, name))
@@ -214,6 +219,8 @@ class ViewerActivity : FarhandActivity(), ViewerLink.Listener {
     // What the link says.
 
     override fun state(state: ViewerLink.State) {
+        // Not while it waits or has ended: nobody may be there any more, and the lock has to start.
+        lit(state == ViewerLink.State.Connecting || state == ViewerLink.State.Live)
         val close = Veil.Choice(R.string.close, ::finish)
         when (state) {
             ViewerLink.State.Connecting ->
@@ -321,7 +328,15 @@ class ViewerActivity : FarhandActivity(), ViewerLink.Listener {
             notice(getString(modeHelp(next)))
         }
 
-        override fun keyboard() = if (keyboard.writing) stopWriting() else startWriting()
+        override fun keyboard() {
+            writing.keyboard()
+            toolbar.close()
+        }
+
+        override fun keys() {
+            writing.keys()
+            toolbar.close()
+        }
 
         override fun screens() = remote.choose(hands.screen, ::notice)
 
@@ -335,8 +350,14 @@ class ViewerActivity : FarhandActivity(), ViewerLink.Listener {
             buttons.sound(app.prefs.sound)
         }
 
-        override fun clipboard() =
-            notice(getString(if (app.host.sendClipboard()) R.string.clipboard_sent else R.string.clipboard_empty))
+        override fun clipboard() {
+            val refused = clipboardRefused(holder, link, device)
+            if (refused != null) return notice(getString(refused, name))
+            app.host.sendClipboard { sent ->
+                val text = if (sent) R.string.clipboard_sent else R.string.clipboard_empty
+                if (showing) notice(getString(text))
+            }
+        }
 
         override fun files() = startActivity(SendActivity.intent(this@ViewerActivity, device))
 
@@ -352,27 +373,6 @@ class ViewerActivity : FarhandActivity(), ViewerLink.Listener {
         val next = remote.beside(hands.screen, step) ?: return
         look(next, again = true)
         notice(next.name)
-    }
-
-    private fun startWriting() {
-        keyboard.writing = true
-        imeSeen = false
-        keyRow.visibility = View.VISIBLE
-        keyboard.requestFocus()
-        val manager = getSystemService(InputMethodManager::class.java)
-        manager.restartInput(keyboard)
-        // A moment later, once Android sees that this view takes text now.
-        keyboard.post { manager.showSoftInput(keyboard, 0) }
-        toolbar.close()
-    }
-
-    private fun stopWriting() {
-        keyboard.startOver()
-        keyboard.writing = false
-        imeSeen = false
-        keyRow.visibility = View.GONE
-        window.insetsController?.hide(WindowInsets.Type.ime())
-        stage.post(::cover)
     }
 
     private fun captureMouse() {

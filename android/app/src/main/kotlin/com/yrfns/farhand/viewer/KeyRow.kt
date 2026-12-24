@@ -105,6 +105,7 @@ class KeyRow(
                 keyboard.press(Usage.META)
             }
         }
+        if (host != Platform.Android) systemKey(R.string.key_lock, SystemKey.Lock)
         if (host == Platform.Windows) systemKey(R.string.key_secure, SystemKey.SecureAttention)
         key("Home", Usage.HOME)
         key("End", Usage.END)

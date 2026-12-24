@@ -62,7 +62,7 @@ class PhoneBackend(context: Context) : HostBackend {
     fun appOpened() = clipboard.appOpened()
 
     /** Hands on what is on the clipboard now, for a button. Only while farhand is in front. */
-    fun sendClipboard(): Boolean = clipboard.sendNow()
+    fun sendClipboard(done: (Boolean) -> Unit) = clipboard.sendNow(done)
 
     /** Not on the main thread: Android takes a moment to describe its encoders. */
     fun report(): String = HostReport.text(context, status)

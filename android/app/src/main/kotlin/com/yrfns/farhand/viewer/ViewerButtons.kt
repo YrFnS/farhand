@@ -4,12 +4,14 @@ import android.view.View
 import com.yrfns.farhand.R
 import com.yrfns.farhand.core.Rights
 import com.yrfns.farhand.input.TouchMode
+import com.yrfns.farhand.node.NodeHolder
 
 /** The toolbar's buttons. Those that the other device doesn't allow aren't there. */
 class ViewerButtons(toolbar: Toolbar, private val actions: Actions) {
     interface Actions {
         fun mode()
         fun keyboard()
+        fun keys()
         fun screens()
         fun quality()
         fun sound()
@@ -21,6 +23,7 @@ class ViewerButtons(toolbar: Toolbar, private val actions: Actions) {
 
     private val mode = toolbar.add(R.drawable.ic_mouse, R.string.mode, actions::mode)
     private val keyboard = toolbar.add(R.drawable.ic_keyboard, R.string.keyboard, actions::keyboard)
+    private val keys = toolbar.add(R.drawable.ic_keys, R.string.keys, actions::keys)
     private val screens = toolbar.add(R.drawable.ic_screens, R.string.screens, actions::screens)
     private val sound = toolbar.add(R.drawable.ic_sound, R.string.sound, actions::sound)
     private val clipboard = toolbar.add(R.drawable.ic_clipboard, R.string.send_clipboard, actions::clipboard)
@@ -36,6 +39,7 @@ class ViewerButtons(toolbar: Toolbar, private val actions: Actions) {
     fun rights(rights: Rights) {
         mode.view.show(rights.control)
         keyboard.view.show(rights.control)
+        keys.view.show(rights.control)
         clipboard.view.show(rights.clipboard)
         files.view.show(rights.files)
     }
@@ -55,6 +59,17 @@ class ViewerButtons(toolbar: Toolbar, private val actions: Actions) {
     private fun View.show(show: Boolean) {
         visibility = if (show) View.VISIBLE else View.GONE
     }
+}
+
+/**
+ * Why nothing of the clipboard would be sent, or null. The core hands nothing on without a session,
+ * or where this phone doesn't share, and says nothing of it.
+ */
+fun clipboardRefused(holder: NodeHolder, link: ViewerLink, device: String): Int? = when {
+    link.state != ViewerLink.State.Live -> R.string.clipboard_not_connected
+    holder.ask { it.settings }?.syncClipboard != true -> R.string.clipboard_off
+    holder.device(device)?.rights?.clipboard != true -> R.string.clipboard_not_allowed
+    else -> null
 }
 
 /** The three ways that fingers work. */

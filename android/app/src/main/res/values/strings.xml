@@ -268,6 +268,7 @@
     <string name="mode_trackpad_help">Slide to move the pointer, tap to click, two fingers for the right button or to scroll. Tap and hold to drag.</string>
     <string name="mode_touch_help">Every finger goes through as it is.</string>
     <string name="keyboard">Keyboard</string>
+    <string name="keys">Keys</string>
     <string name="screens">Screens</string>
     <string name="screen_name">%1$s, %2$d × %3$d</string>
     <string name="own_screen">In this phone\'s shape</string>
@@ -283,6 +284,9 @@
     <string name="sound">Sound</string>
     <string name="send_clipboard">Send clipboard</string>
     <string name="clipboard_sent">Clipboard sent</string>
+    <string name="clipboard_not_connected">Not sent: the connection isn\'t there now.</string>
+    <string name="clipboard_off">Not sent: \"Share what is copied\" is off in the settings.</string>
+    <string name="clipboard_not_allowed">Not sent: this phone doesn\'t share its clipboard with %1$s.</string>
     <string name="clipboard_empty">There is nothing on this phone\'s clipboard that can be sent.</string>
     <string name="stats">Numbers</string>
     <string name="disconnect">Disconnect</string>
@@ -298,6 +302,7 @@
     <string name="key_notifications">Notifications</string>
     <string name="key_volume_down">Vol −</string>
     <string name="key_volume_up">Vol +</string>
+    <string name="key_lock">Lock</string>
     <string name="key_secure">Ctrl+Alt+Del</string>
     <string name="key_left">Left arrow</string>
     <string name="key_right">Right arrow</string>

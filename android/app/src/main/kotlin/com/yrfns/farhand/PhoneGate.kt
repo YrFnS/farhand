@@ -58,5 +58,5 @@ class PhoneGate(private val context: Context) : HostGate {
 
     override fun stayReachable(on: Boolean) = HostStart.setAtBoot(context, on)
     override fun inFront() = phone.appOpened()
-    override fun sendClipboard() = phone.sendClipboard()
+    override fun sendClipboard(done: (Boolean) -> Unit) = phone.sendClipboard(done)
 }

@@ -5,6 +5,7 @@ import android.content.ClipboardManager
 import android.content.Context
 import android.os.Handler
 import android.os.HandlerThread
+import android.os.Looper
 import com.yrfns.farhand.core.BackendException
 import com.yrfns.farhand.core.Clipboard
 import com.yrfns.farhand.core.ClipboardContent
@@ -17,6 +18,7 @@ import com.yrfns.farhand.helper.HelperLink
  */
 internal class PhoneClipboard(private val context: Context, private val link: HelperLink) : Clipboard {
     private val manager = context.getSystemService(ClipboardManager::class.java)
+    private val main = Handler(Looper.getMainLooper())
     private val worker = Handler(HandlerThread("farhand-clip").apply { start() }.looper)
 
     @Volatile
@@ -53,14 +55,23 @@ internal class PhoneClipboard(private val context: Context, private val link: He
         }
     }
 
-    /** Hands on what is there, even if it went before. False when there is nothing to send. */
-    fun sendNow(): Boolean {
-        val content = manager.primaryClip?.let { Clips.read(context, it) } ?: return false
+    /**
+     * Hands on what is there, even if it went before. [done] hears on the main thread whether there
+     * was anything to send. A large picture takes a while to read.
+     */
+    fun sendNow(done: (Boolean) -> Unit) {
         work {
-            last = content
-            tell?.changed(content)
+            var sent = false
+            try {
+                manager.primaryClip?.let { Clips.read(context, it) }?.let {
+                    last = it
+                    tell?.changed(it)
+                    sent = true
+                }
+            } finally {
+                main.post { done(sent) }
+            }
         }
-        return true
     }
 
     /** An exception on the worker's thread would end the whole app over one odd copy. */

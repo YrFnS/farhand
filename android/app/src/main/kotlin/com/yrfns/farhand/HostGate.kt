@@ -41,7 +41,7 @@ interface HostGate {
     fun inFront()
 
     /** Hands the phone's clipboard to the core even if it didn't change. False when it's empty. */
-    fun sendClipboard(): Boolean
+    fun sendClipboard(done: (Boolean) -> Unit)
 }
 
 /** The one line to change when the phone can be controlled. */
