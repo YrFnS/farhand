@@ -335,7 +335,7 @@ impl VideoThread {
         if new.is_empty() {
             return false;
         }
-        let round_trip = route(&self.line.conn).map_or(Duration::ZERO, |route| route.0);
+        let round_trip = route(&self.line.conn).map_or(Duration::ZERO, |way| way.round_trip);
         for answer in new {
             rate.answered(answer, round_trip);
         }
@@ -356,7 +356,7 @@ impl VideoThread {
         drop(answers);
         // A key frame on a slow line takes its time, and that is no stall.
         // Neither is a long way.
-        let round_trip = route(&self.line.conn).map_or(Duration::ZERO, |route| route.0);
+        let round_trip = route(&self.line.conn).map_or(Duration::ZERO, |way| way.round_trip);
         let allowed = patience + transfer_time(bytes, rate) * 2 + round_trip * 3;
         (room, allowed.saturating_sub(silence))
     }

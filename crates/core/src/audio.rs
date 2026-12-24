@@ -97,7 +97,7 @@ impl AudioThread {
                 break Over::Failed(String::from(NOT_ALLOWED));
             }
             let now = Instant::now();
-            let round_trip = route(&self.line.conn).map_or(Duration::ZERO, |route| route.0);
+            let round_trip = route(&self.line.conn).map_or(Duration::ZERO, |way| way.round_trip);
             if !delay.in_time(confirmations(&self.line.conn), now, LATEST + round_trip) {
                 continue;
             }

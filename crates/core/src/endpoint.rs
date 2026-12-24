@@ -12,7 +12,7 @@ use iroh::endpoint::{
 };
 use iroh::{Endpoint, EndpointAddr, NetReportConfig, SecretKey};
 
-use crate::congestion::ShortQueues;
+use crate::congestion::{ShortQueues, quickest};
 use crate::pairing::link::PairingLink;
 use crate::settings_check::relay_url;
 use crate::wire::Close;
@@ -261,14 +261,29 @@ pub(crate) fn remote_addresses(conn: &Connection) -> Vec<SocketAddr> {
     addresses.into_iter().map(|(_, address)| address).collect()
 }
 
-/// The route in use: its round trip, and whether it goes through a relay.
-pub(crate) fn route(conn: &Connection) -> Option<(Duration, bool)> {
+/// The way that a connection takes now.
+#[derive(Debug, Clone, Copy)]
+pub(crate) struct Route {
+    /// As it is lately.
+    pub round_trip: Duration,
+    /// As short as it ever was. It tells how far away the other device is.
+    pub quickest: Duration,
+    pub relayed: bool,
+}
+
+pub(crate) fn route(conn: &Connection) -> Option<Route> {
     let paths = conn.paths();
     let path = paths
         .iter()
         .find(|path| path.is_selected())
         .or_else(|| paths.iter().next())?;
-    Some((path.rtt(), path.is_relay()))
+    let round_trip = path.rtt();
+    let quickest = conn.congestion_state(path.id()).and_then(quickest);
+    Some(Route {
+        round_trip,
+        quickest: quickest.unwrap_or(round_trip).min(round_trip),
+        relayed: path.is_relay(),
+    })
 }
 
 /// Counts what the other side confirmed having received. It stands still

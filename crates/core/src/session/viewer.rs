@@ -325,7 +325,7 @@ impl Viewer {
         loop {
             tick.tick().await;
             if !std::mem::take(&mut first) {
-                let relayed = route(&session.conn).is_some_and(|route| route.1);
+                let relayed = route(&session.conn).is_some_and(|way| way.relayed);
                 let stats = lock(&self.handle.meter).take(relayed);
                 self.calls.send(Call::Stats(stats)).await;
             }

@@ -36,6 +36,7 @@ impl ControllerFactory for ShortQueues {
         Box::new(Limited {
             usual: Arc::clone(&self.0).build(now, mtu),
             limit: Limit::new(now, mtu),
+            quickest: None,
         })
     }
 }
@@ -44,6 +45,15 @@ impl ControllerFactory for ShortQueues {
 struct Limited {
     usual: Box<dyn Controller>,
     limit: Limit,
+    /// The quickest round trip there ever was on this way.
+    quickest: Option<Duration>,
+}
+
+/// The quickest round trip that this state of a way knows of. The usual
+/// figure is a mean, and right after the start most of it is the handshake,
+/// which has to wait for the other device to compute.
+pub(crate) fn quickest(state: Box<dyn Controller>) -> Option<Duration> {
+    state.into_any().downcast::<Limited>().ok()?.quickest
 }
 
 /// The most bytes that may be on their way, as far as the round trip tells.
@@ -138,6 +148,7 @@ impl Controller for Limited {
         let ahead = self.usual.window() / 2 > self.limit.bytes;
         self.usual
             .on_ack(now, sent, bytes, number, app_limited || ahead, rtt);
+        self.quickest = Some(rtt.min());
         let window = self.window();
         self.limit.follow(now, rtt.get(), window);
     }
@@ -201,6 +212,7 @@ impl Controller for Limited {
         Box::new(Self {
             usual: self.usual.clone_box(),
             limit: self.limit.clone(),
+            quickest: self.quickest,
         })
     }
 
