@@ -1,11 +1,12 @@
 use std::time::Duration;
 
-use farhand_proto::{EndReason, Rights};
+use farhand_proto::{EndReason, Reach, Rights};
 
-use super::log::PATIENCE;
+use super::log::{PATIENCE, eventually};
 use super::raw;
 use super::setup::{Device, View, join, pair, settings};
-use crate::wire::Close;
+use crate::pairing::exchange::{self, Binding, By};
+use crate::wire::{Close, write_message};
 use crate::{Error, Event, Settings};
 
 /// Lets one find the other, as mDNS would.
@@ -204,4 +205,40 @@ fn unpairing_ends_the_session_on_both_sides() {
     host.events.clear();
     join(&host, &viewer);
     viewer.look_at(&host);
+}
+
+/// Whoever knows the code could hang up right after the host has put it on
+/// its list. The owner has to hear that it is there.
+#[test]
+fn a_device_that_hangs_up_once_it_is_saved_is_paired() {
+    let host = Device::new("host");
+    let caller = raw::Caller::new([5; 32], &host);
+    let offer = host.node.open_pairing().unwrap();
+    caller.block_on(async {
+        let conn = caller.call(farhand_proto::ALPN_PAIR).await;
+        let (mut send, mut recv) = conn.open_bi().await.unwrap();
+        let mut session = [0; 32];
+        conn.export_keying_material(&mut session, b"farhand pairing 1", b"")
+            .unwrap();
+        let binding = Binding {
+            joiner: caller.id(),
+            offerer: host.id(),
+            session,
+        };
+        let password = offer.code.as_bytes();
+        exchange::join(&mut send, &mut recv, By::Code, password, &binding)
+            .await
+            .unwrap();
+        // The host's own words find nobody who listens.
+        recv.stop(0_u32.into()).unwrap();
+        write_message(&mut send, &raw::info()).await.unwrap();
+        write_message(&mut send, &Reach::default()).await.unwrap();
+        eventually(|| !host.node.devices().is_empty());
+        conn.close(0_u32.into(), b"");
+    });
+    assert_eq!(host.wait_paired().id, caller.id());
+    host.events
+        .wait(|event| (*event == Event::PairingClosed).then_some(()));
+    let failed = |event: &Event| matches!(event, Event::PairingFailed(_));
+    assert!(!host.events.has(failed), "it was called a failure");
 }

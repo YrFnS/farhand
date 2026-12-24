@@ -4,9 +4,9 @@ use std::sync::Arc;
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::time::Duration;
 
-use farhand_proto::{ALPN_PAIR, DeviceId, DeviceInfo, EndReason, Reach};
+use farhand_proto::{ALPN_PAIR, DeviceId, DeviceInfo, EndReason, FrameError, Reach};
 use iroh::EndpointAddr;
-use iroh::endpoint::Connection;
+use iroh::endpoint::{Connection, SendStream};
 
 use super::exchange::{self, Binding, By, ExchangeError};
 use super::offer::{Begin, Try};
@@ -41,9 +41,15 @@ pub(crate) async fn answer(shared: &Arc<Shared>, conn: Connection, id: DeviceId)
         result = tokio::time::timeout(ONE_TRY, serve) => result,
     };
     let (close, text, fair) = match result {
-        Ok(Ok(device)) => {
+        Ok(Ok((device, mut send))) => {
+            // It is trusted from here on, whatever becomes of the connection.
+            // The owner has to know that.
             paired(shared, device);
             shared.events.send(Event::PairingClosed);
+            tokio::select! {
+                () = shared.stop.cancelled() => return true,
+                _ = tokio::time::timeout(ONE_TRY, tell(shared, &mut send)) => {}
+            }
             // The other side hangs up once it has saved the pairing too.
             tokio::select! {
                 () = shared.stop.cancelled() => {}
@@ -78,6 +84,9 @@ pub(crate) async fn answer(shared: &Arc<Shared>, conn: Connection, id: DeviceId)
     fair
 }
 
+/// Ends once the device is saved: nothing may come between that and the word
+/// that it is. The stream is for what it still has to be told.
+///
 /// `used` says that the offer was used up, whatever comes after.
 async fn serve(
     shared: &Shared,
@@ -85,7 +94,7 @@ async fn serve(
     id: DeviceId,
     attempt: &Try<'_>,
     used: &AtomicBool,
-) -> Result<PairedDevice, ExchangeError> {
+) -> Result<(PairedDevice, SendStream), ExchangeError> {
     let (mut send, mut recv) = conn.accept_bi().await.map_err(lost)?;
     let binding = Binding {
         joiner: id,
@@ -102,10 +111,16 @@ async fn serve(
     let info: DeviceInfo = read_message(&mut recv).await?;
     let told: Reach = read_message(&mut recv).await?;
     let device = save(shared, conn, id, &info, told)?;
-    write_message(&mut send, &shared.info()).await?;
-    write_message(&mut send, &reach::mine(shared).await).await?;
+    Ok((device, send))
+}
+
+/// Who this is, for a device that has just been saved. One that doesn't get it
+/// has to pair again to have this one on its list.
+async fn tell(shared: &Shared, send: &mut SendStream) -> Result<(), FrameError> {
+    write_message(send, &shared.info()).await?;
+    write_message(send, &reach::mine(shared).await).await?;
     let _ = send.finish();
-    Ok(device)
+    Ok(())
 }
 
 /// Pairs with a device that offers it.
@@ -178,10 +193,10 @@ fn save(
         lost(error)
     };
     let device = shared.store.pair(id, info).map_err(failed)?;
-    shared
-        .store
-        .seen(id, &endpoint::remote_addresses(conn))
-        .map_err(failed)?;
+    // Without its address it is still paired, only harder to find.
+    if let Err(error) = shared.store.seen(id, &endpoint::remote_addresses(conn)) {
+        shared.events.notice(error.to_string());
+    }
     reach::heard(shared, id, told);
     Ok(shared.store.device(id).unwrap_or(device))
 }

@@ -60,12 +60,7 @@ impl Caller {
     /// One that the host has on its list.
     pub(super) fn paired(host: &Device) -> Self {
         let caller = Self::new([42; 32], host);
-        let info = DeviceInfo {
-            name: "raw".into(),
-            platform: Platform::Linux,
-            app_version: "0".into(),
-        };
-        host.node.shared().store.pair(caller.id(), &info).unwrap();
+        host.node.shared().store.pair(caller.id(), &info()).unwrap();
         caller
     }
 
@@ -124,14 +119,18 @@ impl Caller {
     }
 }
 
+pub(super) fn info() -> DeviceInfo {
+    DeviceInfo {
+        name: "raw".into(),
+        platform: Platform::Linux,
+        app_version: "0".into(),
+    }
+}
+
 pub(super) fn hello(protocol: u16) -> ViewerMessage {
     ViewerMessage::Hello {
         protocol,
-        info: DeviceInfo {
-            name: "raw".into(),
-            platform: Platform::Linux,
-            app_version: "0".into(),
-        },
+        info: info(),
     }
 }
 
