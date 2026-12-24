@@ -79,6 +79,34 @@ impl WindowsInput {
         }
     }
 
+    /// Which window an event is for.
+    fn aim(&self, event: &InputEvent) -> Aim {
+        match event {
+            InputEvent::Button { down: true, .. } | InputEvent::Scroll { .. } => {
+                // A game that hides the pointer is in front.
+                visible_pointer().map_or(Aim::Keys, Aim::At)
+            }
+            InputEvent::Touch {
+                phase: TouchPhase::Down,
+                screen,
+                x,
+                y,
+                ..
+            } => self.place(*screen, *x, *y).map_or(Aim::Nothing, Aim::At),
+            InputEvent::Key { .. } | InputEvent::Text(_) => Aim::Keys,
+            // Locking leads to the lock screen, which is no reason to
+            // complain.
+            InputEvent::System(SystemKey::Lock) | InputEvent::ReleaseAll => Aim::Nothing,
+            InputEvent::System(_) => Aim::Keys,
+            // The pointer goes over any window, and a release to the one
+            // that got the press.
+            InputEvent::PointerTo { .. }
+            | InputEvent::PointerBy { .. }
+            | InputEvent::Button { down: false, .. }
+            | InputEvent::Touch { .. } => Aim::Nothing,
+        }
+    }
+
     /// The pixel of the desktop at a place on a screen.
     fn place(&self, screen: ScreenId, x: f32, y: f32) -> Result<(i32, i32)> {
         let places = self.screens.places();
@@ -222,23 +250,35 @@ impl WindowsInput {
     }
 }
 
+/// The window that an event goes to, for the question whether Windows lets
+/// it through.
+#[derive(Clone, Copy)]
+enum Aim {
+    /// The one in front.
+    Keys,
+    /// The one at this place of the desktop.
+    At((i32, i32)),
+    /// None that matters.
+    Nothing,
+}
+
 impl InputSink for WindowsInput {
     fn send(&mut self, event: &InputEvent) -> Result<()> {
         owed::settle(&mut self.blocked);
+        let aim = self.aim(event);
+        let reached = match aim {
+            Aim::Keys | Aim::Nothing => Ok(()),
+            Aim::At(place) => self.blocked.check_at(place),
+        };
         let sent = self.perform(event);
         // What makes no sense here is always said.
         if matches!(sent, Err(Error::Unsupported(_))) {
             return sent;
         }
-        // Locking leads to the lock screen, which is no reason to complain.
-        let at_the_end = matches!(
-            event,
-            InputEvent::System(SystemKey::Lock) | InputEvent::ReleaseAll
-        );
-        let arrived = match sent {
-            Ok(()) if !at_the_end => self.blocked.check(),
-            Ok(()) | Err(_) => sent,
-        };
+        let arrived = sent.and_then(|()| match aim {
+            Aim::Keys => self.blocked.check(),
+            Aim::Nothing | Aim::At(_) => reached,
+        });
         self.blocked.seldom(arrived)
     }
 }

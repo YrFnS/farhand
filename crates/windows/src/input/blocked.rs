@@ -6,7 +6,7 @@ use std::ffi::c_void;
 use std::time::{Duration, Instant};
 
 use farhand_platform::{Error, Result};
-use windows::Win32::Foundation::{HANDLE, HWND};
+use windows::Win32::Foundation::{HANDLE, HWND, POINT};
 use windows::Win32::Security::{
     GetSidSubAuthority, GetSidSubAuthorityCount, GetTokenInformation, TOKEN_INFORMATION_CLASS,
     TOKEN_MANDATORY_LABEL, TOKEN_QUERY, TokenIntegrityLevel, TokenUIAccess,
@@ -17,7 +17,9 @@ use windows::Win32::System::StationsAndDesktops::{
 use windows::Win32::System::Threading::{
     GetCurrentProcess, OpenProcess, OpenProcessToken, PROCESS_QUERY_LIMITED_INFORMATION,
 };
-use windows::Win32::UI::WindowsAndMessaging::{GetForegroundWindow, GetWindowThreadProcessId};
+use windows::Win32::UI::WindowsAndMessaging::{
+    GetForegroundWindow, GetWindowThreadProcessId, WindowFromPoint,
+};
 use windows::core::Owned;
 
 /// Time between two complaints about the same thing.
@@ -29,6 +31,8 @@ pub struct Blocked {
     our_level: u32,
     /// The window in front at the last look, and whether it is out of reach.
     front: (HWND, bool),
+    /// The same of the last window that something was done to by place.
+    under: (HWND, bool),
     told: Option<Instant>,
 }
 
@@ -42,11 +46,12 @@ impl Blocked {
             exempt: level.is_none() || token.as_ref().is_some_and(ui_access),
             our_level: level.unwrap_or(0),
             front: (HWND::default(), false),
+            under: (HWND::default(), false),
             told: None,
         }
     }
 
-    /// An error when what was just sent can't have arrived.
+    /// An error when keys that were just sent can't have arrived.
     pub fn check(&mut self) -> Result<()> {
         // SAFETY: takes nothing. It may give null, between two windows or
         // while Windows shows a desktop of its own.
@@ -64,8 +69,33 @@ impl Blocked {
         if self.front.1 {
             return Err(Error::NotAllowed(
                 "the window in front runs as administrator, and Windows keeps others from \
-                 controlling it. Run farhand as administrator on that PC, or bring another \
-                 window to the front there"
+                 controlling it. Click another window there"
+                    .into(),
+            ));
+        }
+        Ok(())
+    }
+
+    /// An error when a click or a turn of the wheel at this place won't
+    /// arrive. They go to the window there, whichever has the keyboard. Ask
+    /// before: a click can close the window that it hits.
+    pub fn check_at(&mut self, (x, y): (i32, i32)) -> Result<()> {
+        // SAFETY: takes a place. It gives null where there is no window.
+        let window = unsafe { WindowFromPoint(POINT { x, y }) };
+        if window.is_invalid() {
+            return if on_a_secure_desktop() {
+                Err(secure())
+            } else {
+                Ok(())
+            };
+        }
+        if window != self.under.0 {
+            self.under = (window, !self.exempt && self.is_above_us(window));
+        }
+        if self.under.1 {
+            return Err(Error::NotAllowed(
+                "the window there runs as administrator, and Windows keeps others from \
+                 controlling it. Answer or close it at that PC"
                     .into(),
             ));
         }

@@ -19,3 +19,17 @@ fn a_complaint_comes_once_in_a_while() {
     blocked.told = Instant::now().checked_sub(REPEAT);
     assert!(blocked.seldom(Err(refused())).is_err());
 }
+
+/// A click goes by its place, whichever window is in front.
+#[test]
+fn the_window_at_a_place_is_asked_for_its_own_level() {
+    let mut blocked = Blocked::new();
+    blocked.exempt = false;
+    // The desktop itself is a window of an ordinary program.
+    blocked.our_level = 0;
+    let answer = blocked.check_at((1, 1));
+    assert!(matches!(answer, Err(Error::NotAllowed(why)) if why.contains("there runs")));
+    blocked.our_level = u32::MAX;
+    blocked.under = (HWND::default(), false);
+    assert_eq!(blocked.check_at((1, 1)), Ok(()));
+}
