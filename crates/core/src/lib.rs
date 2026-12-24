@@ -43,6 +43,7 @@ mod tests;
 mod transfers;
 mod util;
 mod video;
+mod viewer;
 mod wake;
 mod wanted;
 mod wire;
@@ -52,5 +53,6 @@ pub use api::{
     SessionId, SessionStatus, Stats, TransferId, TransferState, TransferStatus, ViewerEvents,
 };
 pub use error::{Error, Result};
-pub use node::{Node, NodeConfig, Viewer};
+pub use node::{Node, NodeConfig};
 pub use settings::{RelayMode, Settings};
+pub use viewer::Viewer;

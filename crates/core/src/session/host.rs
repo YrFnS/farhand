@@ -13,8 +13,7 @@ use super::streams::{self, PROMPT};
 use super::worker::Worker;
 use super::{FAREWELL, Session, begin, finish};
 use crate::audio::AudioThread;
-use crate::input::check::checked;
-use crate::input::host::{InputDesk, InputThread};
+use crate::input::host::{InputDesk, InputThread, read};
 use crate::line::Line;
 use crate::shared::Shared;
 use crate::video::desk::VideoDesk;
@@ -323,7 +322,7 @@ impl Host {
                     let desk = Arc::clone(&self.input);
                     let rights = self.session.rights.subscribe();
                     let control = self.control.clone();
-                    tokio::spawn(read_input(stream, desk, rights, control));
+                    tokio::spawn(read(stream, desk, rights, control));
                 }
                 StreamKind::Clipboard => {
                     streams::clipboard(&self.shared, &self.session, stream);
@@ -366,29 +365,6 @@ async fn write_control(mut to: SendStream, mut messages: mpsc::Receiver<HostMess
             let _ = to.finish();
             let _ = to.stopped().await;
             return;
-        }
-    }
-}
-
-async fn read_input(
-    mut from: RecvStream,
-    desk: Arc<InputDesk>,
-    rights: tokio::sync::watch::Receiver<Rights>,
-    control: mpsc::Sender<HostMessage>,
-) {
-    let mut told = false;
-    while let Ok(event) = read_message(&mut from).await {
-        if !rights.borrow().control {
-            if !told {
-                told = true;
-                let reason = String::from("The other device doesn't let this one control it.");
-                let _ = control.try_send(HostMessage::Refused { reason });
-            }
-            continue;
-        }
-        told = false;
-        if let Some(event) = checked(event) {
-            desk.push(event).await;
         }
     }
 }

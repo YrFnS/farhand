@@ -6,10 +6,13 @@ use std::time::{Duration, Instant};
 
 use farhand_platform::{Error, HostBackend, InputSink};
 use farhand_proto::{HostMessage, InputEvent, Rights};
+use iroh::endpoint::RecvStream;
 use tokio::sync::{Notify, mpsc, watch};
 
+use super::check::checked;
 use super::queue::InputQueue;
 use crate::util::lock;
+use crate::wire::read_message;
 
 /// More than this waiting means that the system is slower than the hand.
 /// Reading stops then, and the viewer joins its movements instead.
@@ -183,5 +186,29 @@ impl InputThread {
         Err(Error::Lost(String::from(
             "The other device doesn't take input at the moment.",
         )))
+    }
+}
+
+/// Takes in one stream of input for as long as this device lets it.
+pub(crate) async fn read(
+    mut from: RecvStream,
+    desk: Arc<InputDesk>,
+    rights: watch::Receiver<Rights>,
+    control: mpsc::Sender<HostMessage>,
+) {
+    let mut told = false;
+    while let Ok(event) = read_message(&mut from).await {
+        if !rights.borrow().control {
+            if !told {
+                told = true;
+                let reason = String::from("The other device doesn't let this one control it.");
+                let _ = control.try_send(HostMessage::Refused { reason });
+            }
+            continue;
+        }
+        told = false;
+        if let Some(event) = checked(event) {
+            desk.push(event).await;
+        }
     }
 }
