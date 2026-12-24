@@ -16,9 +16,11 @@ use std::time::{Duration, Instant};
 use super::flow::{Answer, window};
 use crate::round_trip::LowestRoundTrip;
 
-/// Where it starts when nothing is known. Good on any home network, and it
-/// comes down within a second where it isn't.
+/// Where it starts when nothing is known. It comes down within a second where
+/// that is too much.
 const START_KBPS: u32 = 8_000;
+/// The same on a home network, which nearly always carries that.
+const START_NEAR_KBPS: u32 = 20_000;
 
 /// Short, so that a rise is noticed to be too much before the next few.
 const WINDOW: Duration = Duration::from_millis(600);
@@ -36,8 +38,29 @@ const USES_ITS_RATE: f64 = 0.4;
 
 const DOWN: f64 = 0.85;
 const UP: f64 = 1.06;
+/// Until something was too much, where little is known.
+const UP_AT_FIRST: f64 = 1.25;
 const UP_NEAR_TROUBLE: f64 = 1.01;
 const TROUBLE_LASTS: Duration = Duration::from_secs(20);
+
+/// What is known of the way when it starts.
+#[derive(Debug, Clone, Copy, Default)]
+pub(crate) struct First {
+    /// Both devices are on one network.
+    pub near: bool,
+    /// What such a way carried the last time, or 0.
+    pub known: u32,
+}
+
+impl First {
+    fn kbps(self) -> u32 {
+        match (self.known, self.near) {
+            (0, true) => START_NEAR_KBPS,
+            (0, false) => START_KBPS,
+            (known, _) => known,
+        }
+    }
+}
 
 pub(crate) struct RateControl {
     min: u32,
@@ -52,6 +75,10 @@ pub(crate) struct RateControl {
     last_step: Instant,
     /// A rate that was too much, and when.
     trouble: Option<(f64, Instant)>,
+    /// Rises in large steps until the first trouble.
+    bold: bool,
+    /// The rate was used and carried, so it says something.
+    judged: bool,
 }
 
 #[derive(Debug, Clone, Copy)]
@@ -67,17 +94,19 @@ struct Sample {
 }
 
 impl RateControl {
-    pub(crate) fn new(min: u32, max: u32, now: Instant) -> Self {
+    pub(crate) fn new((min, max): (u32, u32), first: First, now: Instant) -> Self {
         Self {
             min,
             max: max.max(min),
             fps: 60.0,
-            kbps: f64::from(START_KBPS.clamp(min, max.max(min))),
+            kbps: f64::from(first.kbps().clamp(min, max.max(min))),
             lowest: LowestRoundTrip::new(now),
             samples: VecDeque::new(),
             since: now,
             last_step: now,
             trouble: None,
+            bold: first.near || first.known == 0,
+            judged: false,
         }
     }
 
@@ -89,6 +118,18 @@ impl RateControl {
     )]
     pub(crate) fn kbps(&self) -> u32 {
         self.kbps as u32
+    }
+
+    pub(crate) fn lowest_round_trip(&self) -> Option<Duration> {
+        self.lowest.get()
+    }
+
+    /// What to remember of this way, where `known` is on record. Without
+    /// trouble only the settings held it back, so a lower rate says nothing.
+    pub(crate) fn worth_knowing(&self, known: u32) -> Option<u32> {
+        let kbps = self.kbps();
+        let new = self.trouble.is_some() || self.judged && kbps > known;
+        (new && kbps != known).then_some(kbps)
     }
 
     /// The person changed the settings, or the viewer asked for less.
@@ -166,10 +207,18 @@ impl RateControl {
             self.set(through.min(self.kbps) * DOWN);
             self.restart(now);
         } else if perhaps < ROOM && self.wanted_kbps() > self.kbps * USES_ITS_RATE {
+            self.judged = true;
             let near_trouble = self.trouble.is_some_and(|(rate, at)| {
                 now.saturating_duration_since(at) < TROUBLE_LASTS && self.kbps > rate * DOWN * DOWN
             });
-            self.set(self.kbps * if near_trouble { UP_NEAR_TROUBLE } else { UP });
+            self.set(
+                self.kbps
+                    * match self.trouble {
+                        None if self.bold => UP_AT_FIRST,
+                        _ if near_trouble => UP_NEAR_TROUBLE,
+                        _ => UP,
+                    },
+            );
         }
     }
 

@@ -9,7 +9,7 @@ use serde::Serialize;
 use serde::de::DeserializeOwned;
 
 use crate::util::{clean_name, lock, unix_seconds};
-use crate::{Error, PairedDevice, Result, Settings, disk};
+use crate::{Error, PairedDevice, Rates, Result, Settings, disk};
 
 /// Addresses kept for each device, the newest first.
 const MAX_ADDRESSES: usize = 8;
@@ -127,6 +127,7 @@ impl Store {
                 last_seen: Some(unix_seconds()),
                 relays: Vec::new(),
                 wake: Vec::new(),
+                rates: Rates::default(),
             };
             devices.push(device.clone());
             Ok(device)
@@ -200,6 +201,18 @@ impl Store {
             device.wake = reach.wake;
         })?;
         Ok(new)
+    }
+
+    /// How much video the way to the device carried.
+    pub(crate) fn carried(&self, id: DeviceId, near: bool, kbps: u32) -> Result<()> {
+        self.change_device(id, |device| {
+            let rates = &mut device.rates;
+            *(if near {
+                &mut rates.near
+            } else {
+                &mut rates.far
+            }) = kbps;
+        })
     }
 
     fn change_device(&self, id: DeviceId, change: impl FnOnce(&mut PairedDevice)) -> Result<()> {

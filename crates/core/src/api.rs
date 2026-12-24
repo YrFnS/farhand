@@ -25,6 +25,18 @@ pub struct PairedDevice {
     /// hasn't said how yet.
     #[serde(default)]
     pub wake: Vec<WakeTarget>,
+    #[serde(default)]
+    pub rates: Rates,
+}
+
+/// How much video the way to a device carried the last time, in kilobits a
+/// second. The next session starts there. 0 is not known.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize)]
+pub struct Rates {
+    /// On the same network.
+    pub near: u32,
+    /// Through the internet, a relay or a slow VPN.
+    pub far: u32,
 }
 
 /// A device on the home network that says it runs farhand. Nothing proves

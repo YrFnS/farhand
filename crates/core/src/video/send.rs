@@ -6,12 +6,12 @@ use std::sync::atomic::Ordering;
 use std::time::{Duration, Instant};
 
 use farhand_platform::{Error, HostBackend, VideoSource};
-use farhand_proto::{HostMessage, Rights, Screen, VideoParams, VideoRequest};
+use farhand_proto::{DeviceId, HostMessage, Rights, Screen, VideoParams, VideoRequest};
 use tokio::sync::{mpsc, watch};
 
 use super::MAX_PICTURE;
 use super::desk::VideoDesk;
-use super::rate::RateControl;
+use super::rate::{First, RateControl};
 use super::stream::VideoOut;
 use crate::Settings;
 use crate::endpoint::route;
@@ -35,9 +35,13 @@ const TELL_AFTER: Duration = Duration::from_secs(2);
 /// screen moves and nobody waits for a picture.
 const NEW_SCREENS: Duration = Duration::from_secs(2);
 
+/// A shorter way than this, and no relay on it, is a home network.
+const NEAR: Duration = Duration::from_millis(15);
+
 const NOT_ALLOWED: &str = "The other device doesn't let this one see its screen.";
 
 pub(crate) struct VideoThread {
+    pub device: DeviceId,
     pub desk: Arc<VideoDesk>,
     pub backend: Arc<dyn HostBackend>,
     pub store: Arc<Store>,
@@ -64,11 +68,39 @@ enum Over {
 impl VideoThread {
     pub(crate) fn run(mut self) {
         let settings = self.store.settings();
-        let mut rate = RateControl::new(settings.min_kbps, settings.max_kbps, Instant::now());
+        let first = self.first_rate();
+        let limits = (settings.min_kbps, settings.max_kbps);
+        let mut rate = RateControl::new(limits, first, Instant::now());
         while let Some((request, version)) = self.desk.wanted.next() {
             if !self.serve(&request, version, &mut rate) {
-                return;
+                break;
             }
+        }
+        self.remember(&rate);
+    }
+
+    fn first_rate(&self) -> First {
+        let near = route(&self.line.conn).is_some_and(|(time, relayed)| !relayed && time < NEAR);
+        let rates = self.store.device(self.device).map(|device| device.rates);
+        let rates = rates.unwrap_or_default();
+        First {
+            near,
+            known: if near { rates.near } else { rates.far },
+        }
+    }
+
+    /// For the next session. The way there may be another by now than at the
+    /// start, as one through a relay often becomes a direct one.
+    fn remember(&self, rate: &RateControl) {
+        let relayed = route(&self.line.conn).is_some_and(|route| route.1);
+        let near = !relayed && rate.lowest_round_trip().is_some_and(|time| time < NEAR);
+        let known = self.store.device(self.device).map(|device| device.rates);
+        let Some(known) = known.map(|rates| if near { rates.near } else { rates.far }) else {
+            return;
+        };
+        if let Some(kbps) = rate.worth_knowing(known) {
+            // Losing it costs the next session a few seconds.
+            let _ = self.store.carried(self.device, near, kbps);
         }
     }
 

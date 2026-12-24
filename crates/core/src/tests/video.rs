@@ -1,9 +1,10 @@
 use std::sync::atomic::Ordering;
 use std::time::{Duration, Instant};
 
-use farhand_proto::{HostMessage, ViewerMessage};
+use farhand_proto::{HostMessage, VideoRequest, ViewerMessage};
 
 use super::fake::Done;
+use super::log::eventually;
 use super::raw::{Caller, picture, pictures_within};
 use super::setup::{Device, Seen, View, pair, request};
 
@@ -295,4 +296,42 @@ fn the_shape_is_told_twice() {
         let (_, params) = control.video().await;
         assert_eq!(params, told);
     });
+}
+
+#[test]
+fn the_next_session_starts_with_the_rate_that_the_last_one_reached() {
+    let (host, viewer) = pair();
+    let most = 30_000;
+    host.change(|settings| settings.max_kbps = most);
+    let wanted = VideoRequest {
+        max_kbps: most,
+        ..request()
+    };
+    // Pictures that use the whole rate, 60 a second.
+    host.system.video.bytes.store(60_000, Ordering::Relaxed);
+    host.system.video.every_us.store(16_000, Ordering::Relaxed);
+    let first_rate = || {
+        host.system.log.wait(|done| match done {
+            Done::Kbps(kbps) => Some(*kbps),
+            _ => None,
+        })
+    };
+    let known = || host.node.devices()[0].rates.near;
+    let (looking, view) = viewer.look_at(&host);
+    looking.start_video(wanted.clone()).unwrap();
+    let start = first_rate();
+    assert_eq!(known(), 0);
+    host.system
+        .log
+        .wait(|done| (*done == Done::Kbps(most)).then_some(()));
+    assert!(start < most);
+    looking.end();
+    viewer.wait_ended();
+    eventually(|| known() == most);
+    drop(view);
+
+    host.system.log.clear();
+    let (again, _view) = viewer.look_at(&host);
+    again.start_video(wanted.clone()).unwrap();
+    assert_eq!(first_rate(), most);
 }

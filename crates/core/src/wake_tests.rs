@@ -17,6 +17,7 @@ fn device(broadcast: Ipv4Addr, addresses: &[&str]) -> PairedDevice {
             mac: MAC,
             broadcast: vec![broadcast],
         }],
+        rates: crate::Rates::default(),
     }
 }
 

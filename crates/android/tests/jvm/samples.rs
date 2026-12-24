@@ -7,8 +7,8 @@ use farhand_android::convert::{FromJava, ToJava, list};
 use farhand_android::enums::{self, BackendKind, Mirror, RelayKind, TransferPhase};
 use farhand_android::error::{Error, Result};
 use farhand_core::{
-    Direction, NearbyDevice, PairedDevice, PairingOffer, RelayMode, Role, SessionId, SessionStatus,
-    Settings, Stats, TransferId, TransferState, TransferStatus,
+    Direction, NearbyDevice, PairedDevice, PairingOffer, Rates, RelayMode, Role, SessionId,
+    SessionStatus, Settings, Stats, TransferId, TransferState, TransferStatus,
 };
 use farhand_proto::{
     AudioParams, ClipboardContent, Codec, DeviceId, DeviceInfo, EndReason, MacAddress, Platform,
@@ -73,6 +73,7 @@ pub fn paired(last_seen: Option<u64>) -> PairedDevice {
             })
             .into_iter()
             .collect(),
+        rates: Rates::default(),
     }
 }
 

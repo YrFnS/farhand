@@ -188,6 +188,7 @@ impl Host {
         };
         let video = Arc::new(VideoDesk::new());
         let video_thread = VideoThread {
+            device: session.device,
             desk: Arc::clone(&video),
             backend: Arc::clone(&shared.backend),
             store: Arc::clone(&shared.store),

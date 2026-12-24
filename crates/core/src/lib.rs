@@ -48,7 +48,7 @@ mod wanted;
 mod wire;
 
 pub use api::{
-    ApprovalId, Direction, Event, Events, NearbyDevice, PairedDevice, PairingOffer, Role,
+    ApprovalId, Direction, Event, Events, NearbyDevice, PairedDevice, PairingOffer, Rates, Role,
     SessionId, SessionStatus, Stats, TransferId, TransferState, TransferStatus, ViewerEvents,
 };
 pub use error::{Error, Result};

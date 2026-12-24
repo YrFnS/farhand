@@ -28,12 +28,16 @@ struct Network {
 
 impl Network {
     fn new(line_kbps: u32, round_trip: Duration, max: u32) -> Self {
+        Self::starting(First::default(), line_kbps, round_trip, max)
+    }
+
+    fn starting(first: First, line_kbps: u32, round_trip: Duration, max: u32) -> Self {
         let start = Instant::now();
         Self {
             start,
             now: start,
             flow: Flow::new(start),
-            rate: RateControl::new(500, max, start),
+            rate: RateControl::new((500, max), first, start),
             window: 3,
             line_kbps,
             round_trip,
@@ -172,7 +176,7 @@ fn a_still_picture_doesn_t_raise_the_rate() {
 #[test]
 fn a_stall_halves_and_limits_hold() {
     let now = Instant::now();
-    let mut rate = RateControl::new(3_000, 50_000, now);
+    let mut rate = RateControl::new((3_000, 50_000), First::default(), now);
     assert_eq!(rate.kbps(), 8_000);
     rate.stalled(now);
     assert_eq!(rate.kbps(), 4_000);
@@ -181,5 +185,67 @@ fn a_stall_halves_and_limits_hold() {
     rate.set_limits(500, 1_000);
     assert_eq!(rate.kbps(), 1_000);
     // A viewer that asks for less than the lowest gets the lowest.
-    assert_eq!(RateControl::new(3_000, 10, now).kbps(), 3_000);
+    let low = RateControl::new((3_000, 10), First::default(), now);
+    assert_eq!(low.kbps(), 3_000);
+}
+
+const HOME: First = First {
+    near: true,
+    known: 0,
+};
+
+#[test]
+fn a_home_network_gets_everything_within_two_seconds() {
+    let mut network = Network::starting(HOME, 300_000, ms(4), 30_000);
+    network.assert_rate(START_NEAR_KBPS, START_NEAR_KBPS);
+    network.run(Duration::from_millis(1_500));
+    network.assert_rate(30_000, 30_000);
+    // And at once the next time.
+    let known = network.rate.worth_knowing(0).unwrap();
+    let again = First { near: true, known };
+    Network::starting(again, 300_000, ms(4), 30_000).assert_rate(30_000, 30_000);
+    assert_eq!(network.rate.worth_knowing(known), None, "nothing new");
+}
+
+#[test]
+fn a_slow_home_network_is_found_as_quickly() {
+    for line in [3_000, 6_000, 12_000] {
+        let mut network = Network::starting(HOME, line, ms(4), 30_000);
+        network.run(Duration::from_secs(2));
+        network.assert_rate(line / 3, line * 5 / 4);
+        network.run(Duration::from_secs(3));
+        network.assert_rate(line / 2, line * 5 / 4);
+        assert!(network.rate.worth_knowing(30_000).is_some());
+    }
+}
+
+#[test]
+fn a_known_slow_way_starts_where_it_ended() {
+    let first = First {
+        near: false,
+        known: 3_000,
+    };
+    let mut network = Network::starting(first, 4_000, ms(60), 30_000);
+    network.assert_rate(3_000, 3_000);
+    let mut stranger = Network::new(4_000, ms(60), 30_000);
+    network.run(Duration::from_secs(1));
+    stranger.run(Duration::from_secs(1));
+    let (known, unknown) = (network.got_through, stranger.got_through);
+    assert!(known > unknown, "{known} pictures against {unknown}");
+    // It got better since.
+    network.line_kbps = 100_000;
+    network.run(Duration::from_secs(40));
+    network.assert_rate(20_000, 30_000);
+}
+
+#[test]
+fn only_what_was_tried_is_remembered() {
+    let mut still = Network::starting(HOME, 300_000, ms(4), 30_000);
+    still.motion = 0.05;
+    still.run(Duration::from_secs(5));
+    assert_eq!(still.rate.worth_knowing(0), None);
+    // A viewer that asked for less says nothing about the network.
+    let mut modest = Network::starting(HOME, 300_000, ms(4), 5_000);
+    modest.run(Duration::from_secs(5));
+    assert_eq!(modest.rate.worth_knowing(25_000), None);
 }

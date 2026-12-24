@@ -9,8 +9,8 @@ use std::time::Duration;
 
 use farhand_core::{
     ApprovalId, Direction, Error, Event, Events, NearbyDevice, NodeConfig, PairedDevice,
-    PairingOffer, Result, Role, SessionId, SessionStatus, Settings, TransferId, TransferState,
-    TransferStatus, ViewerEvents,
+    PairingOffer, Rates, Result, Role, SessionId, SessionStatus, Settings, TransferId,
+    TransferState, TransferStatus, ViewerEvents,
 };
 use farhand_proto::{DeviceId, EndReason, MacAddress, Platform, Rights, WakeTarget};
 
@@ -48,6 +48,7 @@ fn device(n: u8, name: &str, platform: Platform, rights: Rights, ago: Option<u64
             }],
             Platform::Android => vec![],
         },
+        rates: Rates::default(),
     }
 }
 
