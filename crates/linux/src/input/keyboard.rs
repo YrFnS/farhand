@@ -33,6 +33,8 @@ pub struct Keyboard {
     /// Which modifiers and which language the keys sent so far add up to.
     state: State,
     held: BTreeSet<u32>,
+    /// The person's keyboard went to this language while keys were held.
+    language: Option<String>,
     made_up: Option<MadeUp>,
     /// When the made-up layout was last typed on, while the desktop has it.
     typed: Option<Instant>,
@@ -41,18 +43,18 @@ pub struct Keyboard {
 
 impl Keyboard {
     pub fn new(proxy: ZwpVirtualKeyboardV1, layout: Layout) -> Result<Self> {
-        let mut state = State::new(&layout.keymap);
         // The number block types numbers, as people expect.
         let locked = match layout.keymap.mod_get_index(MOD_NAME_NUM) {
             index if index < ModMask::BITS => 1 << index,
             _ => 0,
         };
-        state.update_mask(0, 0, locked, 0, 0, layout.group);
+        let state = at_rest(&layout, locked);
         let keyboard = Self {
             proxy,
             layout,
             state,
             held: BTreeSet::new(),
+            language: None,
             made_up: None,
             typed: None,
             started: Instant::now(),
@@ -60,6 +62,29 @@ impl Keyboard {
         keyboard.give(&keyboard.layout.text)?;
         keyboard.send_modifiers();
         Ok(keyboard)
+    }
+
+    /// The person's own keyboard types in this language from now on. Ours
+    /// follows once no key is held, because a key has to come up in the
+    /// language it went down in.
+    pub fn language(&mut self, language: String) {
+        self.language = Some(language);
+        self.follow();
+    }
+
+    fn follow(&mut self) {
+        if !self.held.is_empty() {
+            return;
+        }
+        let new = self.language.take();
+        if new.is_some_and(|new| self.layout.switch(&new)) {
+            let locked = self.state.serialize_mods(STATE_MODS_LOCKED);
+            self.state = at_rest(&self.layout, locked);
+            // A made-up layout has no languages. The own one brings it along.
+            if self.typed.is_none() {
+                self.send_modifiers();
+            }
+        }
     }
 
     pub fn key(&mut self, key: u32, down: bool) -> Result<()> {
@@ -83,6 +108,7 @@ impl Keyboard {
         if self.state.update_key(Keycode::new(key + OFFSET), direction) != 0 {
             self.send_modifiers();
         }
+        self.follow();
         Ok(())
     }
 
@@ -249,6 +275,13 @@ impl Keyboard {
             .keymap(KeymapFormat::XkbV1.into(), file.as_fd(), size);
         Ok(())
     }
+}
+
+/// No key is down, and these modifiers stay on by themselves.
+fn at_rest(layout: &Layout, locked: ModMask) -> State {
+    let mut state = State::new(&layout.keymap);
+    state.update_mask(0, 0, locked, 0, 0, layout.group);
+    state
 }
 
 impl Drop for Keyboard {

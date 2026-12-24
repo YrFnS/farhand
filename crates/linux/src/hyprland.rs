@@ -1,15 +1,19 @@
 //! The few things only Hyprland itself knows, asked over its own socket.
 //! Every answer is optional: Hyprland may be older, newer or another desktop.
 
-use std::io::{Read, Write};
+use std::io::{ErrorKind, Read, Write};
 use std::os::unix::net::UnixStream;
-use std::path::Path;
-use std::time::Duration;
+use std::path::{Path, PathBuf};
+use std::time::{Duration, Instant};
 
 use serde_json::Value;
 
 const PATIENCE: Duration = Duration::from_millis(500);
 const LARGEST: u64 = 4 << 20;
+/// How soon to try again when Hyprland's news can't be had.
+const AGAIN: Duration = Duration::from_secs(5);
+/// How the keyboards of programs are called, ours among them.
+const VIRTUAL: &str = "hl-virtual-keyboard";
 
 /// The keyboard Hyprland counts as the main one.
 #[derive(Debug, Default, Clone, PartialEq, Eq)]
@@ -49,10 +53,22 @@ pub fn focused_screen(socket: &Path) -> Option<String> {
 
 pub fn main_keyboard(socket: &Path) -> Option<MainKeyboard> {
     let devices = ask(socket, "j/devices")?;
-    let keyboard = devices["keyboards"].as_array()?.iter().find(|keyboard| {
-        // Our own keyboard would only say what we told it.
-        keyboard["main"] == true && !text(keyboard, "name").starts_with("hl-virtual-keyboard")
-    })?;
+    // A program's keyboard only says what the program told it.
+    let real: Vec<&Value> = devices["keyboards"]
+        .as_array()?
+        .iter()
+        .filter(|keyboard| !text(keyboard, "name").starts_with(VIRTUAL))
+        .collect();
+    // An input method's keyboard may be the main one, and buttons count as
+    // keyboards too.
+    let keyboard = real
+        .iter()
+        .find(|keyboard| keyboard["main"] == true)
+        .or_else(|| {
+            let named = |keyboard: &&&Value| text(keyboard, "name").contains("keyboard");
+            real.iter().find(named)
+        })
+        .or(real.first())?;
     Some(MainKeyboard {
         rules: text(keyboard, "rules"),
         model: text(keyboard, "model"),
@@ -61,6 +77,78 @@ pub fn main_keyboard(socket: &Path) -> Option<MainKeyboard> {
         options: text(keyboard, "options"),
         active: text(keyboard, "active_keymap"),
     })
+}
+
+/// Tells which language the person has just switched their keyboard to.
+pub struct Languages {
+    questions: PathBuf,
+    news: Option<UnixStream>,
+    /// The start of a line whose rest is still to come.
+    line: Vec<u8>,
+    tried: Instant,
+}
+
+impl Languages {
+    /// `questions` is the socket for questions. The one for news is beside it.
+    pub fn follow(questions: &Path) -> Self {
+        Self {
+            questions: questions.to_owned(),
+            news: news(questions),
+            line: Vec::new(),
+            tried: Instant::now(),
+        }
+    }
+
+    /// The newest switch since the last call. Call it often: Hyprland hangs up
+    /// on those who don't listen.
+    pub fn switched(&mut self) -> Option<String> {
+        let Some(stream) = &mut self.news else {
+            if self.tried.elapsed() < AGAIN {
+                return None;
+            }
+            self.tried = Instant::now();
+            self.line.clear();
+            self.news = news(&self.questions);
+            self.news.as_ref()?;
+            // It may have changed in between.
+            return main_keyboard(&self.questions).map(|keyboard| keyboard.active);
+        };
+        let mut bytes = [0; 4096];
+        let mut newest = None;
+        loop {
+            match stream.read(&mut bytes) {
+                Ok(0) => break self.news = None,
+                Ok(count) => {
+                    for byte in &bytes[..count] {
+                        if *byte == b'\n' {
+                            newest = language(&self.line).or(newest);
+                            self.line.clear();
+                        } else if self.line.len() < bytes.len() {
+                            self.line.push(*byte);
+                        }
+                    }
+                }
+                Err(e) if e.kind() == ErrorKind::Interrupted => {}
+                Err(e) if e.kind() == ErrorKind::WouldBlock => break,
+                Err(_) => break self.news = None,
+            }
+        }
+        newest
+    }
+}
+
+fn news(questions: &Path) -> Option<UnixStream> {
+    let stream = UnixStream::connect(questions.with_file_name(".socket2.sock")).ok()?;
+    stream.set_nonblocking(true).ok()?;
+    Some(stream)
+}
+
+/// The language in `activelayout>>keyboard,language`, when a person's keyboard
+/// says it. A language may have commas in its name.
+fn language(line: &[u8]) -> Option<String> {
+    let line = std::str::from_utf8(line).ok()?;
+    let (keyboard, language) = line.strip_prefix("activelayout>>")?.split_once(',')?;
+    (!keyboard.starts_with(VIRTUAL)).then(|| language.to_owned())
 }
 
 /// From 0.57 on, Hyprland turns the picture of a rotated screen upright

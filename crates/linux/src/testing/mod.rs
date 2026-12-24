@@ -5,7 +5,7 @@ mod pipewire;
 mod sway;
 mod window;
 
-pub use desk::{buttons, desk, near, typed, types};
+pub use desk::{Desk, buttons, desk, desk_opened, near, typed, types};
 pub use pipewire::Speakers;
 pub use sway::Sway;
 pub use window::{Seen, Window};

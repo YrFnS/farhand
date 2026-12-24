@@ -66,11 +66,8 @@ impl Layout {
                         .into(),
                 )
             })?;
-        let group = known
-            .and_then(|known| {
-                (0..keymap.num_layouts()).find(|at| keymap.layout_get_name(*at) == known.active)
-            })
-            .unwrap_or(0);
+        let group = known.and_then(|known| place(&keymap, &known.active));
+        let group = group.unwrap_or(0);
         Ok(Self::new(keymap, group))
     }
 
@@ -83,9 +80,24 @@ impl Layout {
         }
     }
 
+    /// Takes another of its languages into use. False when it has no such one
+    /// or has it in use already.
+    pub fn switch(&mut self, language: &str) -> bool {
+        let Some(group) = place(&self.keymap, language).filter(|group| *group != self.group) else {
+            return false;
+        };
+        self.group = group;
+        self.letters = letters(&self.keymap, group);
+        true
+    }
+
     pub fn press(&self, letter: char) -> Option<Press> {
         self.letters.get(&letter).copied()
     }
+}
+
+fn place(keymap: &Keymap, language: &str) -> Option<u32> {
+    (0..keymap.num_layouts()).find(|at| keymap.layout_get_name(*at) == language)
 }
 
 fn named(context: &Context, keyboard: &MainKeyboard) -> Option<Keymap> {

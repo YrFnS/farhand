@@ -3,12 +3,17 @@
     reason = "a test looks for one kind of event among all"
 )]
 
+use std::io::{Read, Write};
+use std::os::unix::net::UnixListener;
+use std::sync::Arc;
+
 use farhand_platform::InputSink;
 use farhand_proto::{InputEvent, Key, SystemKey};
 
 use super::*;
-use crate::input::keycodes;
-use crate::testing::{Seen, desk, need, typed, types};
+use crate::input::{LinuxInput, keycodes};
+use crate::place::Place;
+use crate::testing::{Desk, Seen, desk, desk_opened, need, typed, types};
 
 #[test]
 fn every_key_arrives() {
@@ -124,4 +129,59 @@ fn text_leaves_held_keys_as_they_are() {
     desk.key(Key::CONTROL_LEFT, false);
     desk.window
         .see(|seen| seen.iter().any(|s| matches!(s, Seen::Key(29, false, _))));
+}
+
+#[test]
+fn the_persons_language_is_followed_while_it_changes() {
+    need!("sway", "swaymsg");
+    let mut hyprland = None;
+    let mut desk = desk_opened("", |sway, _| {
+        let socket = |name| UnixListener::bind(sway.folder.join(name)).unwrap();
+        let (questions, news) = (socket(".socket.sock"), socket(".socket2.sock"));
+        let answering = std::thread::spawn(move || {
+            let (mut stream, _) = questions.accept().unwrap();
+            stream.read_exact(&mut [0; 9]).unwrap();
+            let answer = r#"{"keyboards":[{"name":"k","layout":"us,ara",
+                "active_keymap":"English (US)","main":true}]}"#;
+            stream.write_all(answer.as_bytes()).unwrap();
+        });
+        let place = Place {
+            hyprland: Some(sway.folder.join(".socket.sock")),
+            ..sway.place.clone()
+        };
+        let input = LinuxInput::open(&place, Arc::default()).unwrap();
+        answering.join().unwrap();
+        hyprland = Some(news.accept().unwrap().0);
+        input
+    });
+    let mut hyprland = hyprland.unwrap();
+    let mut say = |language: &str| {
+        let news = format!("activelayout>>k,{language}\n");
+        hyprland.write_all(news.as_bytes()).unwrap();
+    };
+    let press = |desk: &mut Desk, key| {
+        desk.key(key, true);
+        desk.key(key, false);
+        typed(&desk.window.see(|seen| !typed(seen).is_empty()))
+    };
+    assert_eq!(press(&mut desk, Key::S), "s");
+    say("Arabic");
+    assert_eq!(press(&mut desk, Key::S), "س");
+    let seen = types(&mut desk, "سلام");
+    assert!(!seen.contains(&Seen::Keymap), "{seen:?}");
+    // A key comes up in the language it went down in.
+    desk.key(Key::SHIFT_LEFT, true);
+    say("English (US)");
+    desk.key(Key::H, true);
+    desk.key(Key::H, false);
+    let shifted = typed(&desk.window.see(|seen| !typed(seen).is_empty()));
+    assert_eq!(shifted, "أ");
+    desk.key(Key::SHIFT_LEFT, false);
+    assert_eq!(press(&mut desk, Key::S), "s");
+    // Made-up letters are on the keys when the switch comes.
+    types(&mut desk, "次");
+    say("Arabic");
+    assert_eq!(press(&mut desk, Key::S), "س");
+    say("A language this keyboard doesn't have");
+    assert_eq!(press(&mut desk, Key::S), "س");
 }

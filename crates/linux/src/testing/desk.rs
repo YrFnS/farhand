@@ -7,6 +7,7 @@ use farhand_platform::InputSink;
 use farhand_proto::{InputEvent, Key, ScreenId, TouchPhase};
 
 use super::{Seen, Sway, Window};
+use crate::desktop::LinuxDesktop;
 use crate::input::LinuxInput;
 
 pub struct Desk {
@@ -18,11 +19,16 @@ pub struct Desk {
 
 /// A window that has the keyboard, and our own mouse and keyboard.
 pub fn desk(config: &str) -> Desk {
+    desk_opened(config, |_, desktop| desktop.open_input().unwrap())
+}
+
+/// The same with a mouse and keyboard that `open` gives.
+pub fn desk_opened(config: &str, open: impl FnOnce(&Sway, &LinuxDesktop) -> LinuxInput) -> Desk {
     let sway = Sway::start(&format!("output HEADLESS-1 mode 1280x720\n{config}"));
     let mut window = Window::open(&sway.place, "HEADLESS-1");
     let desktop = sway.desktop();
     let screen = desktop.screens().unwrap()[0].id;
-    let input = desktop.open_input().unwrap();
+    let input = open(&sway, &desktop);
     window.wait_for_input();
     Desk {
         window,

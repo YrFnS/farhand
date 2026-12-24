@@ -19,7 +19,7 @@ use wayland_protocols_misc::zwp_virtual_keyboard_v1::client::zwp_virtual_keyboar
 use wayland_protocols_wlr::virtual_pointer::v1::client::zwlr_virtual_pointer_manager_v1::ZwlrVirtualPointerManagerV1;
 use wayland_protocols_wlr::virtual_pointer::v1::client::zwlr_virtual_pointer_v1::ZwlrVirtualPointerV1;
 
-use crate::hyprland;
+use crate::hyprland::{self, Languages};
 use crate::outputs::{Names, Output, Outputs};
 use crate::place::Place;
 use crate::wire::{Link, ignore_events, lacking};
@@ -47,6 +47,7 @@ pub struct LinuxInput {
     // Before the connection, which they say their last words over.
     keyboard: Option<Keyboard>,
     pointer: Option<Pointer>,
+    languages: Option<Languages>,
     outputs: Outputs,
     names: Arc<Names>,
     link: Link<Desk>,
@@ -61,6 +62,8 @@ impl LinuxInput {
         let keyboards: ZwpVirtualKeyboardManagerV1 = link.bind(1).ok_or_else(|| lacking("type"))?;
         let mut outputs = Outputs::default();
         let screen = outputs.refresh(&mut link)?.first().cloned();
+        // Before the first question, so that no switch is missed in between.
+        let languages = place.hyprland.as_deref().map(Languages::follow);
         // Asked before our own keyboard exists, or the desktop could answer
         // with that one's.
         let layout = desktop_layout(&mut link, &seat, place)?;
@@ -77,6 +80,7 @@ impl LinuxInput {
         Ok(Self {
             keyboard: Some(keyboard),
             pointer: Some(pointer),
+            languages,
             outputs,
             names,
             link,
@@ -151,6 +155,10 @@ impl InputSink for LinuxInput {
     fn send(&mut self, event: &InputEvent) -> Result<()> {
         // Hears whether a screen was turned or unplugged.
         self.link.pump()?;
+        let switched = self.languages.as_mut().and_then(Languages::switched);
+        if let (Some(language), Some(keyboard)) = (switched, &mut self.keyboard) {
+            keyboard.language(language);
+        }
         let done = self.act(event);
         self.link.flush()?;
         done
