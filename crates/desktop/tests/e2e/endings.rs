@@ -125,6 +125,16 @@ fn quitting_while_connected_is_quick_on_both_sides() {
     let time = ends(&mut session.host, "INT");
     println!("the host ended in {} ms", time.as_millis());
     assert!(time < Duration::from_secs(2), "{time:?}");
+    // It said goodbye, so the viewer doesn't look at a still picture until the
+    // silence is long enough.
+    let start = Instant::now();
+    eventually("the viewer hears of it", || {
+        let said = session.viewer.ask(&["status"]).unwrap();
+        said.contains("Nothing is connected").then_some(())
+    });
+    let time = start.elapsed();
+    println!("the viewer knew after {} ms", time.as_millis());
+    assert!(time < Duration::from_secs(1), "{time:?}");
 }
 
 #[test]

@@ -14,6 +14,8 @@ mod ui;
 use std::cell::RefCell;
 use std::path::PathBuf;
 use std::sync::Arc;
+#[cfg(windows)]
+use std::sync::Weak;
 use std::time::{Duration, Instant};
 
 use farhand_core::{Events, NodeConfig, PairingOffer, SessionStatus, Settings, TransferStatus};
@@ -157,12 +159,14 @@ pub fn run(instance: Instance, background: bool, demo: bool) -> Result<(), Strin
     let net = Net::start(config, demo)
         .map(Arc::new)
         .map_err(|error| format!("Nothing can connect: {error}"));
-    let listening = instance.listen(requests::handler(net.as_ref().ok().cloned()));
+    let weak = net.as_ref().ok().map(Arc::downgrade);
+    let listening = instance.listen(requests::handler(weak));
     #[cfg(windows)]
     {
-        let net = net.as_ref().ok().cloned();
+        // That thread doesn't keep it either.
+        let net = net.as_ref().ok().map(Arc::downgrade);
         crate::sys::keyboard::start(Box::new(move || {
-            if let Some(net) = &net {
+            if let Some(net) = net.as_ref().and_then(Weak::upgrade) {
                 net.stop_all();
             }
         }));

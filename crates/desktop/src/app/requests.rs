@@ -1,6 +1,6 @@
 //! What other farhands ask of this one, from the command line.
 
-use std::sync::Arc;
+use std::sync::Weak;
 use std::sync::mpsc::channel;
 use std::thread;
 use std::time::Duration;
@@ -10,14 +10,17 @@ use crate::control::{Answer, Handler, Request, find};
 use crate::net::Net;
 use crate::words;
 
-/// Runs on the channel's thread.
-pub fn handler(net: Option<Arc<Net>>) -> Handler {
+/// Runs on the channel's threads. They outlive the windows, so they mustn't
+/// keep the network: its end is what says goodbye and lets go of held keys.
+pub fn handler(net: Option<Weak<Net>>) -> Handler {
     Box::new(move |request| {
         if request == Request::Stop
             && let Some(net) = &net
         {
             // Not through the windows, which may be busy.
-            net.stop_all();
+            if let Some(net) = net.upgrade() {
+                net.stop_all();
+            }
             return Answer::yes("Nobody controls this PC now.");
         }
         if request == Request::Quit {
