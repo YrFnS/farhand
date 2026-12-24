@@ -47,7 +47,8 @@ struct Speakers {
 }
 
 impl WindowsSound {
-    /// Works without speakers too, and waits for some.
+    /// Works without speakers too, or with some that can't be listened to
+    /// yet, and waits for them.
     pub(crate) fn open() -> Result<Self> {
         let com = Com::new()?;
         // SAFETY: COM is ready on this thread, and the class and the
@@ -55,20 +56,18 @@ impl WindowsSound {
         let devices: IMMDeviceEnumerator =
             unsafe { CoCreateInstance(&MMDeviceEnumerator, None, CLSCTX_ALL) }
                 .map_err(|e| failed("Windows' sound isn't there", &e))?;
-        let speakers = match current(&devices) {
-            Ok(Some(device)) => Some(
-                Speakers::listen(&device).map_err(|e| failed("the sound can't be captured", &e))?,
-            ),
-            Ok(None) => None,
-            Err(why) => return Err(failed("Windows' sound isn't there", &why)),
-        };
-        Ok(Self {
-            speakers,
+        let mut sound = Self {
+            speakers: None,
             looked: Instant::now(),
             quiet: Quiet::from_the_start(),
             devices,
             _com: com,
-        })
+        };
+        // Another program may have the speakers to itself now, or Windows'
+        // sound may just be starting. Later on that is no reason to give up
+        // either.
+        sound.follow();
+        Ok(sound)
     }
 
     /// Goes over to the output that Windows uses now, if it is another.
