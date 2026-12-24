@@ -1,3 +1,4 @@
+use std::net::SocketAddr;
 use std::sync::Arc;
 use std::time::Instant;
 
@@ -30,7 +31,9 @@ fn a_restart_keeps_the_identity_and_the_pairings() {
 #[test]
 fn the_address_of_the_last_session_is_enough() {
     let (host, viewer) = pair();
-    let port = viewer.node.shared().endpoint.bound_sockets()[0].port();
+    // One for each kind of address, and each with a port of its own.
+    let sockets = viewer.node.shared().endpoint.bound_sockets();
+    let ports: Vec<u16> = sockets.iter().map(SocketAddr::port).collect();
     // The first call from the viewer tells the host where it is.
     let (looking, _view) = viewer.look_at(&host);
     host.wait_started(Role::Host);
@@ -38,10 +41,11 @@ fn the_address_of_the_last_session_is_enough() {
     host.wait_ended();
     let known = host.node.devices().remove(0).addresses;
     assert!(
-        known
-            .iter()
-            .any(|address| address.ends_with(&format!(":{port}"))),
-        "{known:?}"
+        known.iter().any(|address| {
+            let port = address.parse::<SocketAddr>().map(|address| address.port());
+            port.is_ok_and(|port| ports.contains(&port))
+        }),
+        "{known:?} is none of {ports:?}"
     );
     host.look_at(&viewer);
 }
