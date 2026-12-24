@@ -62,14 +62,23 @@ impl Screen {
     }
 
     pub(super) fn end_session(&mut self) {
+        self.let_go();
         if let Some(session) = self.session.take() {
             session.peer.end();
             session.link.silence();
         }
         self.video = None;
         self.host = None;
+        self.apply_grab();
         self.forget_pointer();
         self.painter.canvas.blank();
+    }
+
+    /// Without a picture nothing is pressed over there, and what the window
+    /// says instead has buttons to click.
+    fn let_go(&mut self) {
+        self.release();
+        self.lock_pointer(false);
     }
 
     pub fn news(&mut self, news: News) {
@@ -88,6 +97,7 @@ impl Screen {
                 self.place();
             }
             News::VideoStopped(why) => {
+                self.let_go();
                 self.video = None;
                 self.say_big("The picture stopped", &words::sentence(&why), true);
             }

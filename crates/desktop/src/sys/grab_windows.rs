@@ -5,22 +5,26 @@ use winit::window::Window;
 
 use super::keyboard;
 
-pub struct Grab;
+pub struct Grab {
+    id: u32,
+}
 
 impl Grab {
     pub fn new(_window: &Window) -> Self {
-        Self
+        Self {
+            id: keyboard::new_owner(),
+        }
     }
 
     /// Whether the shortcuts go to the window now.
     pub fn set(&mut self, on: bool) -> bool {
-        keyboard::hook(on);
+        keyboard::hook(self.id, on);
         on
     }
 }
 
 impl Drop for Grab {
     fn drop(&mut self) {
-        keyboard::hook(false);
+        keyboard::hook(self.id, false);
     }
 }

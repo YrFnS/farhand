@@ -3,13 +3,14 @@
 use std::time::{Duration, Instant};
 
 use farhand_linux::LinuxInput;
-use farhand_linux::testing::{Seen, Window, buttons, near, typed};
+use farhand_linux::testing::{Seen, Window, buttons, eventually, near, typed};
 use farhand_platform::InputSink;
 use farhand_proto::{InputEvent, Key, PointerButton, ScreenId};
 
 use crate::alone;
+use crate::eyes::{keep, look};
 use crate::pc::Pc;
-use crate::picture::{Session, paired, pattern};
+use crate::picture::{Session, VIEWER, paired, pattern};
 
 /// The hands of the person at a PC, on a mouse and keyboard of their own.
 pub struct Hands {
@@ -181,34 +182,56 @@ fn the_mouse_lands_where_it_points() {
     }
 }
 
+/// Turns it on or off.
+fn game_mouse(hands: &mut Hands) {
+    let held = [Key::CONTROL_LEFT, Key::ALT_LEFT, Key::SHIFT_LEFT];
+    for key in held {
+        hands.key(key, true);
+    }
+    hands.tap(Key::M);
+    for key in held {
+        hands.key(key, false);
+    }
+    std::thread::sleep(Duration::from_millis(300));
+}
+
 /// A game wants to know how far the mouse went, not where it is.
 #[test]
 fn the_game_mouse_moves_by_steps_and_lets_go_again() {
     alone!();
     let config = "output HEADLESS-1 mode 1280x720";
     let (_session, mut window, mut hands) = controlled(config, config);
-    let chord = |hands: &mut Hands| {
-        let held = [Key::CONTROL_LEFT, Key::ALT_LEFT, Key::SHIFT_LEFT];
-        for key in held {
-            hands.key(key, true);
-        }
-        hands.tap(Key::M);
-        for key in held {
-            hands.key(key, false);
-        }
-        std::thread::sleep(Duration::from_millis(300));
-    };
     hands.to(640.0, 360.0);
     window.see(|seen| seen.iter().any(|s| near(s, 640.0, 360.0)));
-    chord(&mut hands);
+    game_mouse(&mut hands);
     for _ in 0..10 {
         hands.send(InputEvent::PointerBy { dx: 12.0, dy: -7.0 });
         std::thread::sleep(Duration::from_millis(5));
     }
     window.see(|seen| seen.iter().any(|s| near2(s, 760.0, 290.0)));
-    chord(&mut hands);
+    game_mouse(&mut hands);
     hands.to(100.0, 100.0);
     window.see(|seen| seen.iter().any(|s| near2(s, 100.0, 100.0)));
+}
+
+/// What the window then says has buttons, and they need the pointer.
+#[test]
+fn the_game_mouse_ends_with_the_connection() {
+    alone!();
+    let config = "output HEADLESS-1 mode 1280x720";
+    let (mut session, mut window, mut hands) = controlled(config, config);
+    hands.to(640.0, 360.0);
+    window.see(|seen| seen.iter().any(|s| near(s, 640.0, 360.0)));
+    game_mouse(&mut hands);
+    session.host.kill();
+    std::thread::sleep(Duration::from_secs(8));
+    assert!(session.viewer.window(VIEWER).is_some());
+    // Close, beside Try now.
+    hands.click(734.0, 390.0);
+    keep("game-mouse-over", &look(&session.viewer, 0));
+    eventually("the window closes", || {
+        session.viewer.window(VIEWER).is_none().then_some(())
+    });
 }
 
 /// Within a pixel and a half: the viewer's own pixels are larger than the

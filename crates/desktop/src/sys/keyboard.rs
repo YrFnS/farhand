@@ -37,7 +37,8 @@ type OnStop = Box<dyn Fn() + Send>;
 static THREAD: OnceLock<u32> = OnceLock::new();
 /// The stop key as modifiers and code, until the thread takes it.
 static WANTED: Mutex<(u32, u32)> = Mutex::new((0, 0));
-static HOOKS: AtomicU32 = AtomicU32::new(0);
+/// The viewer window that has the system's own keys, or 0.
+static OWNER: AtomicU32 = AtomicU32::new(0);
 
 thread_local! {
     /// Went to a viewer when they were pressed, so their release does too.
@@ -83,15 +84,24 @@ pub fn set_stop_key(text: &str) -> Result<(), String> {
     Ok(())
 }
 
-/// Takes the system's own keys for the viewer that has the keyboard.
-pub fn hook(on: bool) {
-    let before = if on {
-        HOOKS.swap(1, Ordering::AcqRel)
-    } else {
-        HOOKS.swap(0, Ordering::AcqRel)
-    };
-    if before != u32::from(on) {
-        tell(if on { HOOK_ON } else { HOOK_OFF });
+/// A number for each viewer window.
+pub fn new_owner() -> u32 {
+    static LAST: AtomicU32 = AtomicU32::new(0);
+    LAST.fetch_add(1, Ordering::Relaxed) + 1
+}
+
+/// Takes the system's own keys for the viewer that has the keyboard. Only
+/// that one can give them back: another may lose its connection meanwhile.
+pub fn hook(owner: u32, on: bool) {
+    if on {
+        if OWNER.swap(owner, Ordering::AcqRel) == 0 {
+            tell(HOOK_ON);
+        }
+    } else if OWNER
+        .compare_exchange(owner, 0, Ordering::AcqRel, Ordering::Relaxed)
+        .is_ok()
+    {
+        tell(HOOK_OFF);
     }
 }
 

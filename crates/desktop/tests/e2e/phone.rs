@@ -1,14 +1,15 @@
 //! An Android phone as the host. Its core and its pictures are real, and
 //! what it is told to press is written down.
 
+use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Mutex};
 use std::time::{Duration, Instant};
 
 use farhand_linux::testing::eventually;
 use farhand_media::PipelineSource;
 use farhand_platform::{
-    CpuPixels, Frame, HostBackend, InputSink, PixelFormat, Pixels, Plane, Result, ScreenCapture,
-    VideoSource,
+    CpuPixels, Error, Frame, HostBackend, InputSink, PixelFormat, Pixels, Plane, Result,
+    ScreenCapture, VideoSource,
 };
 use farhand_proto::{InputEvent, Key, Platform, Screen, ScreenId, SystemKey, VideoRequest};
 
@@ -21,7 +22,11 @@ use crate::picture::VIEWER;
 const SIZE: (u32, u32) = (720, 1280);
 
 #[derive(Default)]
-struct Phone(Arc<Mutex<Vec<InputEvent>>>);
+struct Phone {
+    notes: Arc<Mutex<Vec<InputEvent>>>,
+    /// Its pictures can't go on.
+    broken: Arc<AtomicBool>,
+}
 
 impl HostBackend for Phone {
     fn screens(&self) -> Result<Vec<Screen>> {
@@ -35,17 +40,24 @@ impl HostBackend for Phone {
     }
 
     fn open_video(&self, request: &VideoRequest) -> Result<Box<dyn VideoSource>> {
-        let open = Box::new(|_| -> Result<Box<dyn ScreenCapture>> { Ok(Box::new(Still(true))) });
+        let broken = self.broken.clone();
+        let open = Box::new(move |_| -> Result<Box<dyn ScreenCapture>> {
+            let broken = broken.clone();
+            Ok(Box::new(Still { new: true, broken }))
+        });
         Ok(Box::new(PipelineSource::new(request, open)?))
     }
 
     fn open_input(&self) -> Result<Box<dyn InputSink>> {
-        Ok(Box::new(Notes(self.0.clone())))
+        Ok(Box::new(Notes(self.notes.clone())))
     }
 }
 
 /// A green screen on which nothing happens.
-struct Still(bool);
+struct Still {
+    new: bool,
+    broken: Arc<AtomicBool>,
+}
 
 impl ScreenCapture for Still {
     fn size(&self) -> (u32, u32) {
@@ -53,7 +65,10 @@ impl ScreenCapture for Still {
     }
 
     fn next_frame(&mut self, timeout: Duration) -> Result<Option<Frame>> {
-        if !std::mem::take(&mut self.0) {
+        if self.broken.load(Ordering::Relaxed) {
+            return Err(Error::Failed("the camera is in the way".into()));
+        }
+        if !std::mem::take(&mut self.new) {
             std::thread::sleep(timeout);
             return Ok(None);
         }
@@ -82,12 +97,15 @@ impl InputSink for Notes {
     }
 }
 
-#[test]
-fn a_phone_gets_letters_of_every_language_and_its_own_buttons() {
-    alone!();
+/// Both ends of a session.
+struct At {
+    viewer: Pc,
+    _phone: Core,
+}
+
+/// A PC looks at the phone, with the pointer on its picture.
+fn looked_at(phone: Phone) -> (At, Hands) {
     let mut viewer = Pc::new("laptop", "output HEADLESS-1 mode 1000x700");
-    let phone = Phone::default();
-    let notes = phone.0.clone();
     let home = viewer.sway.folder.join("phone");
     let phone = Core::start("phone", Platform::Android, &home, Arc::new(phone), &|_| {});
     pair_with(&phone, &viewer, &|_| {});
@@ -100,6 +118,16 @@ fn a_phone_gets_letters_of_every_language_and_its_own_buttons() {
     });
     let mut hands = Hands::at(&viewer);
     hands.to(500.0, 350.0);
+    let _phone = phone;
+    (At { viewer, _phone }, hands)
+}
+
+#[test]
+fn a_phone_gets_letters_of_every_language_and_its_own_buttons() {
+    alone!();
+    let phone = Phone::default();
+    let notes = phone.notes.clone();
+    let (at, mut hands) = looked_at(phone);
     let taken = || std::mem::take(&mut *notes.lock().unwrap());
     let until = |what: &str, enough: &dyn Fn(&[InputEvent]) -> bool| {
         eventually(what, || enough(&notes.lock().unwrap()).then_some(()));
@@ -146,7 +174,7 @@ fn a_phone_gets_letters_of_every_language_and_its_own_buttons() {
     // Its own buttons are in the bar.
     hands.click(500.0, 7.0);
     std::thread::sleep(Duration::from_millis(400));
-    keep("phone", &look(&viewer, 0));
+    keep("phone", &look(&at.viewer, 0));
     taken();
     hands.click(558.0, 22.0);
     let seen = until("a button", &|seen| {
@@ -156,5 +184,32 @@ fn a_phone_gets_letters_of_every_language_and_its_own_buttons() {
     assert!(
         seen.contains(&InputEvent::System(SystemKey::Back)),
         "{seen:?}"
+    );
+}
+
+/// The session goes on without its picture, so its end can't be what lets go.
+#[test]
+fn a_held_key_is_let_go_of_when_only_the_picture_stops() {
+    alone!();
+    let phone = Phone::default();
+    let (notes, broken) = (phone.notes.clone(), phone.broken.clone());
+    let (at, mut hands) = looked_at(phone);
+    let seen = |wanted: InputEvent| notes.lock().unwrap().contains(&wanted);
+    let key = Key::SHIFT_LEFT;
+    hands.key(key, true);
+    let down = InputEvent::Key { key, down: true };
+    eventually("the key", || seen(down.clone()).then_some(()));
+    broken.store(true, Ordering::Relaxed);
+    std::thread::sleep(Duration::from_secs(1));
+    hands.key(key, false);
+    std::thread::sleep(Duration::from_secs(1));
+    keep("phone-stopped", &look(&at.viewer, 0));
+    let said = at.viewer.ask(&["status"]).unwrap();
+    assert!(!said.contains("Nothing is connected"), "{said}");
+    let up = InputEvent::Key { key, down: false };
+    assert!(
+        seen(up) || seen(InputEvent::ReleaseAll),
+        "{:?}",
+        notes.lock().unwrap()
     );
 }

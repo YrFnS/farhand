@@ -305,12 +305,13 @@ impl Screen {
         self.window.has_focus() && self.rights.control && self.host.is_some()
     }
 
-    /// Nothing may stay pressed over there.
+    /// Nothing may stay pressed over there. This goes out without a picture
+    /// too: it is how the keys that were held with one are let go of.
     pub fn release(&mut self) {
         let keys = self.router.release();
         let buttons = std::mem::take(&mut self.mouse.held);
         if keys.is_some() || !buttons.is_empty() {
-            self.send(InputEvent::ReleaseAll);
+            self.with_peer(|peer| peer.input(InputEvent::ReleaseAll));
         }
     }
 
