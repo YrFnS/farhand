@@ -7,6 +7,7 @@
 //! when the next one is due, and the last change is made up for by one more
 //! picture when the screen comes to rest.
 
+mod awake;
 mod feedback;
 mod gpu;
 mod memory;
@@ -111,6 +112,7 @@ impl Capture {
         let output = names
             .find(options.screen, outputs.refresh(&mut link)?)
             .ok_or_else(|| Error::Lost("That screen isn't there any more.".into()))?;
+        awake::keep_awake(&mut link, &output)?;
         let info = output.info();
         let upright = place
             .hyprland
