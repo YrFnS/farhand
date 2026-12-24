@@ -37,6 +37,7 @@ Android 13 on a PC, without a graphics card or a video chip.
 | Touch | as the mouse | compiles | stand-in (emulator) |
 | Clipboard | stand-in (Sway) | stand-in (Wine) | stand-in (emulator) |
 | Files | runs | stand-in (Wine) | stand-in (emulator) |
+| A screen in the viewer's shape | stand-in (played Hyprland) | none | none |
 | Sound | runs | compiles | stand-in (emulator), never listened to |
 | App windows, viewer | stand-in (Sway) | stand-in (Wine) | stand-in (emulator) |
 | Sign and stop while controlled | stand-in (Sway) | stand-in (Wine) | stand-in (emulator) |
@@ -87,6 +88,7 @@ What each test decides. Both ways stay in the code until it has run.
 | `scripts/windows.ps1 -Check` | Desktop Duplication into NVENC | find out which step, from its file |
 | Look at a Hyprland laptop that went dark | it comes on, and stays on while it is looked at | ask Hyprland itself, over its socket |
 | Switch the laptop's keyboard language while connected | the next letter is in that language | read what `activelayout` says there |
+| The phone's shape under "Screens", on the Hyprland laptop | all windows come to the phone and go back after | read what Hyprland answers, in `linux/src/own_screen` |
 | An NVIDIA card's encoder on a good network | the picture gets better in a few steps, without flashes | rarer steps, in `media/src/encoder.rs` |
 | A Windows PC with no mouse | Mouse Keys make its pointer show, so the viewer hears what it looks like | the viewer shows an arrow for "hidden" where there is no mouse |
 | A Windows PC after a touch | the viewer still shows the pointer | count that as an arrow too |
@@ -120,6 +122,11 @@ in the phone's viewer.
   `ext-image-copy-capture` can; whether Hyprland's does is not known yet.
 - While the viewer draws the pointer, it doesn't show what the PC's own mouse
   does. A viewer that may only look sees it in the picture.
+- On a screen in the phone's shape, floating windows keep their size and place,
+  so a large one can stick out. A reload of Hyprland's settings gives that
+  screen its ordinary shape back until the phone is turned.
+- Only Hyprland is asked for such a screen. Windows needs a display driver for
+  one, and Sway can't give it a name.
 - The small FFmpeg for Windows encodes on NVIDIA cards and on the processor.
   An AMD or Intel card needs the full one.
 - Keys held when a viewer dies are let go of after 5 seconds.
@@ -146,5 +153,7 @@ Say so if any of these is wrong.
 - A newly paired device gets every right, unattended access included. It is
   one setting, and one switch for each device.
 - Nothing outside the home network is contacted until a relay is set.
+- A screen in the phone's shape is off until it is picked under "Screens". All
+  workspaces go to it, and each real screen shows an empty one meanwhile.
 - No AndroidX and no Compose in the phone app.
 - No licence yet. It is needed before the repository goes public.
