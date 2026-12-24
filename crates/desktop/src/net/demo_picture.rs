@@ -71,8 +71,8 @@ impl Canvas {
         let colours = self.w * self.h;
         for row in y / 2..bottom / 2 {
             let line = colours + row * self.w;
-            for pair in self.bytes[line + x..line + right].chunks_exact_mut(2) {
-                pair.copy_from_slice(&[u, v]);
+            for pair in self.bytes[line + x..line + right].as_chunks_mut().0 {
+                *pair = [u, v];
             }
         }
     }

@@ -196,7 +196,7 @@ impl OpusDecoder {
             return vec![0.0; self.last.len()];
         }
         let moments = self.last.len() / STEREO;
-        let backwards = self.last.chunks_exact(STEREO).rev().enumerate();
+        let backwards = self.last.as_chunks::<STEREO>().0.iter().rev().enumerate();
         backwards
             .flat_map(|(i, moment)| {
                 let volume = 1.0 - (i + 1) as f32 / moments as f32;

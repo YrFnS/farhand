@@ -23,7 +23,7 @@ fn turned(transform: Transform, upside_down: bool) -> ((u32, u32), Vec<u32>) {
     let shape = shape(Format::Xrgb8888);
     let (size, format) = finish(&picture(), &shape, transform, upside_down, &mut out).unwrap();
     assert_eq!(format, PixelFormat::Bgrx);
-    let pixels = out.chunks_exact(4);
+    let pixels = out.as_chunks::<4>().0.iter();
     (size, pixels.map(|p| u32::from(p[0])).collect())
 }
 

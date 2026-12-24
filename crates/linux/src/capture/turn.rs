@@ -157,11 +157,11 @@ fn copy(from: &[u8], walk: Walk, out: &mut Vec<u8>, change: impl Fn([u8; PIXEL])
             for (y, line) in lines.chunks_exact_mut(row).enumerate() {
                 let mut at =
                     walk.start + (top + y as isize) * walk.down + left as isize * walk.right;
-                for to in line[left * PIXEL..right * PIXEL].chunks_exact_mut(PIXEL) {
+                for to in line[left * PIXEL..right * PIXEL].as_chunks_mut().0 {
                     let first = at as usize * PIXEL;
                     let mut pixel = [0; PIXEL];
                     pixel.copy_from_slice(&from[first..first + PIXEL]);
-                    to.copy_from_slice(&change(pixel));
+                    *to = change(pixel);
                     at += walk.right;
                 }
             }

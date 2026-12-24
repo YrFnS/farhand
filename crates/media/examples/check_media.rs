@@ -34,17 +34,17 @@ fn desktop(width: u32, height: u32, time: u32) -> Frame {
     for (y, row) in bytes.chunks_exact_mut(width as usize * 4).enumerate() {
         let y = y as u32;
         let line = (y + time * 3) / 18;
-        for (x, pixel) in row.chunks_exact_mut(4).enumerate() {
+        for (x, pixel) in row.as_chunks_mut().0.iter_mut().enumerate() {
             let x = x as u32;
             let text = (y + time * 3) % 18 < 11 && x < width * 2 / 3;
             let mark = (x / 2 * 7919 + line * 104_729 + (y + time * 3) % 18 / 2 * 31) % 11 < 4;
-            pixel.copy_from_slice(&if text && mark {
+            *pixel = if text && mark {
                 [30, 30, 30, 0]
             } else if x < width * 2 / 3 {
                 [250, 250, 250, 0]
             } else {
                 [(x * 255 / width) as u8, (y * 255 / height) as u8, 90, 0]
-            });
+            };
         }
     }
     Frame {

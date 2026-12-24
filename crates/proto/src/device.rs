@@ -33,9 +33,9 @@ impl FromStr for DeviceId {
             return Err(ParseDeviceIdError);
         }
         let mut id = [0; 32];
-        for (byte, pair) in id.iter_mut().zip(digits.chunks_exact(2)) {
-            let high = char::from(pair[0]).to_digit(16).ok_or(ParseDeviceIdError)?;
-            let low = char::from(pair[1]).to_digit(16).ok_or(ParseDeviceIdError)?;
+        for (byte, [high, low]) in id.iter_mut().zip(digits.as_chunks().0) {
+            let high = char::from(*high).to_digit(16).ok_or(ParseDeviceIdError)?;
+            let low = char::from(*low).to_digit(16).ok_or(ParseDeviceIdError)?;
             *byte = u8::try_from(high * 16 + low).map_err(|_| ParseDeviceIdError)?;
         }
         Ok(Self(id))

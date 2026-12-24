@@ -56,9 +56,11 @@ struct Hearing {
 impl Hearing {
     fn rows(&self, numbers: &[u8]) -> Vec<(u32, u64)> {
         numbers
-            .chunks_exact(2)
+            .as_chunks()
+            .0
+            .iter()
             .filter_map(|number| {
-                let at = usize::from(u16::from_ne_bytes(number.try_into().ok()?)) * ROW;
+                let at = usize::from(u16::from_ne_bytes(*number)) * ROW;
                 let row = self.table.get(at..at + ROW)?;
                 let format = u32::from_ne_bytes(row[..4].try_into().ok()?);
                 Some((format, u64::from_ne_bytes(row[8..].try_into().ok()?)))

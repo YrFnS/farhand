@@ -18,8 +18,8 @@ const BETWEEN: Duration = Duration::from_millis(100);
 
 pub(crate) fn packet(mac: MacAddress) -> [u8; 102] {
     let mut packet = [0xff; 102];
-    for copy in packet[6..].chunks_exact_mut(6) {
-        copy.copy_from_slice(&mac.0);
+    for copy in packet[6..].as_chunks_mut().0 {
+        *copy = mac.0;
     }
     packet
 }

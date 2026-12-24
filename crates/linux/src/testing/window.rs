@@ -126,8 +126,8 @@ impl Window {
     pub fn paint(&mut self, colour: impl Fn(i32, i32) -> u32) {
         let width = self.size().0;
         self.draw(|pixels| {
-            for (at, pixel) in (0..).zip(pixels.chunks_exact_mut(4)) {
-                pixel.copy_from_slice(&colour(at % width, at / width).to_le_bytes());
+            for (at, pixel) in (0..).zip(pixels.as_chunks_mut().0) {
+                *pixel = colour(at % width, at / width).to_le_bytes();
             }
         });
     }

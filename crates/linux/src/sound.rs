@@ -52,8 +52,10 @@ impl Ear {
     fn hear(&self, bytes: &[u8]) {
         let captured = Instant::now();
         let samples: Vec<f32> = bytes
-            .chunks_exact(4)
-            .map(|b| f32::from_le_bytes([b[0], b[1], b[2], b[3]]))
+            .as_chunks()
+            .0
+            .iter()
+            .map(|sample| f32::from_le_bytes(*sample))
             .collect();
         let mut heard = self.heard.lock().unwrap_or_else(PoisonError::into_inner);
         if samples.iter().any(|sample| *sample != 0.0) {

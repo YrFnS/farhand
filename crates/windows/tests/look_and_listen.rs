@@ -57,7 +57,11 @@ fn the_first_picture_comes_even_if_nothing_moves() {
                     let bytes = (*cpu.bytes).as_ref();
                     assert_eq!(bytes.len(), (screen.width * screen.height * 4) as usize);
                     let first = &bytes[..3];
-                    let plain = bytes.chunks_exact(4).all(|pixel| pixel[..3] == *first);
+                    let plain = bytes
+                        .as_chunks::<4>()
+                        .0
+                        .iter()
+                        .all(|pixel| pixel[..3] == *first);
                     assert!(!plain, "the whole screen has one colour");
                 }
                 Pixels::Texture(lent) => assert!(!lent.texture.is_null()),
