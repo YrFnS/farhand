@@ -1,4 +1,5 @@
 use std::sync::Arc;
+use std::sync::atomic::Ordering;
 use std::time::Duration;
 
 use farhand_proto::{EndReason, FrameError, StreamKind};
@@ -63,6 +64,8 @@ async fn kind(stream: &mut RecvStream) -> Result<Option<StreamKind>, EndReason> 
 }
 
 pub(crate) fn clipboard(shared: &Arc<Shared>, session: &Arc<Session>, stream: RecvStream) {
+    // Here and not in the task, as of two tasks the second may run first.
+    let number = session.copies.fetch_add(1, Ordering::Relaxed) + 1;
     let (shared, session) = (Arc::clone(shared), Arc::clone(session));
-    tokio::spawn(async move { sync::receive(&shared, &session, stream).await });
+    tokio::spawn(async move { sync::receive(&shared, &session, stream, number).await });
 }

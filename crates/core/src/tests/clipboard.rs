@@ -1,11 +1,14 @@
 use std::sync::atomic::Ordering;
 use std::time::Duration;
 
-use farhand_proto::{ClipboardContent, Rights};
+use farhand_proto::{ClipboardContent, Rights, StreamKind};
 
 use super::fake::Done;
 use super::log::eventually;
+use super::raw::Caller;
 use super::setup::{Device, pair};
+use crate::clipboard::send_content;
+use crate::wire::write_message;
 
 fn text(text: &str) -> ClipboardContent {
     ClipboardContent::text(text)
@@ -141,4 +144,34 @@ fn a_clipboard_that_fails_at_first_is_tried_again() {
         matches!(event, crate::Event::Notice(text) if text.contains("won't reach other devices"))
     });
     assert_eq!(said.count(), 1);
+}
+
+/// After a stall several arrive in one go, and the newest has to stay.
+#[test]
+fn of_two_copies_that_come_together_the_second_stays() {
+    let host = Device::new("host");
+    let caller = Caller::paired(&host);
+    caller.block_on(async {
+        let control = caller.enter().await;
+        for round in 0..100 {
+            let mut streams = Vec::new();
+            for which in ["old", "new"] {
+                let mut stream = control.conn.open_uni().await.unwrap();
+                write_message(&mut stream, &StreamKind::Clipboard)
+                    .await
+                    .unwrap();
+                let content = text(&format!("{which} {round}"));
+                send_content(&mut stream, &content, 1000).await.unwrap();
+                stream.finish().unwrap();
+                streams.push(stream);
+            }
+            for stream in streams {
+                // Until the host has read it, or doesn't want it any more.
+                let _ = stream.stopped().await;
+            }
+            let newest = text(&format!("new {round}"));
+            eventually(|| got(&host).contains(&newest));
+            assert_eq!(got(&host).pop(), Some(newest));
+        }
+    });
 }

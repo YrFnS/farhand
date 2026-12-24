@@ -160,9 +160,14 @@ pub(crate) async fn send(shared: &Arc<Shared>, session: &Session) -> EndReason {
     }
 }
 
-/// Takes a copy from the other device.
-pub(crate) async fn receive(shared: &Arc<Shared>, session: &Session, mut stream: RecvStream) {
-    let number = session.copies.fetch_add(1, Ordering::Relaxed) + 1;
+/// Takes a copy from the other device. `number` counts them in the order in
+/// which they began to arrive.
+pub(crate) async fn receive(
+    shared: &Arc<Shared>,
+    session: &Session,
+    mut stream: RecvStream,
+    number: u64,
+) {
     if !allowed(shared, session) {
         return;
     }
