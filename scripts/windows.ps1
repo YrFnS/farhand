@@ -45,13 +45,26 @@ function Test-Rust {
         return 'Rust', 'winget install --id Rustlang.Rustup --exact'
     }
     $about = (& rustc.exe -vV) -join "`n"
+    $update = 'rustup update stable'
     if ($about -notmatch 'host: \S+-windows-msvc') {
-        return 'Rust for Microsoft''s linker', 'rustup default stable-msvc'
+        if (-not (Get-Command rustup.exe -ErrorAction SilentlyContinue)) {
+            return 'Rust from rustup, which can get the one for Microsoft''s linker', 'winget install --id Rustlang.Rustup --exact'
+        }
+        # Another one may be the default here for other projects, and stays it:
+        # the right one is picked for this run alone.
+        $names = & rustup.exe toolchain list | ForEach-Object { ($_ -split ' ')[0] }
+        $name = $names | Where-Object { $_ -match '^stable-\S+-windows-msvc$' } | Select-Object -First 1
+        if (-not $name) {
+            return 'Rust for Microsoft''s linker, beside the one that is there', 'rustup toolchain install stable-msvc'
+        }
+        $env:RUSTUP_TOOLCHAIN = $name
+        $about = (& rustc.exe -vV) -join "`n"
+        $update = "rustup update $name"
     }
     $wanted = [regex]::Match((Get-Content -Raw (Join-Path $repo 'Cargo.toml')), 'rust-version = "([\d.]+)"').Groups[1].Value
     $have = [regex]::Match($about, 'release: (\d+\.\d+)').Groups[1].Value
     if ([version]$have -lt [version]$wanted) {
-        return "Rust $wanted or newer (this is $have)", 'rustup update stable'
+        return "Rust $wanted or newer (this is $have)", $update
     }
 }
 
@@ -186,6 +199,41 @@ function Install-Farhand([string]$Built) {
     if ($ran) { Start-Process -FilePath $program -ArgumentList '--background' }
 }
 
+# Windows asks about its firewall when farhand first starts. Someone who closes
+# that question gets a rule that blocks farhand, and is never asked again. And
+# a yes counts only for private networks, while Windows takes many a new one
+# for public. Only an administrator can change either, so this names the
+# commands and runs none.
+function Show-Firewall {
+    $rules = @()
+    $public = @()
+    try {
+        $rules = @(Get-NetFirewallApplicationFilter -Program $program -ErrorAction SilentlyContinue |
+            Get-NetFirewallRule -ErrorAction SilentlyContinue |
+            Where-Object { "$($_.Enabled)" -eq 'True' -and "$($_.Direction)" -eq 'Inbound' })
+        $public = @(Get-NetConnectionProfile -ErrorAction SilentlyContinue |
+            Where-Object { "$($_.NetworkCategory)" -eq 'Public' })
+    } catch {
+        # Without an answer the general advice below has to do.
+    }
+    $blocks = @($rules | Where-Object { "$($_.Action)" -eq 'Block' })
+    $allows = @($rules | Where-Object { "$($_.Action)" -eq 'Allow' })
+    $quoted = "'" + ($program -replace "'", "''") + "'"
+
+    Write-Host ''
+    if ($blocks.Count -gt 0) {
+        Write-Host 'Windows'' firewall blocks farhand, so your devices can''t reach this PC. To let them in, in a PowerShell that runs as administrator:' -ForegroundColor Yellow
+        Write-Host "  Get-NetFirewallApplicationFilter -Program $quoted | Get-NetFirewallRule | Remove-NetFirewallRule" -ForegroundColor Cyan
+        Write-Host "  New-NetFirewallRule -DisplayName farhand -Direction Inbound -Program $quoted -Action Allow -Profile Private" -ForegroundColor Cyan
+    } elseif ($allows.Count -eq 0) {
+        Write-Host 'When farhand starts, Windows asks about its firewall. Allow private networks, or your devices can''t reach this PC.'
+    }
+    foreach ($network in $public) {
+        Write-Host "Windows takes the network '$($network.Name)' for a public one and lets nobody in there. If it is your own, in a PowerShell that runs as administrator:" -ForegroundColor Yellow
+        Write-Host "  Set-NetConnectionProfile -InterfaceIndex $($network.InterfaceIndex) -NetworkCategory Private" -ForegroundColor Cyan
+    }
+}
+
 function Uninstall-Farhand {
     $null = Stop-Farhand
     if (Get-ItemProperty -Path $runKey -Name farhand -ErrorAction SilentlyContinue) {
@@ -279,6 +327,7 @@ try {
     Write-Host ''
     Write-Host 'farhand is ready: it is in the Start menu, and here:' -ForegroundColor Green
     Write-Host "  $program"
+    Show-Firewall
     if ($Check) {
         Invoke-Checks
     } else {

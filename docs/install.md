@@ -19,6 +19,11 @@ powershell -ExecutionPolicy Bypass -File scripts\windows.ps1 -Check
   Send back `target\farhand-check-windows.txt`.
 - Start farhand from the Start menu. When Windows asks about the firewall,
   allow private networks.
+- If your devices can't reach this PC, run the script again. It says whether
+  Windows blocks farhand or takes your network for a public one, with the
+  command that changes it.
+- Another Rust may stay the default on this PC. The script picks the right one
+  for itself.
 
 ## 2. The Linux laptop
 
