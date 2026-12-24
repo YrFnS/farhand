@@ -48,6 +48,8 @@ Android 13 on a PC, without a graphics card or a video chip.
 | Wake on LAN | runs, packet only | stand-in (Wine) | compiles |
 | Lock screen and admin prompts | none | none | see below |
 | Install script | runs, on Ubuntu | unbuilt | stand-in |
+| Sleep and restart from a viewer | stand-in (a played systemctl) | compiles | none |
+| Back after a crash | compiles | stand-in (Wine) | none |
 
 Gradle builds the Android app and the phase 0 app on Linux, and lint finds no
 errors. On an emulated Android 13 farhand paired by its QR code and showed its
@@ -102,6 +104,16 @@ What each test decides. Both ways stay in the code until it has run.
 | A game on the PC, from the phone's trackpad | the PC hides its pointer, so steps go out and not places | a switch in the viewer, as on the PC |
 | Ctrl+Shift+Esc from a viewer on a Windows PC, then an ordinary window in front | Ctrl isn't stuck, also after the session | read what Windows says of such a window, in `windows/src/input/owed.rs` |
 | A change of the resolution or of the graphics driver on a Windows PC while it is looked at | the picture comes back by itself | see which error stays, in `windows/src/capture/source.rs` |
+| Two devices that look at one screen of a Windows PC | the second is told who has it, and starts when the first stops | let both share one capture |
+| The strip and the stop key over a full-screen game on Windows | the strip shows or comes back within a second, and the key works | an exclusive game hides every window: say so in the settings |
+| A Windows PC without speakers, then with some | sound starts once they are there | read what `windows/src/sound.rs` waits for |
+| Sleep and restart of a Windows PC from a viewer | it does either, and a program with unsaved work holds a restart up on its screen | read what the viewer is told, in `windows/src/power.rs` |
+| "Get files" from a Windows PC | the window to pick them in is in front | `desktop/src/sys/in_front_windows.rs` |
+| "Get files" from a phone | the picker opens there | the notification that asks for them is tapped |
+| Hyprland started after farhand, and a restart of Hyprland | the PC can be controlled without a restart of farhand | read how it is found, in `linux/src/place.rs` |
+| `scripts/linux.sh --check-locked`, with all work saved | no freeze: the first one had another cause | the last line of its file names the step |
+| The phone's screen off during a session or a file | both go on | read what Android stopped, with the report in the settings |
+| A second app that plays sound on the phone | farhand's sound gets out of its way | `SoundFocus.kt` |
 | The first connection to a Windows PC | it goes through, or the script named what is in the way | read the firewall's rules there |
 | The small FFmpeg on the Windows PC | NVENC and the card's decoder work with it | read what `-Check` says, and add what it lacks |
 | The first seconds on Wi-Fi | sharp at once, without a stall | a lower `START_NEAR_KBPS`, in `core/src/video/rate.rs` |
@@ -123,6 +135,34 @@ in the phone's viewer.
    **Not built:** the Windows service for the lock screen and admin prompts.
    It runs with system rights on top of a capture that hasn't run once, so it
    waits for the capture test.
+
+## Everyday gaps
+
+Decided on December 24, 2026, from issues 45 to 48. Say so if any is wrong.
+
+- **Files from the other device: built.** The viewer has "Get files". The other
+  device then opens its own window to pick files in. Whoever sits at either end
+  picks them there, and they come like any other file. It needs the rights to
+  see and to control that device: who has them can already send any file from
+  there, so nothing new can be seen. The files also need the right to arrive
+  here. A list of the other device's folders would need a right of its own.
+- **A folder from the window: built,** as a second button beside "Send files".
+- **What is picked in a viewer stays for the next one: built.** Size, pictures a
+  second, data, sound and the numbers. Whether system shortcuts go to the other
+  PC doesn't stay: Ctrl+Alt+Shift+Z is for one moment.
+- **Send a failed file again: built.** It carries on where it stopped. The last
+  200 can be, until farhand ends.
+- **Open a file that arrived: built.** Programs and scripts are left out. Their
+  folder opens instead.
+- **The phone's clipboard without a session: built,** as a button on a device's
+  page. The other device has to let this one at its clipboard, and says so if
+  it doesn't.
+- **Lock, sleep and restart another PC: built,** under the right to control. Sleep
+  and restart want a second press.
+- **Back after a crash on Windows: built,** where farhand starts at login, as on
+  Linux, and only when it ran for a minute.
+- **A ready-made Windows build: not now.** It was turned down on December 22.
+- **The Windows service: not now.** It waits for the capture test, as phase 4 says.
 
 ## Known gaps
 
@@ -150,7 +190,10 @@ in the phone's viewer.
   sharp than from other encoders: a higher bitrate costs a key frame there.
 - A laptop whose lid is closed still sleeps.
 - That Hyprland PC froze during the first run of the screen check. Later runs
-  went through, and the cause is not known. Save your work before that check.
+  went through, and the cause is not known. The check now has each step on the
+  disk before it takes it, and `--check-locked` repeats the first run's way.
+- After a restart a PC can be reached once someone has signed in.
+- A Linux PC without systemd can't be put to sleep or restarted from a viewer.
 - Some tests of `core` fail now and then, on a quiet PC too:
   `knocking_without_end_is_ignored` and
   `the_next_session_starts_with_the_rate_that_the_last_one_reached`.
@@ -168,6 +211,10 @@ Say so if any of these is wrong.
 - A newly paired device gets every right, unattended access included. It is
   one setting, and one switch for each device.
 - Nothing outside the home network is contacted until a relay is set.
+- A Windows PC shows each of its screens to one device at a time. The same
+  device's newer session takes it over, another one is told and waits.
+- farhand doesn't ask to run as administrator. Windows shows its prompts and
+  such windows only to the service, which isn't there yet.
 - A screen in the phone's shape is off until it is picked under "Screens". All
   workspaces go to it, and each real screen shows an empty one meanwhile.
 - No AndroidX and no Compose in the phone app.
