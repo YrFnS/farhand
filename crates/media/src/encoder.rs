@@ -8,7 +8,7 @@ use farhand_platform::{
 };
 use farhand_proto::Codec;
 
-use crate::choice::{Choice, choices};
+use crate::choice::{Choice, NewRate, choices};
 use crate::codec::OpenCodec;
 use crate::convert::{Converter, cards};
 use crate::ff::{AvFrame, quiet};
@@ -16,10 +16,13 @@ use crate::fit::fitted;
 
 /// Some encoders give their first picture late. More than this is a queue.
 const TRIAL_PICTURES: i64 = 3;
-/// An encoder that must start again for a new bitrate does so only for a
-/// change worth a key frame, and not often.
-const RESTART_EVERY: Duration = Duration::from_secs(1);
-const RESTART_CHANGE: u32 = 10;
+/// Where a new bitrate costs a key frame, which is rough while things move, it
+/// has to be worth one. A lower one is needed soon, or the network chokes.
+const LOWER_AFTER: Duration = Duration::from_secs(1);
+const LOWER_BY: u32 = 10;
+/// A higher one only looks better, and rises in many small steps. Percent.
+const HIGHER_AFTER: Duration = Duration::from_secs(2);
+const HIGHER_BY: u32 = 40;
 /// Below this a picture can't be recognised.
 const LEAST_KBPS: u32 = 200;
 
@@ -61,7 +64,8 @@ struct Running {
     choice: Choice,
     size: (u32, u32),
     kbps: u32,
-    started: Instant,
+    /// Since when it has this bitrate.
+    since: Instant,
     converter: Converter,
     codec: OpenCodec,
     /// The last picture as the encoder took it, to encode it again.
@@ -128,8 +132,8 @@ impl VideoEncoder {
     }
 
     /// Whether its bitrate changes without a key frame.
-    pub(crate) fn live_bitrate(&self) -> bool {
-        self.running.choice.live_bitrate
+    pub(crate) fn free_bitrate(&self) -> bool {
+        self.running.choice.new_rate == NewRate::Free
     }
 
     /// What was tried before the encoder that works, and why it didn't.
@@ -190,22 +194,26 @@ impl VideoEncoder {
     }
 
     fn apply_bitrate(&mut self, key: bool) -> Result<()> {
-        let (now, wanted) = (self.running.kbps, self.setup.kbps);
-        if now == wanted {
+        let running = &mut self.running;
+        let (now, wanted) = (running.kbps, self.setup.kbps);
+        let cost = running.choice.new_rate;
+        // With a key frame that is due anyway it costs nothing more.
+        if now == wanted
+            || (cost != NewRate::Free
+                && !key
+                && !worth_a_key_frame(now, wanted, running.since.elapsed()))
+        {
             return Ok(());
         }
-        if self.running.choice.live_bitrate {
-            self.running.codec.set_bitrate(wanted);
-            self.running.kbps = wanted;
-            return Ok(());
+        match cost {
+            NewRate::Free | NewRate::KeyFrame => {
+                running.codec.set_bitrate(wanted);
+                running.kbps = wanted;
+                running.since = Instant::now();
+                Ok(())
+            }
+            NewRate::Restart => self.restart_codec(),
         }
-        let far =
-            u64::from(now.abs_diff(wanted)) * 100 >= u64::from(now) * u64::from(RESTART_CHANGE);
-        // A key frame is due anyway, so a restart costs nothing more.
-        if key || (far && self.running.started.elapsed() >= RESTART_EVERY) {
-            self.restart_codec()?;
-        }
-        Ok(())
     }
 
     /// The same encoder from the start, on the same kind of pictures.
@@ -218,7 +226,7 @@ impl VideoEncoder {
             running.converter.frames(),
         )?;
         running.kbps = self.setup.kbps;
-        running.started = Instant::now();
+        running.since = Instant::now();
         self.waiting.clear();
         self.key_due = true;
         Ok(())
@@ -254,6 +262,16 @@ impl Encoder for VideoEncoder {
     fn set_bitrate(&mut self, kbps: u32) {
         self.setup.kbps = kbps.max(LEAST_KBPS);
     }
+}
+
+/// Whether a new bitrate is, after `since` with the old one.
+fn worth_a_key_frame(now: u32, wanted: u32, since: Duration) -> bool {
+    let (after, by) = if wanted < now {
+        (LOWER_AFTER, LOWER_BY)
+    } else {
+        (HIGHER_AFTER, HIGHER_BY)
+    };
+    since >= after && u64::from(now.abs_diff(wanted)) * 100 >= u64::from(now) * u64::from(by)
 }
 
 fn start_best(
@@ -312,9 +330,13 @@ fn start(
         choice: *choice,
         size,
         kbps: setup.kbps,
-        started: Instant::now(),
+        since: Instant::now(),
         converter,
         codec,
         last,
     })
 }
+
+#[cfg(test)]
+#[path = "encoder_tests.rs"]
+mod tests;

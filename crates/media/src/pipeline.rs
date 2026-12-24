@@ -152,9 +152,9 @@ impl PipelineSource {
         self.to_sharpen = if fresh {
             self.most_to_sharpen()
         } else if self.small >= DONE
-            // Such an encoder starts anew when the bitrate has changed, with a
-            // key frame as rough as the first.
-            || (self.repeats >= SMALL_REPEATS && !self.encoder.live_bitrate())
+            // Larger ones need another bitrate, and here that costs a key frame
+            // as rough as the first.
+            || (self.repeats >= SMALL_REPEATS && !self.encoder.free_bitrate())
         {
             0
         } else {

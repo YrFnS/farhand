@@ -17,14 +17,24 @@ pub(crate) enum Feed {
     Qsv,
 }
 
+/// What a new bitrate costs while the encoder runs.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(crate) enum NewRate {
+    /// Nothing.
+    Free,
+    /// A key frame, though nobody asked for one.
+    KeyFrame,
+    /// A new encoder, and so a key frame too.
+    Restart,
+}
+
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub(crate) struct Choice {
     pub name: &'static str,
     pub codec: Codec,
     pub feed: Feed,
     pub options: &'static [(&'static str, &'static str)],
-    /// The bitrate can change while it runs.
-    pub live_bitrate: bool,
+    pub new_rate: NewRate,
     /// Pictures between key frames nobody asked for. "Never" where the
     /// encoder can count that far, else what fits in 16 bits.
     pub key_every: i32,
@@ -93,13 +103,13 @@ const fn choice(
         codec,
         feed,
         options,
-        live_bitrate: false,
+        new_rate: NewRate::Restart,
         key_every: NEVER,
     }
 }
 
-const fn live(mut choice: Choice) -> Choice {
-    choice.live_bitrate = true;
+const fn new_rate(mut choice: Choice, cost: NewRate) -> Choice {
+    choice.new_rate = cost;
     choice
 }
 
@@ -113,7 +123,9 @@ fn nvenc(codec: Codec, feed: Feed) -> Choice {
         Codec::H264 => "h264_nvenc",
         Codec::Hevc => "hevc_nvenc",
     };
-    live(choice(name, codec, feed, NVENC))
+    // The card could change it for nothing, but FFmpeg asks it for a key frame
+    // each time (`reconfig_encoder` in its nvenc.c, up to 9.0 at least).
+    new_rate(choice(name, codec, feed, NVENC), NewRate::KeyFrame)
 }
 
 fn amf(codec: Codec, feed: Feed) -> Choice {
@@ -129,7 +141,7 @@ fn qsv(codec: Codec, feed: Feed) -> Choice {
         Codec::H264 => "h264_qsv",
         Codec::Hevc => "hevc_qsv",
     };
-    rarely(live(choice(name, codec, feed, QSV)))
+    rarely(new_rate(choice(name, codec, feed, QSV), NewRate::Free))
 }
 
 fn vaapi(codec: Codec, options: &'static [(&'static str, &'static str)]) -> Choice {
@@ -167,7 +179,7 @@ fn hardware(codec: Codec, pixels: &Pixels) -> Vec<Choice> {
 
 fn software(codec: Codec) -> Choice {
     match codec {
-        Codec::H264 => live(choice("libx264", codec, Feed::Nv12, X264)),
+        Codec::H264 => new_rate(choice("libx264", codec, Feed::Nv12, X264), NewRate::Free),
         Codec::Hevc => choice("libx265", codec, Feed::I420, X265),
     }
 }
