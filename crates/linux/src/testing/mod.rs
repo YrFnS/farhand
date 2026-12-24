@@ -17,18 +17,33 @@ use std::time::{Duration, Instant};
 /// More than any test copies.
 pub const LARGEST_COPY: usize = 256 << 20;
 
-/// Skips the rest of a test, and says so, where a program isn't installed.
+/// Skips the rest of a test where a program isn't installed, and says so past
+/// the test runner, which keeps the words of a test that passes to itself.
+/// `scripts/e2e.sh` wants all of them, and there it fails.
 #[cfg(test)]
 macro_rules! need {
     ($($program:literal),+) => {
         $(if !$crate::testing::has($program) {
-            eprintln!("SKIPPED: {} isn't installed", $program);
-            return;
+            return $crate::testing::skipped($program);
         })+
     };
 }
 #[cfg(test)]
 pub(crate) use need;
+
+#[cfg(test)]
+pub(crate) fn skipped(program: &str) {
+    use std::io::Write;
+
+    let wanted = std::env::var_os("FARHAND_E2E").is_some();
+    assert!(!wanted, "{program} isn't installed");
+    let test = std::thread::current();
+    let test = test.name().unwrap_or("a test").to_owned();
+    _ = writeln!(
+        std::io::stderr(),
+        "SKIPPED {test}: {program} isn't installed"
+    );
+}
 
 pub fn has(program: &str) -> bool {
     let path = std::env::var_os("PATH").unwrap_or_default();

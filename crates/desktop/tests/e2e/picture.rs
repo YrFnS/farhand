@@ -124,8 +124,9 @@ fn opened(host: &str, viewer: &str) -> (Session, Window) {
 }
 
 #[test]
+#[ignore = "scripts/e2e.sh runs it"]
 fn the_whole_screen_is_in_the_window() {
-    alone!();
+    let _alone = alone();
     let (session, _window) = opened(FULL_HD, FULL_HD);
     std::thread::sleep(Duration::from_secs(1));
     let off = session.wait_for_picture();
@@ -135,8 +136,9 @@ fn the_whole_screen_is_in_the_window() {
 }
 
 #[test]
+#[ignore = "scripts/e2e.sh runs it"]
 fn nothing_is_cut_off_where_the_shapes_differ() {
-    alone!();
+    let _alone = alone();
     for (host, viewer) in [
         (
             "output HEADLESS-1 mode 1366x768",
@@ -176,8 +178,9 @@ fn nothing_is_cut_off_where_the_shapes_differ() {
 }
 
 #[test]
+#[ignore = "scripts/e2e.sh runs it"]
 fn the_picture_follows_the_hosts_screen() {
-    alone!();
+    let _alone = alone();
     let (session, mut window) = opened("output HEADLESS-1 mode 1280x720", FULL_HD);
     for (mode, size) in [
         ("mode 1920x1080", (1920, 1080)),

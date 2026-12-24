@@ -1,9 +1,10 @@
 #!/usr/bin/env bash
 # Runs the end-to-end check: two real farhand programs on two private Sway
-# desktops. It needs sway, dbus-daemon, and for the sound pipewire with
-# wireplumber.
+# desktops. It needs sway, dbus-daemon, wl-clipboard, and for the sound
+# pipewire with wireplumber. It fails where one of them is missing.
 #
-#   scripts/e2e.sh                 all checks, about three minutes
+#   scripts/e2e.sh                 all checks, about three minutes, with those
+#                                  of the Linux part that need a desktop
 #   scripts/e2e.sh clipboard       those with this in their name
 #   scripts/e2e.sh --speed         the measurements, optimised, five minutes
 #
@@ -19,4 +20,9 @@ if [ "${1:-}" = "--speed" ]; then
     exec cargo test --locked --release -p farhand-desktop --test e2e -- \
         --ignored --nocapture "${1:-speed}"
 fi
-exec cargo test --locked -p farhand-desktop --test e2e -- --nocapture "$@"
+if [ $# -eq 0 ]; then
+    cargo test --locked -p farhand-linux
+fi
+# The other two that a plain `cargo test` leaves out aren't checks.
+exec cargo test --locked -p farhand-desktop --test e2e -- \
+    --include-ignored --skip speed --skip the_phone --nocapture "$@"

@@ -123,8 +123,9 @@ fn looked_at(phone: Phone) -> (At, Hands) {
 }
 
 #[test]
+#[ignore = "scripts/e2e.sh runs it"]
 fn a_phone_gets_letters_of_every_language_and_its_own_buttons() {
-    alone!();
+    let _alone = alone();
     let phone = Phone::default();
     let notes = phone.notes.clone();
     let (at, mut hands) = looked_at(phone);
@@ -189,8 +190,9 @@ fn a_phone_gets_letters_of_every_language_and_its_own_buttons() {
 
 /// The session goes on without its picture, so its end can't be what lets go.
 #[test]
+#[ignore = "scripts/e2e.sh runs it"]
 fn a_held_key_is_let_go_of_when_only_the_picture_stops() {
-    alone!();
+    let _alone = alone();
     let phone = Phone::default();
     let (notes, broken) = (phone.notes.clone(), phone.broken.clone());
     let (at, mut hands) = looked_at(phone);

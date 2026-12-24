@@ -95,7 +95,7 @@ fn session(size: (&'static str, u32, u32), in_flight: u8) -> (Session, Window) {
 #[test]
 #[ignore = "it measures"]
 fn speed_of_moving_pictures() {
-    alone!();
+    let _alone = alone();
     for size in SIZES {
         let pages = pages(size.1, size.2);
         for in_flight in [1, 2, 3] {
@@ -189,7 +189,7 @@ fn say(what: &str, times: [Vec<f64>; 2]) {
 #[test]
 #[ignore = "it measures"]
 fn speed_from_a_key_to_the_answer() {
-    alone!();
+    let _alone = alone();
     for size in SIZES {
         for in_flight in [1, 2, 3] {
             let (session, mut window) = session(size, in_flight);
@@ -218,7 +218,7 @@ fn speed_from_a_key_to_the_answer() {
 #[test]
 #[ignore = "it measures"]
 fn speed_costs_nothing_when_idle() {
-    alone!();
+    let _alone = alone();
     let mut session = paired("", "", &|_| {});
     // As it is after a start at login, findable by others.
     settings(&session.host, &|settings| settings.discoverable = true);

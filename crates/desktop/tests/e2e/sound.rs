@@ -2,28 +2,11 @@
 
 use std::time::Duration;
 
-use farhand_linux::testing::{Speakers, eventually, has};
+use farhand_linux::testing::{Speakers, eventually};
 use farhand_platform::SoundCapture;
 
-use crate::alone;
 use crate::picture::{paired, prefs};
-
-fn has_pipewire() -> bool {
-    let all = [
-        "pipewire",
-        "wireplumber",
-        "pw-play",
-        "pw-cli",
-        "pw-metadata",
-    ];
-    all.iter().all(|program| {
-        let there = has(program);
-        if !there {
-            eprintln!("SKIPPED: {program} isn't installed");
-        }
-        there
-    })
-}
+use crate::{alone, need};
 
 /// How often a second one side goes from below zero to above.
 fn pitch(samples: &[f32], side: usize) -> f64 {
@@ -33,11 +16,16 @@ fn pitch(samples: &[f32], side: usize) -> f64 {
 }
 
 #[test]
+#[ignore = "scripts/e2e.sh runs it"]
 fn the_hosts_sound_is_heard_at_the_viewer() {
-    alone!();
-    if !has_pipewire() {
-        return;
-    }
+    let _alone = alone();
+    need(&[
+        "pipewire",
+        "wireplumber",
+        "pw-play",
+        "pw-cli",
+        "pw-metadata",
+    ]);
     let mut session = paired("", "", &|_| {});
     prefs(&session.viewer, "{}");
     session.host.speakers = Some(Speakers::start());

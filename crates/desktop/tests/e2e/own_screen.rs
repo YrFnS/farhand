@@ -139,8 +139,9 @@ fn back(host: &Pc, what: &str) {
 }
 
 #[test]
+#[ignore = "scripts/e2e.sh runs it"]
 fn the_windows_come_back_however_it_ends() {
-    alone!();
+    let _alone = alone();
     for version in [Version::Words, Version::Lua] {
         let mut host = desk(version);
         let mut phone = Phone::connect(&host);
@@ -171,8 +172,9 @@ fn the_windows_come_back_however_it_ends() {
 }
 
 #[test]
+#[ignore = "scripts/e2e.sh runs it"]
 fn a_helper_that_was_killed_too_is_made_up_for_at_the_next_start() {
-    alone!();
+    let _alone = alone();
     let mut host = desk(Version::Lua);
     let phone = Phone::connect(&host);
     let helper = helper_of(host.pid());

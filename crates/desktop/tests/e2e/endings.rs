@@ -44,8 +44,9 @@ fn ends(pc: &mut Pc, signal: &str) -> Duration {
 }
 
 #[test]
+#[ignore = "scripts/e2e.sh runs it"]
 fn the_strip_shows_over_a_full_screen_program_and_stops_the_session() {
-    alone!();
+    let _alone = alone();
     let (session, mut window, mut hands) = controlled(SMALL, SMALL);
     eventually("the strip", || has_strip(&session.host).then_some(()));
     keep("strip-host", &look(&session.host, 0));
@@ -71,8 +72,9 @@ fn the_strip_shows_over_a_full_screen_program_and_stops_the_session() {
 }
 
 #[test]
+#[ignore = "scripts/e2e.sh runs it"]
 fn the_stop_command_ends_it() {
-    alone!();
+    let _alone = alone();
     let (session, _window, _hands) = controlled(SMALL, SMALL);
     let start = Instant::now();
     let said = session.host.ask(&["stop"]).unwrap();
@@ -84,8 +86,9 @@ fn the_stop_command_ends_it() {
 }
 
 #[test]
+#[ignore = "scripts/e2e.sh runs it"]
 fn a_host_that_dies_or_stalls_comes_back() {
-    alone!();
+    let _alone = alone();
     let (mut session, _window, _hands) = controlled(SMALL, SMALL);
     // The network is gone for a while.
     session.host.signal("STOP");
@@ -112,8 +115,9 @@ fn a_host_that_dies_or_stalls_comes_back() {
 }
 
 #[test]
+#[ignore = "scripts/e2e.sh runs it"]
 fn quitting_while_connected_is_quick_on_both_sides() {
-    alone!();
+    let _alone = alone();
     let (mut session, _window, _hands) = controlled(SMALL, SMALL);
     let time = ends(&mut session.viewer, "TERM");
     println!("the viewer ended in {} ms", time.as_millis());
@@ -138,8 +142,9 @@ fn quitting_while_connected_is_quick_on_both_sides() {
 }
 
 #[test]
+#[ignore = "scripts/e2e.sh runs it"]
 fn a_device_that_must_ask_waits_for_a_yes() {
-    alone!();
+    let _alone = alone();
     let mut session = paired(SMALL, SMALL, &|settings| {
         settings.new_device_rights = Rights {
             unattended: false,
@@ -190,8 +195,9 @@ fn a_device_that_must_ask_waits_for_a_yes() {
 /// Looking through a large folder takes a moment, in which the windows and
 /// the button that stops a session have to go on.
 #[test]
+#[ignore = "scripts/e2e.sh runs it"]
 fn a_large_folder_holds_up_nothing() {
-    alone!();
+    let _alone = alone();
     let (session, _window, _hands) = controlled(SMALL, SMALL);
     let folder = session.host.sway.folder.join("large");
     std::fs::create_dir_all(&folder).unwrap();

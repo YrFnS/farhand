@@ -34,8 +34,9 @@ fn points_at(frame: &Frame, x: i64, y: i64) -> bool {
 }
 
 #[test]
+#[ignore = "scripts/e2e.sh runs it"]
 fn the_pointer_follows_the_hand_while_the_host_is_stuck() {
-    alone!();
+    let _alone = alone();
     for drawn_here in [true, false] {
         let (session, _window, mut hands) = on_grey(drawn_here);
         let mut eyes = Eyes::on(&session.viewer.desktop, 0);
@@ -57,7 +58,7 @@ fn the_pointer_follows_the_hand_while_the_host_is_stuck() {
 #[test]
 #[ignore = "it measures"]
 fn speed_of_the_pointer() {
-    alone!();
+    let _alone = alone();
     for drawn_here in [true, false] {
         let (session, _window, mut hands) = on_grey(drawn_here);
         let mut eyes = Eyes::on(&session.viewer.desktop, 0);

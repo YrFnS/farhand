@@ -6,14 +6,14 @@ use std::io::Write;
 use std::process::Stdio;
 use std::time::Duration;
 
-use farhand_linux::testing::{eventually, has};
+use farhand_linux::testing::eventually;
 use farhand_proto::Key;
 
-use crate::alone;
 use crate::eyes::{keep, look};
 use crate::input::Hands;
 use crate::pc::{Pc, settings};
 use crate::picture::VIEWER;
+use crate::{alone, need};
 
 fn paste(pc: &Pc) -> String {
     let output = pc.program("wl-paste").arg("--no-newline").output().unwrap();
@@ -40,12 +40,10 @@ fn moment() {
 }
 
 #[test]
+#[ignore = "scripts/e2e.sh runs it"]
 fn two_pcs_pair_connect_and_forget_through_their_windows() {
-    alone!();
-    if !has("wl-copy") {
-        eprintln!("SKIPPED: wl-copy isn't installed");
-        return;
-    }
+    let _alone = alone();
+    need(&["wl-copy"]);
     let mode = "output HEADLESS-1 mode 1000x700";
     let mut host = Pc::new("desk", mode);
     let mut viewer = Pc::new("laptop", mode);

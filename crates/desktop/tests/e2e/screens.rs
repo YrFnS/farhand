@@ -10,8 +10,9 @@ use crate::input::Hands;
 use crate::picture::paired;
 
 #[test]
+#[ignore = "scripts/e2e.sh runs it"]
 fn the_other_monitor_can_be_looked_at_and_controlled() {
-    alone!();
+    let _alone = alone();
     let host = "output HEADLESS-1 mode 1280x720";
     let mut session = paired(host, "output HEADLESS-1 mode 1000x700", &|_| {});
     let sway = &session.host.sway;

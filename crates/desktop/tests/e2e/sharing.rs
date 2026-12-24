@@ -4,12 +4,12 @@ use std::fs;
 use std::io::Write;
 use std::process::Stdio;
 
-use farhand_linux::testing::{eventually, has};
+use farhand_linux::testing::eventually;
 
-use crate::alone;
 use crate::notes::Notes;
 use crate::pc::Pc;
 use crate::picture::paired;
+use crate::{alone, need};
 
 fn copy(pc: &Pc, kind: &str, bytes: &[u8]) {
     let mut program = pc
@@ -47,12 +47,10 @@ fn picture(width: u32) -> Vec<u8> {
 }
 
 #[test]
+#[ignore = "scripts/e2e.sh runs it"]
 fn what_is_copied_on_one_is_pasted_on_the_other() {
-    alone!();
-    if !has("wl-copy") {
-        eprintln!("SKIPPED: wl-copy isn't installed");
-        return;
-    }
+    let _alone = alone();
+    need(&["wl-copy"]);
     let mut session = paired("", "", &|_| {});
     session.start();
     session.connect();
@@ -80,8 +78,9 @@ fn what_is_copied_on_one_is_pasted_on_the_other() {
 }
 
 #[test]
+#[ignore = "scripts/e2e.sh runs it"]
 fn files_and_a_folder_arrive_whole() {
-    alone!();
+    let _alone = alone();
     let mut session = paired("", "", &|_| {});
     session.start();
     let (host, viewer) = (&session.host, &session.viewer);

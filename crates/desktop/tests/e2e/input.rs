@@ -84,8 +84,9 @@ pub fn controlled(host: &str, viewer: &str) -> (Session, Window, Hands) {
 }
 
 #[test]
+#[ignore = "scripts/e2e.sh runs it"]
 fn typing_arrives_as_typed() {
-    alone!();
+    let _alone = alone();
     let config = "output HEADLESS-1 mode 1280x720";
     let (_session, mut window, mut hands) = controlled(config, config);
     hands.key(Key::SHIFT_LEFT, true);
@@ -118,8 +119,9 @@ fn typing_arrives_as_typed() {
 }
 
 #[test]
+#[ignore = "scripts/e2e.sh runs it"]
 fn the_mouse_lands_where_it_points() {
-    alone!();
+    let _alone = alone();
     let host = "output HEADLESS-1 mode 1280x720";
     // Bars above and below: the picture is 1000 by 563 and starts at 168.
     let (_session, mut window, mut hands) = controlled(host, "output HEADLESS-1 mode 1000x900");
@@ -197,8 +199,9 @@ fn game_mouse(hands: &mut Hands) {
 
 /// A game wants to know how far the mouse went, not where it is.
 #[test]
+#[ignore = "scripts/e2e.sh runs it"]
 fn the_game_mouse_moves_by_steps_and_lets_go_again() {
-    alone!();
+    let _alone = alone();
     let config = "output HEADLESS-1 mode 1280x720";
     let (_session, mut window, mut hands) = controlled(config, config);
     hands.to(640.0, 360.0);
@@ -216,8 +219,9 @@ fn the_game_mouse_moves_by_steps_and_lets_go_again() {
 
 /// What the window then says has buttons, and they need the pointer.
 #[test]
+#[ignore = "scripts/e2e.sh runs it"]
 fn the_game_mouse_ends_with_the_connection() {
-    alone!();
+    let _alone = alone();
     let config = "output HEADLESS-1 mode 1280x720";
     let (mut session, mut window, mut hands) = controlled(config, config);
     hands.to(640.0, 360.0);
@@ -242,8 +246,9 @@ fn near2(seen: &Seen, x: f64, y: f64) -> bool {
 }
 
 #[test]
+#[ignore = "scripts/e2e.sh runs it"]
 fn nothing_stays_pressed_when_the_viewer_dies() {
-    alone!();
+    let _alone = alone();
     let config = "output HEADLESS-1 mode 1280x720";
     let (mut session, mut window, mut hands) = controlled(config, config);
     hands.to(640.0, 360.0);
