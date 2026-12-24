@@ -4,6 +4,7 @@ use farhand_proto::{EndReason, Rights};
 
 use super::log::eventually;
 use super::setup::{Device, pair};
+use crate::transfers::STREAMS;
 use crate::{Direction, Error, Event, Role, TransferId, TransferState, TransferStatus};
 
 fn file(device: &Device, name: &str, bytes: usize) -> PathBuf {
@@ -201,4 +202,27 @@ fn no_folder_no_files() {
     host.events.wait(|event| {
         matches!(event, Event::Notice(text) if text.contains("folder")).then_some(())
     });
+}
+
+/// The file that waits for a place while the connection goes is sent over a
+/// new one, as those after it are.
+#[test]
+fn a_file_in_line_outlives_the_connection() {
+    let (host, viewer) = pair();
+    let folder = downloads(&host);
+    let (looking, _view) = viewer.look_at(&host);
+    let big = file(&viewer, "big", 60 << 20);
+    let mut paths = vec![big; STREAMS as usize];
+    paths.push(file(&viewer, "small", 10));
+    let ids = viewer.node.send_files(host.id(), paths).unwrap();
+    host.events.wait(|event| {
+        let is = matches!(event, Event::Transfer(status) if status.name == "big");
+        is.then_some(())
+    });
+    drop(looking);
+    assert!(matches!(
+        result(&viewer, ids[ids.len() - 1]),
+        TransferState::Done(_)
+    ));
+    assert!(folder.join("small").exists());
 }

@@ -80,6 +80,16 @@ async fn work(shared: &Arc<Shared>, device: DeviceId, queue: &Arc<Queue>) {
             start(shared, device, &job).failed("Cancelled.");
             continue;
         }
+        // Before the connection, which could be gone by the time that a place
+        // is free.
+        let place = tokio::select! {
+            place = Arc::clone(&places).acquire_owned() => place,
+            () = job.ticket.cancel.cancelled() => {
+                start(shared, device, &job).failed("Cancelled.");
+                continue;
+            }
+        };
+        let Ok(place) = place else { continue };
         let session = tokio::select! {
             session = connection(shared, device, &mut own, last.as_deref()) => session,
             () = job.ticket.cancel.cancelled() => {
@@ -97,9 +107,6 @@ async fn work(shared: &Arc<Shared>, device: DeviceId, queue: &Arc<Queue>) {
                 }
                 continue;
             }
-        };
-        let Ok(place) = Arc::clone(&places).acquire_owned().await else {
-            continue;
         };
         let shared = Arc::clone(shared);
         tokio::spawn(async move {
