@@ -115,6 +115,8 @@ impl Window {
     pub fn wait_for_size(&mut self, size: (u32, u32)) {
         let size = (size.0 as i32, size.1 as i32);
         self.wait("the new size", |desk| desk.size == Some(size));
+        // Sway 1.12 centres a window that is still drawn in its old size.
+        self.fill(0xFF_FF_FF);
     }
 
     pub fn size(&self) -> (i32, i32) {
