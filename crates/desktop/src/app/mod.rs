@@ -217,10 +217,15 @@ pub fn run(instance: Instance, background: bool, demo: bool) -> Result<(), Strin
     }
     APP.set(Some(app));
     let result = slint::run_event_loop_until_quit();
+    let_go();
+    result.map_err(|error| format!("The windows stopped: {error}"))
+}
+
+/// Ends everything, and lets another farhand run.
+pub fn let_go() {
     // Out of its place first: what is dropped may still ask for the app.
     let app = APP.take();
     drop(app);
-    result.map_err(|error| format!("The windows stopped: {error}"))
 }
 
 pub fn quit() {

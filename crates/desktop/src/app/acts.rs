@@ -167,6 +167,8 @@ impl App {
             if let Some(note) = autostart::set(page.start_at_login)? {
                 self.say(note, false);
             }
+            #[cfg(windows)]
+            crate::sys::restart::after_a_fault(page.start_at_login);
         }
         if settings != net.settings() {
             let restart = net

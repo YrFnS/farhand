@@ -87,7 +87,7 @@ fn run(command: Command) -> Result<String, String> {
             None => Err("farhand isn't running. Start it with: farhand --background".into()),
         },
         Command::Open { background, demo } => match Instance::claim()? {
-            Some(instance) => app::run(instance, background, demo).map(|()| String::new()),
+            Some(instance) => open(instance, background, demo).map(|()| String::new()),
             None if background => Ok("farhand runs already.".into()),
             None => control::ask(&Request::Show)?.map_or_else(
                 || Err("Another farhand is starting or closing. Try again.".into()),
@@ -95,6 +95,18 @@ fn run(command: Command) -> Result<String, String> {
             ),
         },
     }
+}
+
+#[cfg(windows)]
+fn open(instance: Instance, background: bool, demo: bool) -> Result<(), String> {
+    sys::restart::after_a_fault(sys::autostart::is_on());
+    sys::restart::guarded(|| app::run(instance, background, demo), app::let_go)
+}
+
+/// Systemd brings it back after a crash.
+#[cfg(target_os = "linux")]
+fn open(instance: Instance, background: bool, demo: bool) -> Result<(), String> {
+    app::run(instance, background, demo)
 }
 
 fn told(answer: Answer) -> Result<String, String> {

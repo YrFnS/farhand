@@ -29,6 +29,9 @@ pub mod notify;
 pub mod notify;
 #[cfg(windows)]
 pub mod owner;
+#[cfg(windows)]
+#[path = "restart_windows.rs"]
+pub mod restart;
 #[cfg(any(windows, test))]
 pub mod shortcut;
 #[cfg(target_os = "linux")]
