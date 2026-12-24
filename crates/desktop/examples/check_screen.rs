@@ -72,6 +72,13 @@ fn typical(times: &mut [Duration]) -> String {
     format!("{:.1} ms ({:.1} to {:.1})", at(50), at(0), at(95))
 }
 
+/// Says what comes next, and gives whoever writes it down a moment. A PC that
+/// freezes then leaves the step that it froze in.
+fn step(what: &str) {
+    println!("    now: {what}");
+    std::thread::sleep(Duration::from_millis(200));
+}
+
 fn measure(
     screen: &Screen,
     open: impl Fn(&CaptureOptions, bool) -> Result<Box<dyn ScreenCapture>> + 'static,
@@ -90,6 +97,7 @@ fn measure(
     };
     let place = Rc::new(Cell::new("nowhere"));
     let noted = Rc::clone(&place);
+    step("the capture and the encoder open");
     let start = Instant::now();
     let mut source = PipelineSource::new(
         &request,
@@ -100,9 +108,14 @@ fn measure(
             }))
         }),
     )?;
+    let opened = start.elapsed();
+    step("the decoder opens");
+    let start = Instant::now();
     let mut decoder = VideoDecoder::new()?;
     decoder.configure(&source.params())?;
-    println!("    started in {} ms", start.elapsed().as_millis());
+    let started = opened + start.elapsed();
+    println!("    started in {} ms", started.as_millis());
+    step("the pointer moves, and pictures are taken, encoded and decoded");
 
     let (mut encoding, mut decoding) = (Vec::new(), Vec::new());
     let (mut bytes, mut held, mut turn) = (0, 0, 1.0_f32);
@@ -143,11 +156,13 @@ fn measure(
 }
 
 fn check() -> Whatever<()> {
+    step("the desktop, the mouse and the keyboard open");
     let desktop = desktop()?;
     #[cfg(target_os = "linux")]
     let (screens, mut input) = (desktop.screens()?, desktop.open_input()?);
     #[cfg(windows)]
     let (screens, mut input) = (desktop.screens(), desktop.open_input());
+    step("the sound opens");
     match desktop.open_sound() {
         Ok(sound) => {
             let mut sound = OpusSource::new(Box::new(sound), 128)?;

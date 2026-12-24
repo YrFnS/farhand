@@ -55,3 +55,16 @@ fn only_a_driver_that_is_too_old_is_named() {
     assert_eq!(said("true"), "");
     assert_eq!(said("echo 'No capable devices found'; return 1"), "");
 }
+
+#[test]
+fn each_line_of_the_check_is_in_its_file_at_once() {
+    let file = std::env::temp_dir().join(format!("farhand-kept-{}", std::process::id()));
+    std::fs::write(&file, "from the last time\n").unwrap();
+    let name = file.display();
+    let steps =
+        format!("{{ say 'now: one'; sleep 0.3; cat '{name}'; say 'now: two'; }} | kept '{name}'");
+    let said = script(Path::new("/nowhere"), "true", &steps);
+    assert_eq!(said, "now: one\nnow: one\nnow: two\n");
+    assert_eq!(std::fs::read_to_string(&file).unwrap(), said);
+    std::fs::remove_file(file).unwrap();
+}

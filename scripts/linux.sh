@@ -4,6 +4,9 @@
 #   scripts/linux.sh              build and install
 #   scripts/linux.sh --check      also try this PC's screen, graphics card and
 #                                 sound, and write what it found into one file
+#   scripts/linux.sh --check-locked
+#                                 the same behind the lock with the screens off,
+#                                 which is how one PC froze. Save your work first
 #   scripts/linux.sh --uninstall  take away what this script put here
 #
 # It installs no packages and never asks for a password. What is missing it
@@ -214,6 +217,30 @@ noted() { # <title> <command>
     if [ $code -ne 0 ]; then say "(ended with code $code)"; fi
 }
 
+# Shows each line, and has it on the disk before the next step starts. The file
+# of a PC that froze then ends with the step that it froze in.
+kept() { # <file>
+    local line
+    : >"$1"
+    while IFS= read -r line; do
+        printf '%s\n' "$line" | tee -a "$1"
+        sync "$1"
+    done
+}
+
+lock_and_darken() {
+    say "This PC locks itself in 5 seconds and turns its screens off. Unlock it after"
+    say "three minutes. If it froze, the last line of this file says in what:"
+    say "  $1"
+    sleep 5
+    loginctl lock-session
+    sleep 3
+    # The first is for a Hyprland with settings in Lua, the second for older ones.
+    [ "$(hyprctl dispatch 'hl.dsp.dpms({ action = "off" })' 2>&1)" = ok ] ||
+        [ "$(hyprctl dispatch dpms off 2>&1)" = ok ] || say "(the screens stayed on)"
+    sleep 3
+}
+
 about() {
     say "farhand on Linux"
     # shellcheck source=/dev/null
@@ -233,11 +260,15 @@ check() {
     say "The next two minutes use the screen, and the pointer moves by itself."
     say "Leave the mouse alone until this says it is done."
     local file=$repo/target/farhand-check-linux.txt
+    if [ "$with_check" = locked ]; then
+        file=$repo/target/farhand-check-locked.txt
+        lock_and_darken "$file"
+    fi
     {
         about
         noted "The screen, as farhand sends it" "$repo/target/release/examples/check_screen"
         noted "Encoders and decoders" "$repo/target/release/examples/check_media"
-    } | tee "$file"
+    } | kept "$file"
     say
     say "Done. Send back this file:"
     say "  $file"
@@ -249,6 +280,7 @@ with_check=no
 case "${1:-}" in
 '') ;;
 --check) with_check=yes ;;
+--check-locked) with_check=locked ;;
 --uninstall)
     uninstall
     exit
@@ -274,7 +306,7 @@ name_firewall
 say
 name_hyprland_lines
 say "Starting with the desktop is a switch in farhand's settings."
-if [ $with_check = yes ]; then
+if [ $with_check != no ]; then
     check
 else
     say "To try this PC's screen, graphics card and sound: scripts/linux.sh --check"

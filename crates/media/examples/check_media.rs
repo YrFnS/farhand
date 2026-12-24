@@ -125,10 +125,14 @@ fn main() {
     if std::env::args().any(|arg| arg == "-v") {
         show_ffmpeg_log();
     }
+    // What comes next is said before it starts. A PC that freezes then leaves
+    // the step that it froze in.
     for (width, height) in [(1920, 1080), (2560, 1440)] {
         println!("{width}x{height}, from main memory");
         let frames: Vec<_> = (0..30).map(|time| desktop(width, height, time)).collect();
         for name in NAMES {
+            println!("  now: {name}");
+            std::thread::sleep(Duration::from_millis(200));
             match measure(name, &frames) {
                 Ok(line) => println!("  {name:11} {line}"),
                 Err(e) => println!("  {name:11} no: {e}"),

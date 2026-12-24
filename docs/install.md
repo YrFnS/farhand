@@ -31,6 +31,9 @@ powershell -ExecutionPolicy Bypass -File scripts\windows.ps1 -Check
 scripts/linux.sh --check
 ```
 
+- `scripts/linux.sh --check-locked` does the same from a locked, dark screen.
+  One PC froze that way once, and the file then ends with the step it froze in.
+  Save your work first.
 - Made for Arch with Hyprland. Send back `target/farhand-check-linux.txt`.
 - It ends with the lines for Hyprland's settings, and with one for the firewall
   if there is one.
