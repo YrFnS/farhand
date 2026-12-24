@@ -1,8 +1,8 @@
 use serde::{Deserialize, Serialize};
 
 use crate::{
-    AudioParams, DeviceInfo, PointerLook, Reach, Rights, Screen, ScreenId, VideoParams,
-    VideoRequest,
+    AudioParams, DeviceInfo, PointerLook, Reach, Rights, Screen, ScreenId, ScreenShape,
+    VideoParams, VideoRequest,
 };
 
 /// The first message on every stream but the control stream, which is the
@@ -54,6 +54,9 @@ pub enum ViewerMessage {
     /// hand is at once. Pictures then come without it. They have it until the
     /// first of these.
     PointerApart(bool),
+    /// Asks for a screen of the viewer's own, for another shape of it, or
+    /// for none any more. The host takes it away when the session ends.
+    OwnScreen(Option<ScreenShape>),
 }
 
 /// Host to viewer, on the control stream.
@@ -94,6 +97,9 @@ pub enum HostMessage {
     /// Only to a viewer that draws the pointer, and only from a system that
     /// says what it looks like.
     Pointer(PointerLook),
+    /// Which of the screens is the viewer's own. The first one, with none,
+    /// comes right after the welcome, and only from a host that can make one.
+    OwnScreen(Option<ScreenId>),
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]

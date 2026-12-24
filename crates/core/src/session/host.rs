@@ -3,7 +3,8 @@
 use std::sync::Arc;
 
 use farhand_proto::{
-    EndReason, FrameError, HostMessage, PROTOCOL, Rights, Screen, StreamKind, ViewerMessage,
+    EndReason, FrameError, HostMessage, PROTOCOL, Rights, Screen, ScreenShape, StreamKind,
+    ViewerMessage,
 };
 use iroh::endpoint::{Connection, RecvStream, SendStream};
 use tokio::sync::mpsc;
@@ -15,6 +16,7 @@ use super::{FAREWELL, Session, begin, finish};
 use crate::audio::AudioThread;
 use crate::input::host::{InputDesk, InputThread, read};
 use crate::line::Line;
+use crate::own_screen::ScreenThread;
 use crate::shared::Shared;
 use crate::video::desk::VideoDesk;
 use crate::video::send::VideoThread;
@@ -142,6 +144,8 @@ struct Host {
     audio_thread: Worker,
     input: Arc<InputDesk>,
     input_thread: Worker,
+    own_screen: Arc<Wanted<Option<ScreenShape>>>,
+    own_screen_thread: Worker,
 }
 
 async fn serve(shared: &Arc<Shared>, session: &Arc<Session>, entered: Entered) -> EndReason {
@@ -155,6 +159,9 @@ async fn serve(shared: &Arc<Shared>, session: &Arc<Session>, entered: Entered) -
         crate::transfers::STREAMS + 1,
     );
     begin(shared, session);
+    if shared.backend.makes_screens() {
+        host.tell(HostMessage::OwnScreen(None)).await;
+    }
 
     let reason = tokio::select! {
         biased;
@@ -213,6 +220,13 @@ impl Host {
             rights: session.rights.subscribe(),
             control: control.clone(),
         };
+        let own_screen = Arc::new(Wanted::new());
+        let own_screen_thread = ScreenThread {
+            desk: Arc::clone(&own_screen),
+            shared: Arc::clone(shared),
+            session: Arc::clone(session),
+            control: control.clone(),
+        };
         Self {
             shared: Arc::clone(shared),
             session: Arc::clone(session),
@@ -223,6 +237,8 @@ impl Host {
             audio_thread: Worker::new("farhand-audio", move || audio_thread.run()),
             input,
             input_thread: Worker::new("farhand-input", move || input_thread.run()),
+            own_screen,
+            own_screen_thread: Worker::new("farhand-screen", move || own_screen_thread.run()),
         }
     }
 
@@ -267,6 +283,10 @@ impl Host {
                     reach::heard(&self.shared, self.session.device, told);
                 }
                 ViewerMessage::PointerApart(apart) => self.video.set_pointer_apart(apart),
+                ViewerMessage::OwnScreen(shape) => {
+                    self.own_screen.set(Some(shape));
+                    self.own_screen_thread.start();
+                }
             }
         }
     }
@@ -291,6 +311,9 @@ impl Host {
                 self.input.release();
             } else if !before.control {
                 self.expect_input();
+            }
+            if !(rights.control && rights.view) {
+                self.own_screen.set(Some(None));
             }
             self.video.wake();
             self.audio.poke();
@@ -340,6 +363,7 @@ impl Host {
         self.input.close();
         self.video.close();
         self.audio.close();
+        self.own_screen.close();
         if self.session.conn.close_reason().is_none() {
             let told = async {
                 self.tell(HostMessage::End(reason)).await;
@@ -351,6 +375,7 @@ impl Host {
         self.input_thread.ended().await;
         self.video_thread.ended().await;
         self.audio_thread.ended().await;
+        self.own_screen_thread.ended().await;
     }
 }
 

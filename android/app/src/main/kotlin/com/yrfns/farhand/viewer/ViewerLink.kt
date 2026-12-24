@@ -14,9 +14,11 @@ import com.yrfns.farhand.core.CoreException
 import com.yrfns.farhand.core.DeviceInfo
 import com.yrfns.farhand.core.EndReason
 import com.yrfns.farhand.core.InputSink
+import com.yrfns.farhand.core.NO_SCREEN
 import com.yrfns.farhand.core.PointerLook
 import com.yrfns.farhand.core.Rights
 import com.yrfns.farhand.core.Screen
+import com.yrfns.farhand.core.ScreenShape
 import com.yrfns.farhand.core.Stats
 import com.yrfns.farhand.core.VideoParams
 import com.yrfns.farhand.core.VideoRequest
@@ -58,6 +60,8 @@ class ViewerLink(
         fun noDecoder()
         fun stats(stats: Stats)
         fun pointerLooks(look: PointerLook)
+        /** Which screen is this phone's own, or null for none. The first says that it could be. */
+        fun ownScreen(screen: Int?)
         fun say(text: String)
         /** What to ask for, without the codecs that failed here. Null until screens are known. */
         fun request(failed: Set<Codec>): VideoRequest?
@@ -180,6 +184,8 @@ class ViewerLink(
     }
 
     fun pointerApart(apart: Boolean) = call { it.setPointerApart(apart) }
+
+    fun ownScreen(shape: ScreenShape?) = call { it.setOwnScreen(shape) }
 
     private fun connect() {
         main.removeCallbacks(connectAgain)
@@ -306,6 +312,7 @@ class ViewerLink(
 
         override fun stats(stats: Stats) = onMain { screen.stats(stats) }
         override fun pointer(look: PointerLook) = onMain { screen.pointerLooks(look) }
+        override fun ownScreen(screen: Int) = onMain { this@ViewerLink.screen.ownScreen(screen.takeIf { it != NO_SCREEN }) }
         override fun refused(reason: String) = onMain { screen.say(reason) }
         override fun ended(reason: EndReason) = onMain { this@ViewerLink.ended(reason) }
     }

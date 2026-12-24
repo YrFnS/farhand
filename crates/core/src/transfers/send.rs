@@ -2,7 +2,7 @@ use std::path::PathBuf;
 use std::sync::Arc;
 use std::time::Duration;
 
-use farhand_proto::{DeviceId, EndReason, PointerLook, StreamKind};
+use farhand_proto::{DeviceId, EndReason, PointerLook, ScreenId, StreamKind};
 use tokio::sync::Semaphore;
 
 use super::report::{OnItsWay, Report};
@@ -254,6 +254,7 @@ impl ViewerEvents for NobodyLooks {
     fn audio_packet(&self, _: &[u8]) {}
     fn audio_stopped(&self, _: &str) {}
     fn pointer(&self, _: PointerLook) {}
+    fn own_screen(&self, _: Option<ScreenId>) {}
     fn stats(&self, _: &crate::Stats) {}
     fn refused(&self, _: &str) {}
     fn ended(&self, _: EndReason) {}

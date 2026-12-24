@@ -3,7 +3,8 @@
 
 use farhand_core::{Event, Events, Stats, ViewerEvents};
 use farhand_proto::{
-    AudioParams, DeviceInfo, EndReason, PacketHeader, PointerLook, Rights, Screen, VideoParams,
+    AudioParams, DeviceInfo, EndReason, PacketHeader, PointerLook, Rights, Screen, ScreenId,
+    VideoParams,
 };
 use jni::Env;
 use jni::objects::{JByteBuffer, JObject};
@@ -161,6 +162,12 @@ impl ViewerEvents for Watcher {
 
     fn pointer(&self, look: PointerLook) {
         self.tell(|env, java| Ok(java.pointer(env, enums::to_java(look))?));
+    }
+
+    fn own_screen(&self, screen: Option<ScreenId>) {
+        // Kotlin's `NO_SCREEN`. A host counts its screens from 0.
+        let screen = screen.map_or(-1, |screen| screen.0.cast_signed());
+        self.tell(|env, java| Ok(java.own_screen(env, screen)?));
     }
 
     fn refused(&self, reason: &str) {

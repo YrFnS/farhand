@@ -13,6 +13,7 @@ use crate::clock::Clock;
 use crate::events::EventSender;
 use crate::guard::Guard;
 use crate::nearby::Nearby;
+use crate::own_screen::OwnScreens;
 use crate::pairing::Offers;
 use crate::session::Sessions;
 use crate::session::approval::Approvals;
@@ -39,6 +40,7 @@ pub(crate) struct Shared {
     pub approvals: Approvals,
     pub sessions: Sessions,
     pub guard: Guard,
+    pub own_screens: OwnScreens,
     pub transfers: Arc<Transfers>,
     pub clipboards: Clipboards,
     pub runtime: Handle,

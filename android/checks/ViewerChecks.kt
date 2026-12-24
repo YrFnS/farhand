@@ -3,11 +3,14 @@ package com.yrfns.farhand.checks.viewer
 import com.yrfns.farhand.core.Codec
 import com.yrfns.farhand.core.EndReason
 import com.yrfns.farhand.core.PointerLook
+import com.yrfns.farhand.core.ScreenShape
 import com.yrfns.farhand.viewer.Backoff
 import com.yrfns.farhand.viewer.DrawnPointer
+import com.yrfns.farhand.viewer.OwnScreen
 import com.yrfns.farhand.viewer.Patience
 import com.yrfns.farhand.viewer.SoundBacklog
 import com.yrfns.farhand.viewer.Spot
+import com.yrfns.farhand.viewer.TextSize
 import com.yrfns.farhand.viewer.ViewTransform
 import com.yrfns.farhand.viewer.codecOrder
 import com.yrfns.farhand.viewer.fitBox
@@ -27,11 +30,77 @@ fun main() {
     backoffChecks()
     videoChecks()
     startChecks()
+    ownScreenChecks()
     soundChecks()
     finish()
 }
 
 private const val SLACK = 0.05f
+
+private fun ownScreenChecks() {
+    val tall = ScreenShape(1080, 2290, 184, 60)
+    /** A phone in someone's hand, connected to a PC that can. */
+    fun connected(asked: MutableList<ScreenShape?>) = OwnScreen(2.75f) { asked += it }.apply {
+        room(1080, 2290)
+        newSession()
+        allowed = true
+        told(null)
+    }
+    check("own screen: asked for once somebody wants it, and again when the phone is turned") {
+        val asked = mutableListOf<ScreenShape?>()
+        val own = connected(asked)
+        holds(own.available && asked.isEmpty(), "nobody wants it yet")
+        own.turn(true)
+        same(listOf<ScreenShape?>(tall), asked)
+        own.told(3)
+        own.room(1080, 2290)
+        own.fps = 60
+        same(1, asked.size, "nothing changed")
+        own.room(2290, 1080)
+        own.text = TextSize.Large
+        same(ScreenShape(2290, 1080, 184, 60), asked[1])
+        same(ScreenShape(2290, 1080, 234, 60), asked[2])
+        own.turn(false)
+        same(listOf(null), asked.drop(3))
+    }
+    check("own screen: one that is wanted comes with each session, and only from those that can") {
+        val asked = mutableListOf<ScreenShape?>()
+        val own = connected(asked)
+        own.turn(true)
+        own.told(3)
+        own.newSession()
+        holds(own.id == null && !own.available, "it went with the session")
+        own.allowed = true
+        same(1, asked.size, "the next one may be a PC that can't")
+        own.told(null)
+        same(listOf<ScreenShape?>(tall, tall), asked)
+    }
+    check("own screen: a no isn't asked about again and again, but the owner may try once more") {
+        val asked = mutableListOf<ScreenShape?>()
+        val own = connected(asked)
+        own.turn(true)
+        own.told(null)
+        same(1, asked.size)
+        own.turn(true)
+        same(2, asked.size)
+        own.told(3)
+        own.turn(true)
+        same(2, asked.size, "it is there")
+    }
+    check("own screen: whoever may only look has none") {
+        val asked = mutableListOf<ScreenShape?>()
+        val own = OwnScreen(2.75f) { asked += it }
+        own.room(1080, 2290)
+        own.turn(true)
+        own.newSession()
+        own.told(null)
+        holds(!own.available && asked.isEmpty(), "it would move every window")
+        own.allowed = true
+        same(listOf<ScreenShape?>(tall), asked)
+        own.allowed = false
+        same(listOf(tall, null), asked)
+    }
+}
 
 private fun pointerChecks() {
     check("pointer: drawn here once this phone has placed it, and gone while a program hides it") {

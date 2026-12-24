@@ -2,6 +2,7 @@ package com.yrfns.farhand.settings
 
 import android.content.Context
 import com.yrfns.farhand.input.TouchMode
+import com.yrfns.farhand.viewer.TextSize
 
 /** What the core doesn't need to know. The core keeps its own settings in its own folder. */
 class AppPrefs(context: Context) {
@@ -52,6 +53,15 @@ class AppPrefs(context: Context) {
     var fitToPhone: Boolean
         get() = file.getBoolean("fit", true)
         set(value) = put { putBoolean("fit", value) }
+
+    /** Ask a PC for a screen in this phone's shape. Off until the owner wants it, as it moves all windows. */
+    var ownScreen: Boolean
+        get() = file.getBoolean("own_screen", false)
+        set(value) = put { putBoolean("own_screen", value) }
+
+    var ownScreenText: TextSize
+        get() = TextSize.entries.firstOrNull { it.name == file.getString("own_screen_text", null) } ?: TextSize.Medium
+        set(value) = put { putString("own_screen_text", value.name) }
 
     var sound: Boolean
         get() = file.getBoolean("sound", true)

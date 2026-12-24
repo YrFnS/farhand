@@ -85,6 +85,11 @@ interface ViewerEvents {
     fun stats(stats: Stats)
     /** After [Viewer.setPointerApart], from a device that can tell. */
     fun pointer(look: PointerLook)
+    /**
+     * Which of the screens is this phone's own, after [Viewer.setOwnScreen]. The first call, with
+     * [NO_SCREEN], says that the other device can make one. One that can't never calls this.
+     */
+    fun ownScreen(screen: Int)
     fun refused(reason: String)
     fun ended(reason: EndReason)
 }

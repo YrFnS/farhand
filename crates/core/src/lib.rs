@@ -26,6 +26,7 @@ mod input;
 mod line;
 mod nearby;
 mod node;
+mod own_screen;
 mod pairing;
 mod reach;
 mod relays;

@@ -79,6 +79,10 @@ class Viewer internal constructor(private val handle: Long) : InputSink {
     fun setAudio(on: Boolean) = viewerSetAudio(handle, on)
     /** Whether this phone draws the pointer, so that pictures come without it. */
     fun setPointerApart(apart: Boolean) = viewerSetPointerApart(handle, apart)
+    /** Asks for a screen in this phone's own shape, or for none any more. */
+    fun setOwnScreen(shape: ScreenShape?) =
+        if (shape == null) viewerDropOwnScreen(handle)
+        else viewerSetOwnScreen(handle, shape.width, shape.height, shape.scale, shape.fps)
 
     override fun pointerTo(screen: Int, x: Float, y: Float) = viewerPointerTo(handle, screen, x, y)
     override fun pointerBy(dx: Float, dy: Float) = viewerPointerBy(handle, dx, dy)

@@ -2,7 +2,7 @@ use std::path::PathBuf;
 
 use farhand_proto::{
     AudioParams, DeviceId, DeviceInfo, EndReason, PacketHeader, Platform, PointerLook, Rights,
-    Screen, VideoParams, WakeTarget,
+    Screen, ScreenId, VideoParams, WakeTarget,
 };
 use serde::{Deserialize, Serialize};
 
@@ -185,6 +185,10 @@ pub trait ViewerEvents: Send + Sync {
     /// What the host's pointer looks like, after `Viewer::set_pointer_apart`.
     /// Never called by a host that can't tell.
     fn pointer(&self, look: PointerLook);
+    /// Which of the screens is this device's own, after
+    /// `Viewer::set_own_screen`. The first call, with none, says that the
+    /// host can make one, and never comes from a host that can't.
+    fn own_screen(&self, screen: Option<ScreenId>);
     /// The host refused something, in words for people.
     fn refused(&self, reason: &str);
     /// The last call. The connection is tried again only by a new

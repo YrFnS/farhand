@@ -36,7 +36,6 @@ import com.yrfns.farhand.node.LocalNetwork
 import com.yrfns.farhand.node.NodeEvent
 import com.yrfns.farhand.node.NodeHolder
 import com.yrfns.farhand.ui.FarhandActivity
-import com.yrfns.farhand.ui.choose
 import com.yrfns.farhand.ui.dp
 import com.yrfns.farhand.ui.label
 
@@ -56,7 +55,7 @@ class ViewerActivity : FarhandActivity(), ViewerLink.Listener {
     private lateinit var veil: Veil
     private lateinit var statsView: TextView
     private var quality: Quality? = null
-    private var screens: List<Screen> = emptyList()
+    private lateinit var remote: RemoteScreens
     private var params: VideoParams? = null
     private var platform: Platform? = null
     /** Chosen by hand for this device, or null for what suits it. */
@@ -79,7 +78,8 @@ class ViewerActivity : FarhandActivity(), ViewerLink.Listener {
     override fun onOpen() {
         val rates = panelRates(display)
         link = ViewerLink(holder, getSystemService(ConnectivityManager::class.java), device, rates, this)
-        stage = Stage(this) { link.surface(it?.surface) }
+        remote = RemoteScreens(this, link, app.prefs) { look(it, again = true) }
+        stage = Stage(this) { link.surface(it?.surface) }.also(remote::follow)
         val sticky = StickyKeys { usage, down -> link.input { key(usage, down) } }
         keyboard = KeyboardInput(this, link, sticky) { keyRow.composing(it) }
         keyRow = KeyRow(this, keyboard) { key -> link.input { system(key) } }.apply { visibility = View.GONE }
@@ -240,22 +240,19 @@ class ViewerActivity : FarhandActivity(), ViewerLink.Listener {
     }
 
     override fun welcome(info: DeviceInfo) {
+        remote.own.newSession()
         keyRow.host(info.platform)
         platform = info.platform
         // A phone or tablet is made for fingers. On a PC they have to stand in for a mouse.
         pointer.mode = chosenMode ?: if (info.platform == Platform.Android) TouchMode.Touch else app.prefs.touchMode
         showMode()
-        if (quality == null) quality = holder.ask { it.settings }?.let(::newQuality)
-    }
-
-    private fun newQuality(settings: com.yrfns.farhand.core.Settings): Quality {
-        val bounds = windowManager.maximumWindowMetrics.bounds
-        val sides = listOf(bounds.width(), bounds.height()).sorted()
-        return Quality(settings, longSide = sides[1], shortSide = sides[0], fastest = panelRates(display).max())
+        if (quality == null) quality = holder.ask { it.settings }?.let { Quality.of(this, it, remote.own) }
     }
 
     override fun rights(rights: Rights) {
         buttons.rights(rights)
+        remote.own.allowed = rights.control
+        buttons.screens(remote.several)
         hands.drawPointer(rights.control && platform != Platform.Android && app.prefs.drawPointer)
     }
 
@@ -263,11 +260,16 @@ class ViewerActivity : FarhandActivity(), ViewerLink.Listener {
 
     override fun screens(screens: List<Screen>) {
         val old = hands.screen
-        this.screens = screens
+        remote.all = screens
         val now = screens.firstOrNull { it.id == old?.id } ?: screens.firstOrNull { it.primary } ?: screens.firstOrNull()
-        buttons.screens(screens.size)
+        buttons.screens(remote.several)
         hands.screen = now
         if (now == null) trouble(getString(R.string.no_screens)) else look(now, again = now != old)
+    }
+
+    override fun ownScreen(screen: Int?) {
+        remote.own(screen, hands.screen)
+        buttons.screens(remote.several)
     }
 
     private fun look(screen: Screen, again: Boolean) {
@@ -321,14 +323,10 @@ class ViewerActivity : FarhandActivity(), ViewerLink.Listener {
 
         override fun keyboard() = if (keyboard.writing) stopWriting() else startWriting()
 
-        override fun screens() = choose(
-            getString(R.string.screens),
-            this@ViewerActivity.screens.map { it to getString(R.string.screen_name, it.name, it.width, it.height) },
-            hands.screen,
-        ) { look(it, again = true) }
+        override fun screens() = remote.choose(hands.screen, ::notice)
 
         override fun quality() {
-            quality?.choose(this@ViewerActivity, app.prefs.fitToPhone, { app.prefs.fitToPhone = it }, link::showAnew)
+            quality?.choose(this@ViewerActivity, app.prefs, remote.own, link::showAnew)
         }
 
         override fun sound() {
@@ -351,9 +349,7 @@ class ViewerActivity : FarhandActivity(), ViewerLink.Listener {
     }
 
     private fun switchScreen(step: Int) {
-        if (screens.size < 2) return
-        val at = screens.indexOfFirst { it.id == hands.screen?.id }
-        val next = screens[(at + step).mod(screens.size)]
+        val next = remote.beside(hands.screen, step) ?: return
         look(next, again = true)
         notice(next.name)
     }

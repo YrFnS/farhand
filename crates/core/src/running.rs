@@ -13,6 +13,7 @@ use crate::clock::Clock;
 use crate::events::EventThread;
 use crate::guard::Guard;
 use crate::nearby::Nearby;
+use crate::own_screen::OwnScreens;
 use crate::pairing::Offers;
 use crate::session::Sessions;
 use crate::session::approval::Approvals;
@@ -78,6 +79,7 @@ impl Running {
             approvals: Approvals::default(),
             sessions: Sessions::default(),
             guard: Guard::default(),
+            own_screens: OwnScreens::default(),
             transfers: Arc::new(Transfers::default()),
             clipboards: Clipboards::new(),
             runtime: runtime.handle().clone(),

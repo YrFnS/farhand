@@ -8,8 +8,8 @@ use farhand_platform::{
     OnClipboard, Result, VideoSource,
 };
 use farhand_proto::{
-    AudioParams, ClipboardContent, Codec, InputEvent, PointerLook, Screen, ScreenId, VideoParams,
-    VideoRequest, WakeTarget,
+    AudioParams, ClipboardContent, Codec, InputEvent, PointerLook, Screen, ScreenId, ScreenShape,
+    VideoParams, VideoRequest, WakeTarget,
 };
 
 use super::log::Log;
@@ -32,6 +32,8 @@ pub(super) enum Done {
     AudioOpened,
     AudioClosed,
     ClipboardSet(ClipboardContent),
+    ScreenShaped(ScreenShape),
+    ScreenRemoved,
 }
 
 pub(super) struct FakeSystem {
@@ -43,6 +45,7 @@ pub(super) struct FakeSystem {
     pub early_input: AtomicBool,
     pub wake: Mutex<Vec<WakeTarget>>,
     pub look: Mutex<Option<PointerLook>>,
+    pub makes_screens: AtomicBool,
 }
 
 /// The knobs of the made-up camera.
@@ -81,6 +84,7 @@ impl FakeSystem {
             early_input: AtomicBool::new(false),
             wake: Mutex::new(Vec::new()),
             look: Mutex::new(None),
+            makes_screens: AtomicBool::new(false),
             log,
         }
     }
@@ -124,6 +128,27 @@ impl HostBackend for FakeSystem {
             key: true,
             width: self.video.width.load(Ordering::Relaxed),
         }))
+    }
+
+    fn makes_screens(&self) -> bool {
+        self.makes_screens.load(Ordering::Relaxed)
+    }
+
+    /// It is the second one. One that is too narrow fails.
+    fn shape_screen(&self, shape: &ScreenShape) -> Result<ScreenId> {
+        self.log.push(Done::ScreenShaped(*shape));
+        let narrow = shape.width == 320;
+        let others = u32::from(!narrow);
+        self.video.others.store(others, Ordering::Relaxed);
+        if narrow {
+            return Err(Error::Failed("It is too narrow.".into()));
+        }
+        Ok(ScreenId(1))
+    }
+
+    fn remove_screen(&self) {
+        self.video.others.store(0, Ordering::Relaxed);
+        self.log.push(Done::ScreenRemoved);
     }
 
     fn opens_input_early(&self) -> bool {

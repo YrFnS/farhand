@@ -7,7 +7,7 @@
 use std::sync::Arc;
 
 use farhand_core::Viewer;
-use farhand_proto::{InputEvent, Key, VideoRequest};
+use farhand_proto::{InputEvent, Key, ScreenShape, VideoRequest};
 use jni::objects::{JClass, JObject, JString};
 use jni::refs::LoaderContext;
 use jni::sys::{jboolean, jfloat, jint, jlong};
@@ -44,6 +44,14 @@ bind_java_type! {
         static fn viewer_shown(viewer: jlong, seq: jlong),
         static fn viewer_set_audio(viewer: jlong, on: jboolean),
         static fn viewer_set_pointer_apart(viewer: jlong, apart: jboolean),
+        static fn viewer_set_own_screen(
+            viewer: jlong,
+            width: jint,
+            height: jint,
+            scale: jint,
+            fps: jint,
+        ),
+        static fn viewer_drop_own_screen(viewer: jlong),
         static fn viewer_pointer_to(viewer: jlong, screen: jint, x: jfloat, y: jfloat),
         static fn viewer_pointer_by(viewer: jlong, dx: jfloat, dy: jfloat),
         static fn viewer_button(viewer: jlong, button: jint, down: jboolean),
@@ -135,6 +143,37 @@ impl ViewerCallsNativeInterface for ViewerCallsAPI {
         apart: jboolean,
     ) -> Result<()> {
         viewer(handle)?.set_pointer_apart(apart);
+        Ok(())
+    }
+
+    /// The host has the last word on every number, so odd ones only have to
+    /// survive the way there.
+    fn viewer_set_own_screen<'local>(
+        _env: &mut Env<'local>,
+        _class: JClass<'local>,
+        handle: jlong,
+        width: jint,
+        height: jint,
+        scale: jint,
+        fps: jint,
+    ) -> Result<()> {
+        let side = |side: jint| u32::try_from(side).unwrap_or(0);
+        let small = |number: jint| u16::try_from(number).unwrap_or(0);
+        viewer(handle)?.set_own_screen(Some(ScreenShape {
+            width: side(width),
+            height: side(height),
+            scale: small(scale),
+            fps: small(fps),
+        }));
+        Ok(())
+    }
+
+    fn viewer_drop_own_screen<'local>(
+        _env: &mut Env<'local>,
+        _class: JClass<'local>,
+        handle: jlong,
+    ) -> Result<()> {
+        viewer(handle)?.set_own_screen(None);
         Ok(())
     }
 

@@ -3,7 +3,7 @@
 use farhand_android::error::{Error, Result};
 use farhand_android::events::{AppEvents, Watcher};
 use farhand_core::{ApprovalId, Event, Events, SessionId, TransferState, ViewerEvents};
-use farhand_proto::{EndReason, PacketHeader, PointerLook};
+use farhand_proto::{EndReason, PacketHeader, PointerLook, ScreenId};
 use jni::Env;
 use jni::objects::JObject;
 
@@ -53,6 +53,8 @@ pub fn viewer(env: &mut Env<'_>, events: &JObject<'_>) -> Result<()> {
         events.audio_stopped("muted");
         events.stats(&samples::stats());
         events.pointer(PointerLook::Help);
+        events.own_screen(None);
+        events.own_screen(Some(ScreenId(2)));
         events.refused("not allowed");
         events.ended(EndReason::Version);
     })

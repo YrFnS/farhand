@@ -7,7 +7,8 @@ use std::sync::{Arc, Mutex, OnceLock, PoisonError, Weak};
 use farhand_core::{Stats, ViewerEvents};
 use farhand_platform::Frame;
 use farhand_proto::{
-    AudioParams, DeviceInfo, EndReason, PacketHeader, PointerLook, Rights, Screen, VideoParams,
+    AudioParams, DeviceInfo, EndReason, PacketHeader, PointerLook, Rights, Screen, ScreenId,
+    VideoParams,
 };
 
 use super::decode::{Feed, Sink};
@@ -176,6 +177,9 @@ impl ViewerEvents for Link {
     fn pointer(&self, look: PointerLook) {
         send(self.id, News::Pointer(look));
     }
+
+    /// A PC's window takes any shape, so it doesn't ask for one.
+    fn own_screen(&self, _screen: Option<ScreenId>) {}
 
     fn refused(&self, reason: &str) {
         send(self.id, News::Say(reason.to_owned()));

@@ -120,3 +120,16 @@ pub struct Screen {
     pub height: u32,
     pub primary: bool,
 }
+
+/// A screen that a viewer would like to have to itself on the host, in its
+/// own shape. The host makes the nearest it can.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+pub struct ScreenShape {
+    /// In pixels.
+    pub width: u32,
+    pub height: u32,
+    /// How large things are on it, in percent. 200 makes text twice as large
+    /// as on a screen without scaling.
+    pub scale: u16,
+    pub fps: u16,
+}

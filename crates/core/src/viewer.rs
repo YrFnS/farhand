@@ -2,7 +2,7 @@
 
 use std::sync::Arc;
 
-use farhand_proto::{InputEvent, VideoRequest, ViewerMessage};
+use farhand_proto::{InputEvent, ScreenShape, VideoRequest, ViewerMessage};
 
 use crate::session::handle::ViewerHandle;
 use crate::{Result, SessionId};
@@ -43,6 +43,12 @@ impl Viewer {
     /// Whether this device draws the pointer, so that pictures lack it.
     pub fn set_pointer_apart(&self, apart: bool) {
         let _ = self.handle.tell(ViewerMessage::PointerApart(apart));
+    }
+
+    /// Asks for a screen in this device's own shape, or for none any more.
+    /// [`crate::ViewerEvents::own_screen`] tells what came of it.
+    pub fn set_own_screen(&self, shape: Option<ScreenShape>) {
+        let _ = self.handle.tell(ViewerMessage::OwnScreen(shape));
     }
 
     /// Never waits. Moves that pile up are joined into the last one.

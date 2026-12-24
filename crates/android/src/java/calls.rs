@@ -118,6 +118,7 @@ bind_java_type! {
         fn audio_stopped(reason: JString),
         fn stats(stats: com.yrfns.farhand.core.Stats),
         fn pointer(look: com.yrfns.farhand.core.PointerLook),
+        fn own_screen(screen: jint),
         fn refused(reason: JString),
         fn ended(reason: com.yrfns.farhand.core.EndReason),
     },

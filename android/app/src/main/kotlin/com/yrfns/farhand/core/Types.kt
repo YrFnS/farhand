@@ -29,6 +29,12 @@ data class Screen(
     val primary: Boolean,
 )
 
+/** No screen of this phone's own, in [ViewerEvents.ownScreen]. */
+const val NO_SCREEN = -1
+
+/** A screen to have over there, in pixels. A `scale` of 200 makes text twice as large. */
+data class ScreenShape(val width: Int, val height: Int, val scale: Int, val fps: Int)
+
 data class PairedDevice(
     /** 64 hexadecimal digits. */
     val id: String,

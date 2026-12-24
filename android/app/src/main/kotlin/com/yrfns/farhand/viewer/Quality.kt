@@ -5,6 +5,7 @@ import com.yrfns.farhand.core.Codec
 import com.yrfns.farhand.core.Screen
 import com.yrfns.farhand.core.Settings
 import com.yrfns.farhand.core.VideoRequest
+import com.yrfns.farhand.settings.AppPrefs
 import com.yrfns.farhand.settings.SettingsActivity
 import com.yrfns.farhand.ui.FarhandActivity
 import com.yrfns.farhand.ui.choose
@@ -18,6 +19,9 @@ class Quality(settings: Settings, private val longSide: Int, private val shortSi
     var maxFps = settings.maxFps
     var maxKbps = settings.maxKbps
 
+    /** More than the phone's own screen shows would only be work. */
+    val fps get() = min(maxFps, ceil(fastest).toInt())
+
     fun request(screen: Screen, fit: Boolean, failed: Set<Codec>): VideoRequest {
         val (width, height) = if (fit) fitBox(longSide, shortSide, screen.width, screen.height) else 0 to 0
         val (seenWidth, seenHeight) = fitted(screen.width, screen.height, width, height)
@@ -27,25 +31,31 @@ class Quality(settings: Settings, private val longSide: Int, private val shortSi
             codecs = (codecs - failed).ifEmpty { Codec.entries - failed },
             fitWidth = width,
             fitHeight = height,
-            // More than the phone's own screen shows would only be work.
-            maxFps = min(maxFps, ceil(fastest).toInt()),
+            maxFps = fps,
             maxKbps = maxKbps,
         )
     }
 
-    fun choose(activity: FarhandActivity, fit: Boolean, setFit: (Boolean) -> Unit, changed: () -> Unit) {
+    fun choose(activity: FarhandActivity, prefs: AppPrefs, own: OwnScreen, changed: () -> Unit) {
         fun text(id: Int, vararg with: Any) = activity.getString(id, *with)
-        val size = text(if (fit) R.string.size_fit else R.string.size_full)
+        val size = text(if (prefs.fitToPhone) R.string.size_fit else R.string.size_full)
         val menu = listOf(
             0 to "${text(R.string.max_fps)}: ${text(R.string.frames, maxFps)}",
             1 to "${text(R.string.max_rate)}: ${maxKbps / 1_000} ${text(R.string.mbps)}",
             2 to "${text(R.string.size)}: $size",
+        ) + listOfNotNull(
+            (3 to "${text(R.string.own_screen_text)}: ${text(textName(own.text))}").takeIf { own.available },
         )
         activity.choose(text(R.string.quality), menu, null) { row ->
             when (row) {
                 0 -> activity.choose(text(R.string.max_fps), SettingsActivity.FRAME_RATES.map { it to text(R.string.frames, it) }, maxFps) {
                     maxFps = it
+                    own.fps = fps
                     changed()
+                }
+                3 -> activity.choose(text(R.string.own_screen_text), TextSize.entries.map { it to text(textName(it)) }, own.text) {
+                    prefs.ownScreenText = it
+                    own.text = it
                 }
                 1 -> activity.choose(text(R.string.max_rate), RATES.map { it * 1_000 to "$it ${text(R.string.mbps)}" }, maxKbps) {
                     maxKbps = it
@@ -54,18 +64,33 @@ class Quality(settings: Settings, private val longSide: Int, private val shortSi
                 else -> activity.choose(
                     text(R.string.size),
                     listOf(true to text(R.string.size_fit), false to text(R.string.size_full)),
-                    fit,
+                    prefs.fitToPhone,
                 ) {
-                    setFit(it)
+                    prefs.fitToPhone = it
                     changed()
                 }
             }
         }
     }
 
-    private companion object {
-        val RATES = listOf(2, 5, 10, 20, 30, 50, 80, 120)
+    companion object {
+        private val RATES = listOf(2, 5, 10, 20, 30, 50, 80, 120)
+
+        /** For the phone's whole screen, whichever way it is held. */
+        fun of(activity: FarhandActivity, settings: Settings, own: OwnScreen): Quality {
+            val bounds = activity.windowManager.maximumWindowMetrics.bounds
+            val sides = listOf(bounds.width(), bounds.height()).sorted()
+            val quality = Quality(settings, longSide = sides[1], shortSide = sides[0], fastest = panelRates(activity.display).max())
+            own.fps = quality.fps
+            return quality
+        }
     }
+}
+
+private fun textName(size: TextSize) = when (size) {
+    TextSize.Small -> R.string.text_small
+    TextSize.Medium -> R.string.text_medium
+    TextSize.Large -> R.string.text_large
 }
 
 /** The phone's screen held the way that shows the most of a picture of this shape. */

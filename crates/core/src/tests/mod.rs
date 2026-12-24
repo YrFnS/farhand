@@ -13,6 +13,7 @@ mod hostile;
 mod input;
 mod log;
 mod network;
+mod own_screen;
 mod pairing;
 mod pointer;
 mod raw;

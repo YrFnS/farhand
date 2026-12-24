@@ -51,6 +51,8 @@ internal fun events() {
         listOf("audioStopped", "muted"),
         listOf("stats", STATS),
         listOf("pointer", PointerLook.Help),
+        listOf("ownScreen", NO_SCREEN),
+        listOf("ownScreen", 2),
         listOf("refused", "not allowed"),
         listOf("ended", EndReason.Version),
     )
@@ -63,7 +65,7 @@ internal fun throwingListeners() {
     same(11, node, "each event comes although the one before it threw")
     var viewer = 0
     viewerEvents(listener { _, _ -> viewer++; throw OutOfMemoryError("not really") })
-    same(14, viewer)
+    same(16, viewer)
 }
 
 internal fun threads() {

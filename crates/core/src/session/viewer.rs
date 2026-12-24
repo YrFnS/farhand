@@ -143,7 +143,8 @@ impl Viewer {
                 | HostMessage::Pong { .. }
                 | HostMessage::Refused { .. }
                 | HostMessage::Reach(_)
-                | HostMessage::Pointer(_),
+                | HostMessage::Pointer(_)
+                | HostMessage::OwnScreen(_),
             )
             | Err(FrameError::TooLarge(_) | FrameError::Malformed(_)) => Err(EndReason::Failed),
         }
@@ -229,6 +230,7 @@ impl Viewer {
                     continue;
                 }
                 HostMessage::Pointer(look) => Call::Pointer(look),
+                HostMessage::OwnScreen(screen) => Call::OwnScreen(screen),
                 HostMessage::Refused { reason } => Call::Refused(heard::words(&reason)),
                 HostMessage::End(reason) => return reason,
                 HostMessage::Reach(told) => {

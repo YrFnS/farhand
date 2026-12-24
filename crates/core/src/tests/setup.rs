@@ -167,6 +167,7 @@ pub(super) enum Seen {
     AudioStopped(String),
     Stats(Stats),
     Pointer(PointerLook),
+    OwnScreen(Option<ScreenId>),
     Refused(String),
     Ended(EndReason),
 }
@@ -257,6 +258,10 @@ impl ViewerEvents for View {
 
     fn pointer(&self, look: PointerLook) {
         self.log.push(Seen::Pointer(look));
+    }
+
+    fn own_screen(&self, screen: Option<ScreenId>) {
+        self.log.push(Seen::OwnScreen(screen));
     }
 
     fn refused(&self, reason: &str) {

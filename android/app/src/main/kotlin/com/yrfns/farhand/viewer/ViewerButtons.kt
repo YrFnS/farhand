@@ -30,7 +30,7 @@ class ViewerButtons(toolbar: Toolbar, private val actions: Actions) {
         toolbar.add(R.drawable.ic_quality, R.string.quality, actions::quality)
         toolbar.add(R.drawable.ic_stats, R.string.stats, actions::stats)
         toolbar.add(R.drawable.ic_close, R.string.disconnect, actions::disconnect)
-        screens(0)
+        screens(false)
     }
 
     fun rights(rights: Rights) {
@@ -40,7 +40,7 @@ class ViewerButtons(toolbar: Toolbar, private val actions: Actions) {
         files.view.show(rights.files)
     }
 
-    fun screens(count: Int) = screens.view.show(count > 1)
+    fun screens(show: Boolean) = screens.view.show(show)
 
     fun mode(name: String) {
         mode.name.text = name

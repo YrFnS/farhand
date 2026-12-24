@@ -1,7 +1,9 @@
 use std::sync::Arc;
 use std::time::Duration;
 
-use farhand_proto::{PointerLook, Screen, ScreenId, VideoParams, VideoRequest, WakeTarget};
+use farhand_proto::{
+    PointerLook, Screen, ScreenId, ScreenShape, VideoParams, VideoRequest, WakeTarget,
+};
 
 use crate::{AudioSource, Clipboard, EncodedPicture, Error, Frame, InputSink, Result};
 
@@ -18,6 +20,25 @@ pub trait HostBackend: Send + Sync {
             "this device can't share its screen".into(),
         ))
     }
+
+    /// Whether `shape_screen` has a chance here.
+    fn makes_screens(&self) -> bool {
+        false
+    }
+
+    /// Adds a screen in this shape for the one who looks, and brings the
+    /// person's windows there. There is one at most, and another call gives
+    /// it another shape. After an error there is none any more.
+    ///
+    /// It has to go also when this program crashes.
+    fn shape_screen(&self, _shape: &ScreenShape) -> Result<ScreenId> {
+        Err(Error::Unsupported(
+            "this device can't add a screen for you. A PC with Hyprland can".into(),
+        ))
+    }
+
+    /// Takes the added screen away, and puts everything back.
+    fn remove_screen(&self) {}
 
     /// Called on the thread that will feed it.
     fn open_input(&self) -> Result<Box<dyn InputSink>> {

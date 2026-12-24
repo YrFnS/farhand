@@ -270,6 +270,12 @@
     <string name="keyboard">Keyboard</string>
     <string name="screens">Screens</string>
     <string name="screen_name">%1$s, %2$d × %3$d</string>
+    <string name="own_screen">In this phone\'s shape</string>
+    <string name="own_screen_help">All its windows come to this phone now. They go back when you pick another screen or disconnect.</string>
+    <string name="own_screen_text">Text on a screen in this phone\'s shape</string>
+    <string name="text_small">Small</string>
+    <string name="text_medium">Medium</string>
+    <string name="text_large">Large</string>
     <string name="quality">Quality</string>
     <string name="size">Size</string>
     <string name="size_fit">As this phone shows it</string>
