@@ -36,13 +36,19 @@ fn off_means_that_nothing_outside_is_set_up() {
 #[test]
 fn knocking_without_end_is_ignored() {
     let host = Device::new("host");
-    let caller = Caller::new([7; 32], &host);
+    let caller = Caller::at_one_address([7; 32], &host);
     let mut refused = 0;
     let ignored = caller.block_on(async {
         for _ in 0..20 {
             let call = caller.try_call(farhand_proto::ALPN_SESSION);
+            // Shorter than a second, after which it is sent again, and by then
+            // one of the earlier calls is forgiven.
             let Ok(Some(conn)) = tokio::time::timeout(Duration::from_millis(700), call).await
             else {
+                if refused < 5 {
+                    // Too early to be ignored: this machine is only slow.
+                    continue;
+                }
                 return true;
             };
             let error = conn.closed().await;

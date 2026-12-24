@@ -57,6 +57,15 @@ impl Caller {
         }
     }
 
+    /// One that knows a single address of the host. The host counts wrong
+    /// calls for each address that they come from.
+    pub(super) fn at_one_address(key: [u8; 32], host: &Device) -> Self {
+        let mut caller = Self::new(key, host);
+        let one = [addresses(host)[0]];
+        caller.host = endpoint::address(host.id(), one, &crate::RelayMode::Off, &[]).unwrap();
+        caller
+    }
+
     /// One that the host has on its list.
     pub(super) fn paired(host: &Device) -> Self {
         let caller = Self::new([42; 32], host);
