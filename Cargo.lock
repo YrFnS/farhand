@@ -1976,6 +1976,7 @@ dependencies = [
  "farhand-platform",
  "farhand-proto",
  "ffmpeg-sys-next",
+ "libloading",
  "windows 0.101.0",
 ]
 

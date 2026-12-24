@@ -39,6 +39,8 @@ mod decoder;
 mod drm;
 mod encoder;
 mod ff;
+#[cfg(target_os = "linux")]
+mod filters;
 mod fit;
 mod hardware;
 mod order;

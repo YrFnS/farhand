@@ -47,6 +47,8 @@ if-addrs = "0.15"
 iroh = { version = "1.7", default-features = false, features = ["portmapper", "tls-ring-ml-kem"] }
 # iroh's own relay server, for tests against a real one.
 iroh-relay = { version = "1.7", default-features = false, features = ["server", "test-utils"] }
+# Linux: a library that is loaded when it is needed. The version Slint has.
+libloading = "0.8"
 # Kotlin and Rust calling each other. 0.22 checks exceptions and frames itself.
 jni = "0.22"
 # Finds devices on the home network. It speaks standard mDNS on every

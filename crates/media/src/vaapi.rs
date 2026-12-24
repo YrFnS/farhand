@@ -12,6 +12,7 @@ use ffmpeg_sys_next as ff;
 use crate::convert::Memory;
 use crate::drm;
 use crate::ff::{AvFrame, BufferRef, check, non_null, set_option};
+use crate::filters::{Filters, filters};
 use crate::hardware::{self, Kind};
 
 /// The last picture, the next one and what the encoder still holds, twice.
@@ -68,20 +69,23 @@ impl Upload {
 /// A DMA-BUF to a VAAPI surface: `hwmap`, then `scale_vaapi`.
 pub(crate) struct Import {
     /// Holds the two filters below.
-    _graph: Graph,
+    graph: Graph,
     source: NonNull<ff::AVFilterContext>,
     sink: NonNull<ff::AVFilterContext>,
     captured: BufferRef,
     frames: BufferRef,
 }
 
-struct Graph(NonNull<ff::AVFilterGraph>);
+struct Graph {
+    filters: &'static Filters,
+    raw: NonNull<ff::AVFilterGraph>,
+}
 
 impl Drop for Graph {
     fn drop(&mut self) {
-        let mut graph = self.0.as_ptr();
+        let mut graph = self.raw.as_ptr();
         // SAFETY: owned by this wrapper and freed once.
-        unsafe { ff::avfilter_graph_free(&mut graph) };
+        unsafe { (self.filters.avfilter_graph_free)(&mut graph) };
     }
 }
 
@@ -101,11 +105,11 @@ impl Import {
             count: 0,
         };
         let captured = hardware::frames(&device, &kind, |_| ())?;
+        let filters = filters()?;
         // SAFETY: allocates an empty graph.
-        let graph = Graph(non_null(
-            unsafe { ff::avfilter_graph_alloc() },
-            "make a filter graph",
-        )?);
+        let raw = unsafe { (filters.avfilter_graph_alloc)() };
+        let raw = non_null(raw, "make a filter graph")?;
+        let graph = Graph { filters, raw };
         let source = source(&graph, &kind, &captured)?;
         // hwmap opens VAAPI on the card that the captured frames are on.
         let map = filter(&graph, c"hwmap", "derive_device=vaapi:mode=read")?;
@@ -117,22 +121,22 @@ impl Import {
         let sink = filter(&graph, c"buffersink", "")?;
         for (from, to) in [(source, map), (map, scale), (scale, sink)] {
             // SAFETY: both filters are in the graph and have one pad each way.
-            let code = unsafe { ff::avfilter_link(from.as_ptr(), 0, to.as_ptr(), 0) };
+            let code = unsafe { (filters.avfilter_link)(from.as_ptr(), 0, to.as_ptr(), 0) };
             check(code, "join the filters")?;
         }
         // SAFETY: the graph is complete. After it is configured the sink has
         // a pool of its own, which gets a reference of ours here.
         let frames = unsafe {
             check(
-                ff::avfilter_graph_config(graph.0.as_ptr(), std::ptr::null_mut()),
+                (filters.avfilter_graph_config)(graph.raw.as_ptr(), std::ptr::null_mut()),
                 "import the screen's picture on the graphics card",
             )?;
-            let pool = ff::av_buffersink_get_hw_frames_ctx(sink.as_ptr());
+            let pool = (filters.av_buffersink_get_hw_frames_ctx)(sink.as_ptr());
             let pool = non_null(pool, "find the graphics card's pictures")?;
             BufferRef::own(ff::av_buffer_ref(pool.as_ptr()), "keep the pictures")?
         };
         Ok(Self {
-            _graph: graph,
+            graph,
             source,
             sink,
             captured,
@@ -148,15 +152,16 @@ impl Import {
         };
         let picture = drm::frame(buffer, frame.width, frame.height, &self.captured)?;
         let surface = AvFrame::new()?;
+        let filters = self.graph.filters;
         // SAFETY: source and sink live in the graph, which `self` keeps. The
         // source takes the picture's references over.
         unsafe {
             check(
-                ff::av_buffersrc_add_frame(self.source.as_ptr(), picture.as_ptr()),
+                (filters.av_buffersrc_add_frame)(self.source.as_ptr(), picture.as_ptr()),
                 "import the screen's picture",
             )?;
             check(
-                ff::av_buffersink_get_frame(self.sink.as_ptr(), surface.as_ptr()),
+                (filters.av_buffersink_get_frame)(self.sink.as_ptr(), surface.as_ptr()),
                 "scale the screen's picture",
             )?;
         }
@@ -168,9 +173,9 @@ impl Import {
     }
 }
 
-fn find(name: &CStr) -> Result<NonNull<ff::AVFilter>> {
+fn find(filters: &Filters, name: &CStr) -> Result<NonNull<ff::AVFilter>> {
     // SAFETY: the name is a string.
-    let filter = unsafe { ff::avfilter_get_by_name(name.as_ptr()) };
+    let filter = unsafe { (filters.avfilter_get_by_name)(name.as_ptr()) };
     non_null(
         filter.cast_mut(),
         &format!("find FFmpeg's {} filter", name.to_string_lossy()),
@@ -180,17 +185,18 @@ fn find(name: &CStr) -> Result<NonNull<ff::AVFilter>> {
 fn filter(graph: &Graph, name: &CStr, options: &str) -> Result<NonNull<ff::AVFilterContext>> {
     let doing = format!("set up FFmpeg's {} filter", name.to_string_lossy());
     let options = CString::new(options).map_err(|_| Error::Failed(format!("couldn't {doing}")))?;
+    let filters = graph.filters;
     let mut context = std::ptr::null_mut();
     // SAFETY: all pointers are valid and the strings outlive the call. The
     // graph owns the new filter.
     let code = unsafe {
-        ff::avfilter_graph_create_filter(
+        (filters.avfilter_graph_create_filter)(
             &mut context,
-            find(name)?.as_ptr(),
+            find(filters, name)?.as_ptr(),
             name.as_ptr(),
             options.as_ptr(),
             std::ptr::null_mut(),
-            graph.0.as_ptr(),
+            graph.raw.as_ptr(),
         )
     };
     check(code, &doing)?;
@@ -201,17 +207,18 @@ fn filter(graph: &Graph, name: &CStr, options: &str) -> Result<NonNull<ff::AVFil
 /// so it can't be made in one step as the others are.
 fn source(graph: &Graph, kind: &Kind, frames: &BufferRef) -> Result<NonNull<ff::AVFilterContext>> {
     const DOING: &str = "set up FFmpeg's buffer filter";
+    let filters = graph.filters;
     // SAFETY: the graph owns the filter. The parameters are ours, get valid
     // values, are only read by the call that takes them, and are freed after
     // it. `priv_` of this filter starts with its `AVClass`.
     unsafe {
-        let source = ff::avfilter_graph_alloc_filter(
-            graph.0.as_ptr(),
-            find(c"buffer")?.as_ptr(),
+        let source = (filters.avfilter_graph_alloc_filter)(
+            graph.raw.as_ptr(),
+            find(filters, c"buffer")?.as_ptr(),
             c"buffer".as_ptr(),
         );
         let source = non_null(source, DOING)?;
-        let parameters = non_null(ff::av_buffersrc_parameters_alloc(), DOING)?;
+        let parameters = non_null((filters.av_buffersrc_parameters_alloc)(), DOING)?;
         let raw = parameters.as_ptr();
         (*raw).format = kind.format as c_int;
         (*raw).width = kind.width as c_int;
@@ -219,7 +226,7 @@ fn source(graph: &Graph, kind: &Kind, frames: &BufferRef) -> Result<NonNull<ff::
         (*raw).time_base = ff::AVRational { num: 1, den: 60 };
         // The call makes a reference of its own.
         (*raw).hw_frames_ctx = frames.as_ptr();
-        let code = ff::av_buffersrc_parameters_set(source.as_ptr(), raw);
+        let code = (filters.av_buffersrc_parameters_set)(source.as_ptr(), raw);
         ff::av_free(raw.cast());
         check(code, DOING)?;
         // From FFmpeg 7 on the filter wants to know this beforehand. Before,
@@ -227,7 +234,7 @@ fn source(graph: &Graph, kind: &Kind, frames: &BufferRef) -> Result<NonNull<ff::
         set_option((*source.as_ptr()).priv_, "colorspace", "gbr");
         set_option((*source.as_ptr()).priv_, "range", "pc");
         check(
-            ff::avfilter_init_str(source.as_ptr(), std::ptr::null()),
+            (filters.avfilter_init_str)(source.as_ptr(), std::ptr::null()),
             DOING,
         )?;
         Ok(source)

@@ -15,6 +15,7 @@ ffmpeg-sys-next.workspace = true
 
 [target.'cfg(target_os = "linux")'.dependencies]
 ffmpeg-sys-next = { workspace = true, features = ["avfilter"] }
+libloading.workspace = true
 
 [target.'cfg(windows)'.dependencies]
 windows = { workspace = true, features = [
