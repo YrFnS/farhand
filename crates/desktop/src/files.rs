@@ -4,6 +4,7 @@
 use std::path::PathBuf;
 use std::thread;
 
+use farhand_core::Files;
 use rfd::FileDialog;
 
 fn ask<T: Send + 'static>(
@@ -37,6 +38,19 @@ pub fn pick_folder(start: PathBuf, done: impl FnOnce(PathBuf) + Send + 'static) 
         },
         done,
     );
+}
+
+/// Looks for all that is in `paths`. A large folder or a slow disk takes a
+/// while, and the windows, with the button that stops a session, don't wait.
+pub fn find(paths: Vec<PathBuf>, done: impl FnOnce(Result<Files, String>) + Send + 'static) {
+    let look = move || done(Files::find(&paths).map_err(|error| error.to_string()));
+    // Without a thread nothing would come of it at all.
+    if let Err(error) = thread::Builder::new()
+        .name("farhand-files".into())
+        .spawn(look)
+    {
+        crate::app::say(format!("The files can't be looked for: {error}"), true);
+    }
 }
 
 /// Opens the folder that holds a file.

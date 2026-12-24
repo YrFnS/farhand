@@ -9,6 +9,7 @@ use crate::api::{
     ApprovalId, Event, Events, NearbyDevice, PairedDevice, PairingOffer, Role, SessionId,
     SessionStatus, TransferId, ViewerEvents,
 };
+use crate::files::Files;
 use crate::pairing::exchange::By;
 use crate::pairing::link::PairingLink;
 use crate::running::Running;
@@ -313,9 +314,17 @@ impl Node {
 
     /// Sends files, and folders with all that is in them. It opens a
     /// connection when there is none, and works in either direction of one
-    /// that is open.
+    /// that is open. Reads the disk first; an app that can't wait for that
+    /// uses [`Files::find`] elsewhere and then [`Self::send`].
     pub fn send_files(&self, device: DeviceId, paths: Vec<PathBuf>) -> Result<Vec<TransferId>> {
-        transfers::send_files(&self.shared, device, &paths)
+        if self.shared.store.device(device).is_none() {
+            return Err(Error::NotPaired);
+        }
+        self.send(device, Files::find(&paths)?)
+    }
+
+    pub fn send(&self, device: DeviceId, files: Files) -> Result<Vec<TransferId>> {
+        transfers::send(&self.shared, device, files)
     }
 
     pub fn cancel_transfer(&self, transfer: TransferId) {

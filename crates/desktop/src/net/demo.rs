@@ -8,7 +8,7 @@ use std::thread;
 use std::time::Duration;
 
 use farhand_core::{
-    ApprovalId, Direction, Error, Event, Events, NearbyDevice, NodeConfig, PairedDevice,
+    ApprovalId, Direction, Error, Event, Events, Files, NearbyDevice, NodeConfig, PairedDevice,
     PairingOffer, Rates, Result, Role, SessionId, SessionStatus, Settings, TransferId,
     TransferState, TransferStatus, ViewerEvents,
 };
@@ -311,14 +311,10 @@ impl Demo {
         }
     }
 
-    pub fn send_files(&self, device: DeviceId, paths: Vec<PathBuf>) -> Result<Vec<TransferId>> {
-        for path in paths {
-            let name = path
-                .file_name()
-                .map_or_else(String::new, |name| name.to_string_lossy().into_owned());
-            let size = path.metadata().map_or(1_000_000, |file| file.len());
+    pub fn send(&self, device: DeviceId, files: Files) -> Result<Vec<TransferId>> {
+        for (name, size) in files.list() {
             self.clone()
-                .transfer(device, &name, size, Direction::Sending, 5);
+                .transfer(device, name, size, Direction::Sending, 5);
         }
         Ok(vec![])
     }

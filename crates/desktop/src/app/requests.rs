@@ -1,9 +1,12 @@
 //! What other farhands ask of this one, from the command line.
 
+use std::path::PathBuf;
 use std::sync::Weak;
 use std::sync::mpsc::channel;
 use std::thread;
 use std::time::Duration;
+
+use farhand_core::Files;
 
 use super::{App, post};
 use crate::control::{Answer, Handler, Request, find};
@@ -31,10 +34,24 @@ pub fn handler(net: Option<Weak<Net>>) -> Handler {
             });
             return Answer::yes("farhand ends.");
         }
+        // On this thread, where nobody else waits for it.
+        let files = match &request {
+            Request::Send { paths, .. } => match find_files(paths) {
+                Ok(files) => Some(files),
+                Err(why) => return Answer::no(why),
+            },
+            Request::Show
+            | Request::Stop
+            | Request::Status
+            | Request::Ids
+            | Request::Wake { .. }
+            | Request::Connect { .. }
+            | Request::Quit => None,
+        };
         let (send, receive) = channel();
         post(move |app| {
             // Nobody waits any more when it took too long.
-            let _ = send.send(app.request(request));
+            let _ = send.send(app.request(request, files));
         });
         receive
             .recv_timeout(Duration::from_secs(10))
@@ -42,12 +59,20 @@ pub fn handler(net: Option<Weak<Net>>) -> Handler {
     })
 }
 
+fn find_files(paths: &[PathBuf]) -> Result<Files, String> {
+    if let Some(missing) = paths.iter().find(|path| !path.exists()) {
+        return Err(format!("There is no {}.", missing.display()));
+    }
+    Files::find(paths).map_err(|error| error.to_string())
+}
+
 impl App {
-    fn request(&mut self, request: Request) -> Answer {
-        self.act(request).map_or_else(Answer::no, Answer::yes)
+    fn request(&mut self, request: Request, files: Option<Files>) -> Answer {
+        self.act(request, files)
+            .map_or_else(Answer::no, Answer::yes)
     }
 
-    fn act(&mut self, request: Request) -> Result<String, String> {
+    fn act(&mut self, request: Request, files: Option<Files>) -> Result<String, String> {
         match request {
             Request::Show => {
                 self.show_main();
@@ -82,15 +107,12 @@ impl App {
                 self.connect(device.id);
                 Ok(format!("Connecting to {}.", device.name))
             }
-            Request::Send { device, paths } => {
+            Request::Send { device, .. } => {
                 let devices = self.net()?.devices();
                 let device = find(&devices, |device| &device.name, &device)?;
-                if let Some(missing) = paths.iter().find(|path| !path.exists()) {
-                    return Err(format!("There is no {}.", missing.display()));
+                if let Some(files) = files {
+                    self.send(device.id, files)?;
                 }
-                self.net()?
-                    .send_files(device.id, paths)
-                    .map_err(|error| error.to_string())?;
                 Ok(format!(
                     "Sending to {}. The window shows how far it is.",
                     device.name

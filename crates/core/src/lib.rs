@@ -54,6 +54,7 @@ pub use api::{
     SessionId, SessionStatus, Stats, TransferId, TransferState, TransferStatus, ViewerEvents,
 };
 pub use error::{Error, Result};
+pub use files::Files;
 pub use node::{Node, NodeConfig};
 pub use settings::{RelayMode, Settings};
 pub use viewer::Viewer;

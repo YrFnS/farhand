@@ -14,7 +14,7 @@ use tokio::sync::Notify;
 use tokio_util::sync::CancellationToken;
 
 pub(crate) use receive::receive;
-pub(crate) use send::send_files;
+pub(crate) use send::send;
 
 use crate::TransferId;
 use crate::files::Outgoing;

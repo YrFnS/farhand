@@ -18,9 +18,11 @@ use std::fs::File;
 use std::io::{self, Read};
 use std::path::PathBuf;
 
-pub(crate) use collect::collect;
+use collect::collect;
 pub(crate) use receive::receive_file;
 pub(crate) use send::send_file;
+
+use crate::Result;
 
 /// One file to send.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -30,6 +32,28 @@ pub(crate) struct Outgoing {
     pub relative: String,
     /// Its size when it was found, for the lists.
     pub size: u64,
+}
+
+/// What a person picked to send, with all that is in the folders among it.
+#[derive(Debug)]
+pub struct Files(Vec<Outgoing>);
+
+impl Files {
+    /// Reads the disk, which may take a while: not for a thread that draws.
+    pub fn find(paths: &[PathBuf]) -> Result<Self> {
+        collect(paths).map(Self)
+    }
+
+    /// The names that the other device gets to see, and the sizes.
+    pub fn list(&self) -> impl Iterator<Item = (&str, u64)> {
+        self.0
+            .iter()
+            .map(|file| (file.relative.as_str(), file.size))
+    }
+
+    pub(crate) fn into_outgoing(self) -> Vec<Outgoing> {
+        self.0
+    }
 }
 
 /// What is read and written at once. A transfer holds two of these.

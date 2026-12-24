@@ -1,6 +1,5 @@
 //! One viewer's window: what it shows and what it sends.
 
-use std::path::PathBuf;
 use std::sync::{Arc, Mutex, MutexGuard, PoisonError, Weak};
 use std::time::{Duration, Instant};
 
@@ -17,7 +16,7 @@ use super::session::Session;
 use crate::backoff::Backoff;
 use crate::input::router::{Local, Router};
 use crate::input::view::View;
-use crate::net::{Net, Peer};
+use crate::net::Peer;
 use crate::prefs::Size;
 use crate::sys::grab::Grab;
 use crate::{app, words};
@@ -242,13 +241,6 @@ impl Screen {
 
     pub fn screen_id(&self) -> ScreenId {
         self.screen
-    }
-
-    pub fn send_files(&mut self, net: &Net, paths: Vec<PathBuf>) {
-        match net.send_files(self.device, paths) {
-            Ok(_) => self.toast(&format!("Sending to {}", self.name)),
-            Err(error) => self.toast(&error.to_string()),
-        }
     }
 
     // What this window has of the PC.

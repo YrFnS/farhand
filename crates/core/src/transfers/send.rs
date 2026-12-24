@@ -1,4 +1,3 @@
-use std::path::PathBuf;
 use std::sync::Arc;
 use std::time::Duration;
 
@@ -7,7 +6,7 @@ use tokio::sync::Semaphore;
 
 use super::report::{OnItsWay, Report};
 use super::{Job, Queue, STREAMS};
-use crate::files::{collect, send_file};
+use crate::files::{Files, send_file};
 use crate::session::Session;
 use crate::session::handle::{Progress, ViewerHandle};
 use crate::session::viewer;
@@ -24,15 +23,16 @@ pub(super) const BROKE_OFF: &str =
 const LINGER: Duration = Duration::from_secs(2);
 
 /// Puts the files in line and returns. What comes of each arrives as events.
-pub(crate) fn send_files(
+pub(crate) fn send(
     shared: &Arc<Shared>,
     device: DeviceId,
-    paths: &[PathBuf],
+    files: Files,
 ) -> Result<Vec<TransferId>> {
     if shared.store.device(device).is_none() {
         return Err(Error::NotPaired);
     }
-    let jobs: Vec<Job> = collect(paths)?
+    let jobs: Vec<Job> = files
+        .into_outgoing()
         .into_iter()
         .map(|file| Job {
             ticket: shared.transfers.ticket(),

@@ -4,9 +4,10 @@
 use std::path::{Path, PathBuf};
 use std::time::{Duration, Instant};
 
-use farhand_core::TransferState;
+use farhand_core::{Files, TransferState};
 use farhand_proto::DeviceId;
 use slint::ComponentHandle;
+use winit::window::WindowId;
 
 use super::{App, post, quit};
 use crate::sys::autostart;
@@ -34,15 +35,34 @@ impl App {
     }
 
     fn send_files(&mut self, device: DeviceId, paths: Vec<PathBuf>) {
-        let sent = self.net().and_then(|net| {
-            net.send_files(device, paths)
-                .map_err(|error| error.to_string())
+        files::find(paths, move |found| {
+            post(move |app| {
+                let sent = found.and_then(|files| app.send(device, files));
+                if app.check(sent).is_some()
+                    && let Some(main) = &app.main
+                {
+                    main.set_page(1);
+                }
+            });
         });
-        if self.check(sent).is_some()
-            && let Some(main) = &self.main
-        {
-            main.set_page(1);
-        }
+    }
+
+    pub fn viewer_sends(&mut self, id: WindowId, paths: Vec<PathBuf>) {
+        let mut to = None;
+        self.viewers.with(id, |screen| to = Some(screen.device));
+        let Some(device) = to else { return };
+        files::find(paths, move |found| {
+            post(move |app| {
+                let sent = found.and_then(|files| app.send(device, files));
+                let said = sent.map_or_else(|why| why, |()| words::sending(&app.name_of(device)));
+                app.viewers.with(id, |screen| screen.toast(&said));
+            });
+        });
+    }
+
+    pub(super) fn send(&self, device: DeviceId, files: Files) -> Result<(), String> {
+        let sent = self.net()?.send(device, files);
+        sent.map(|_| ()).map_err(|error| error.to_string())
     }
 
     fn wake(&mut self, device: DeviceId) {

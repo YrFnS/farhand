@@ -1,12 +1,11 @@
 //! The network, as this app uses it: the core's node or, in a `demo` build,
 //! a pretend one. Nothing else in the app knows which it is.
 
-use std::path::PathBuf;
 use std::sync::Arc;
 
 use farhand_core::{
-    ApprovalId, NearbyDevice, Node, NodeConfig, PairedDevice, PairingOffer, Result, SessionId,
-    Settings, TransferId, Viewer, ViewerEvents,
+    ApprovalId, Files, NearbyDevice, Node, NodeConfig, PairedDevice, PairingOffer, Result,
+    SessionId, Settings, TransferId, Viewer, ViewerEvents,
 };
 use farhand_proto::{DeviceId, InputEvent, Rights, VideoRequest};
 
@@ -122,8 +121,8 @@ impl Net {
         pass!(self, Node, stop_all());
     }
 
-    pub fn send_files(&self, device: DeviceId, paths: Vec<PathBuf>) -> Result<Vec<TransferId>> {
-        pass!(self, Node, send_files(device, paths))
+    pub fn send(&self, device: DeviceId, files: Files) -> Result<Vec<TransferId>> {
+        pass!(self, Node, send(device, files))
     }
 
     pub fn cancel_transfer(&self, transfer: TransferId) {

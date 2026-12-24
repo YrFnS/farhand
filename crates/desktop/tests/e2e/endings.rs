@@ -186,3 +186,36 @@ fn a_device_that_must_ask_waits_for_a_yes() {
     session.wait_for_picture();
     assert!(is_controlled(&session.host));
 }
+
+/// Looking through a large folder takes a moment, in which the windows and
+/// the button that stops a session have to go on.
+#[test]
+fn a_large_folder_holds_up_nothing() {
+    alone!();
+    let (session, _window, _hands) = controlled(SMALL, SMALL);
+    let folder = session.host.sway.folder.join("large");
+    std::fs::create_dir_all(&folder).unwrap();
+    std::fs::write(folder.join("real"), "").unwrap();
+    // Just too many, so that none is sent. A link takes longer to look at.
+    for number in 0..100_000 {
+        std::os::unix::fs::symlink("real", folder.join(number.to_string())).unwrap();
+    }
+    std::thread::scope(|scope| {
+        let sending = scope.spawn(|| {
+            let start = Instant::now();
+            let said = session
+                .host
+                .ask(&["send", "laptop", folder.to_str().unwrap()]);
+            (said, start.elapsed())
+        });
+        std::thread::sleep(Duration::from_millis(200));
+        let start = Instant::now();
+        assert!(is_controlled(&session.host));
+        let time = start.elapsed();
+        let (said, all) = sending.join().unwrap();
+        println!("asked for {time:?} while it looked for {all:?}");
+        assert!(said.unwrap_err().contains("more than 100000 files"));
+        let soon = Duration::from_millis(150);
+        assert!(time < soon.max(all / 4), "{time:?} of {all:?}");
+    });
+}

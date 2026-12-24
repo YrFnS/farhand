@@ -288,13 +288,6 @@ impl App {
         }
     }
 
-    pub fn viewer_sends(&mut self, id: WindowId, paths: Vec<PathBuf>) {
-        if let Ok(net) = &self.net {
-            self.viewers
-                .with(id, |screen| screen.send_files(net, paths));
-        }
-    }
-
     // Time.
 
     fn start_ticking(&mut self) {

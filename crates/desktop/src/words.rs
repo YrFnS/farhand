@@ -62,6 +62,10 @@ pub fn waking(name: &str) -> String {
     format!("{name} was asked to wake up. Give it up to a minute, then connect.")
 }
 
+pub fn sending(name: &str) -> String {
+    format!("Sending to {name}")
+}
+
 pub fn session(status: &SessionStatus, now: u64) -> String {
     let what = match status.role {
         Role::Host => "Controls this PC",
