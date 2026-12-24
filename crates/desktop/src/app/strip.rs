@@ -3,16 +3,23 @@
 //! On Hyprland and desktops like it, it is drawn over everything, full-screen
 //! programs too. Elsewhere it is a window that asks to stay on top.
 
+use std::time::Duration;
+
 use i_slint_backend_winit::WinitWindowAccessor;
-use slint::{CloseRequestResponse, ComponentHandle, PlatformError};
+use slint::{CloseRequestResponse, ComponentHandle, PlatformError, Timer, TimerMode};
 use winit::dpi::PhysicalPosition;
 
 use super::App;
 use crate::Strip;
 use crate::shell::{Role, with_role};
 
+/// How long the strip may be in the wrong place.
+const LOOK_AGAIN: Duration = Duration::from_secs(1);
+
 pub struct Shown {
     ui: Strip,
+    /// Where the strip is a window.
+    look: Timer,
     #[cfg(target_os = "linux")]
     above: Option<super::above::Above>,
 }
@@ -25,7 +32,8 @@ impl Shown {
                 ui.on_stop(App::stop_hosting);
                 ui.set_text(text.into());
                 let above = Some(above);
-                return Ok(Self { ui, above });
+                let look = Timer::default();
+                return Ok(Self { ui, look, above });
             }
             Err(why) => eprintln!("farhand: the strip is an ordinary window: {why}"),
         }
@@ -42,10 +50,12 @@ impl Shown {
         ui.show()?;
         let shown = Self {
             ui,
+            look: Timer::default(),
             #[cfg(target_os = "linux")]
             above: None,
         };
         shown.place_soon();
+        shown.stay_in_place();
         Ok(shown)
     }
 
@@ -64,7 +74,18 @@ impl Shown {
             return;
         }
         let weak = self.ui.as_weak();
-        slint::Timer::single_shot(std::time::Duration::from_millis(150), move || {
+        Timer::single_shot(Duration::from_millis(150), move || {
+            if let Some(ui) = weak.upgrade() {
+                ui.window().with_winit_window(top_middle);
+            }
+        });
+    }
+
+    /// Follows the screens: one can go, turn or change its size while the
+    /// strip is there, and nothing tells a window of that.
+    fn stay_in_place(&self) {
+        let weak = self.ui.as_weak();
+        self.look.start(TimerMode::Repeated, LOOK_AGAIN, move || {
             if let Some(ui) = weak.upgrade() {
                 ui.window().with_winit_window(top_middle);
             }
@@ -101,5 +122,8 @@ fn top_middle(window: &winit::window::Window) {
     };
     let (corner, size) = (monitor.position(), monitor.size());
     let x = corner.x + (size.width as i32 - window.outer_size().width as i32) / 2;
-    window.set_outer_position(PhysicalPosition::new(x, corner.y + 6));
+    let place = PhysicalPosition::new(x, corner.y + 6);
+    if window.outer_position().ok() != Some(place) {
+        window.set_outer_position(place);
+    }
 }
