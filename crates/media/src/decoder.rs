@@ -259,6 +259,10 @@ impl Decoder for VideoDecoder {
         if self.lost {
             // SAFETY: the decoder is open. It forgets the broken stream.
             unsafe { ff::avcodec_flush_buffers(open.context.as_ptr()) };
+            // FFmpeg 9.1 may still hand out a damaged HEVC picture from before.
+            let old = AvFrame::new()?;
+            // SAFETY: the decoder is open, and the frame is valid.
+            while unsafe { ff::avcodec_receive_frame(open.context.as_ptr(), old.as_ptr()) } == 0 {}
             open.flowing = false;
         }
         if !open.order.follows(picture) {
