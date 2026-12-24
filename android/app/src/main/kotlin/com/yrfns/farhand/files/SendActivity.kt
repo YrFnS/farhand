@@ -46,6 +46,7 @@ class SendActivity : FarhandActivity() {
         super.onCreate(savedInstanceState)
         // Android ended the app under the file picker. What was picked still comes.
         picked = savedInstanceState != null
+        if (device != null) picking++
     }
 
     override fun onOpen() {
@@ -60,6 +61,7 @@ class SendActivity : FarhandActivity() {
 
     override fun onDestroy() {
         copying?.cancel()
+        if (device != null) picking--
         super.onDestroy()
     }
 
@@ -171,6 +173,10 @@ class SendActivity : FarhandActivity() {
     companion object {
         private const val PICK = 1
         private const val DEVICE = "device"
+        private var picking = 0
+
+        /** One of these that the owner's own screens or another device opened is there now. */
+        val isPicking get() = picking > 0
 
         /** Lets the owner pick files for a device. */
         fun intent(context: Context, device: String): Intent =

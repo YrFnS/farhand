@@ -4,6 +4,7 @@ import android.content.Context
 import com.yrfns.farhand.core.AudioSource
 import com.yrfns.farhand.core.BackendException
 import com.yrfns.farhand.core.Clipboard
+import com.yrfns.farhand.core.ClipboardContent
 import com.yrfns.farhand.core.HostBackend
 import com.yrfns.farhand.core.InputSink
 import com.yrfns.farhand.core.Screen
@@ -62,7 +63,7 @@ class PhoneBackend(context: Context) : HostBackend {
     fun appOpened() = clipboard.appOpened()
 
     /** Hands on what is on the clipboard now, for a button. Only while farhand is in front. */
-    fun sendClipboard(done: (Boolean) -> Unit) = clipboard.sendNow(done)
+    fun readClipboard(done: (ClipboardContent?) -> Unit) = clipboard.now(done)
 
     /** Not on the main thread: Android takes a moment to describe its encoders. */
     fun report(): String = HostReport.text(context, status)

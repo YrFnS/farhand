@@ -2,6 +2,7 @@ package com.yrfns.farhand
 
 import android.content.Context
 import android.content.Intent
+import com.yrfns.farhand.core.ClipboardContent
 import com.yrfns.farhand.core.HostBackend
 
 /** What the app needs from the part that lets this phone be controlled. Called on the main thread. */
@@ -40,8 +41,11 @@ interface HostGate {
     /** A screen of the app is in front, so Android lets the app see what was copied. */
     fun inFront()
 
-    /** Hands the phone's clipboard to the core even if it didn't change. False when it's empty. */
-    fun sendClipboard(done: (Boolean) -> Unit)
+    /** What is on the clipboard now, or null, on the main thread. A large picture takes a while. */
+    fun readClipboard(done: (ClipboardContent?) -> Unit)
+
+    /** Shows a screen of the app over others, where Android allows that. It says nothing if not. */
+    fun open(intent: Intent)
 }
 
 /** The one line to change when the phone can be controlled. */

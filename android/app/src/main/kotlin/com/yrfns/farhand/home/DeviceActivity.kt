@@ -8,6 +8,7 @@ import com.yrfns.farhand.core.PairedDevice
 import com.yrfns.farhand.core.Platform
 import com.yrfns.farhand.ui.rightsRows
 import com.yrfns.farhand.files.SendActivity
+import com.yrfns.farhand.files.sendClipboard
 import com.yrfns.farhand.node.NodeEvent
 import com.yrfns.farhand.settings.checkName
 import com.yrfns.farhand.ui.FarhandActivity
@@ -63,6 +64,7 @@ class DeviceActivity : FarhandActivity() {
         addView(button(getString(R.string.connect), main = true) { connect(device) }, wide(top = 16))
         if (shownAsleep) addView(button(getString(R.string.wake)) { wake(device) }, wide(top = 8))
         addView(button(getString(R.string.send_files)) { sendFiles(device) }, wide(top = 8))
+        addView(button(getString(R.string.send_clipboard)) { sendClipboard(device.id) }, wide(top = 8))
         card(getString(R.string.may_do_here, device.name)) {
             rightsRows(device.rights) { rights ->
                 // The switch already shows it. Building the page anew would lose the place in it.

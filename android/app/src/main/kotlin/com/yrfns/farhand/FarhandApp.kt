@@ -4,6 +4,7 @@ import android.app.Activity
 import android.app.Application
 import android.os.Bundle
 import com.yrfns.farhand.files.TransferBook
+import com.yrfns.farhand.files.WantedFiles
 import com.yrfns.farhand.host.HostStarter
 import com.yrfns.farhand.lock.AppLock
 import com.yrfns.farhand.node.Approvals
@@ -35,6 +36,7 @@ class FarhandApp : Application(), HostStarter {
         node = NodeHolder(this, host, prefs)
         approvals = Approvals(this, node)
         transfers = TransferBook(this, node, prefs)
+        WantedFiles(this, node, host)
         registerActivityLifecycleCallbacks(Screens())
         node.refresh()
     }

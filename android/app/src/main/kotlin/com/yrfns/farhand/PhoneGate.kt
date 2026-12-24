@@ -1,6 +1,8 @@
 package com.yrfns.farhand
 
 import android.content.Context
+import android.content.Intent
+import com.yrfns.farhand.core.ClipboardContent
 import com.yrfns.farhand.host.ClipboardReading
 import com.yrfns.farhand.host.HostNotice
 import com.yrfns.farhand.host.HostReport
@@ -8,6 +10,7 @@ import com.yrfns.farhand.host.HostSetup
 import com.yrfns.farhand.host.HostStart
 import com.yrfns.farhand.host.HostStep
 import com.yrfns.farhand.host.PhoneBackend
+import com.yrfns.farhand.host.TouchService
 import com.yrfns.farhand.host.Way
 
 /** Joins the app to the part that lets this phone be controlled. */
@@ -58,5 +61,10 @@ class PhoneGate(private val context: Context) : HostGate {
 
     override fun stayReachable(on: Boolean) = HostStart.setAtBoot(context, on)
     override fun inFront() = phone.appOpened()
-    override fun sendClipboard(done: (Boolean) -> Unit) = phone.sendClipboard(done)
+    override fun readClipboard(done: (ClipboardContent?) -> Unit) = phone.readClipboard(done)
+
+    override fun open(intent: Intent) {
+        // Android lets an app that isn't open show a window only from an accessibility service.
+        (TouchService.running ?: context).startActivity(intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+    }
 }

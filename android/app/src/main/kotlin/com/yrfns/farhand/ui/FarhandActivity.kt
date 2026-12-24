@@ -25,8 +25,8 @@ import com.yrfns.farhand.node.NodeEvent
  * device wants to connect.
  */
 abstract class FarhandActivity : Activity(), Approvals.Asker {
-    protected val app get() = application as FarhandApp
-    protected val holder get() = app.node
+    internal val app get() = application as FarhandApp
+    internal val holder get() = app.node
 
     /** What the screen shows. Out of sight, and out of reach of keys, while the app is locked. */
     protected lateinit var root: FrameLayout
@@ -174,7 +174,7 @@ abstract class FarhandActivity : Activity(), Approvals.Asker {
         asks.remove(id)?.dismiss()
     }
 
-    protected open fun notice(text: String) {
+    internal fun notice(text: String) {
         if (text.isNotEmpty()) Toast.makeText(this, text, Toast.LENGTH_LONG).show()
     }
 

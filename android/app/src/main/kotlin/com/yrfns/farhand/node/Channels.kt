@@ -13,6 +13,7 @@ object Channels {
 
     const val STATUS_ID = 1
     const val FILES_ID = 2
+    const val WANTED_ID = 3
     /** Each question has its own, from here up. */
     const val ASK_ID = 1_000
 

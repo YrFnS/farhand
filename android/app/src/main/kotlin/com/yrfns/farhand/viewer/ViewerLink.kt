@@ -17,6 +17,7 @@ import com.yrfns.farhand.core.EndReason
 import com.yrfns.farhand.core.InputSink
 import com.yrfns.farhand.core.NO_SCREEN
 import com.yrfns.farhand.core.PointerLook
+import com.yrfns.farhand.core.PowerAct
 import com.yrfns.farhand.core.Rights
 import com.yrfns.farhand.core.Screen
 import com.yrfns.farhand.core.ScreenShape
@@ -188,6 +189,8 @@ class ViewerLink(
     fun pointerApart(apart: Boolean) = call { it.setPointerApart(apart) }
 
     fun ownScreen(shape: ScreenShape?) = call { it.setOwnScreen(shape) }
+    fun pickFiles() = call { it.pickFiles() }
+    fun power(act: PowerAct) = call { it.power(act) }
 
     private fun connect() {
         main.removeCallbacks(connectAgain)

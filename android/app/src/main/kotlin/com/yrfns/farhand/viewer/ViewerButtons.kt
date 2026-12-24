@@ -4,7 +4,6 @@ import android.view.View
 import com.yrfns.farhand.R
 import com.yrfns.farhand.core.Rights
 import com.yrfns.farhand.input.TouchMode
-import com.yrfns.farhand.node.NodeHolder
 
 /** The toolbar's buttons. Those that the other device doesn't allow aren't there. */
 class ViewerButtons(toolbar: Toolbar, private val actions: Actions) {
@@ -17,6 +16,8 @@ class ViewerButtons(toolbar: Toolbar, private val actions: Actions) {
         fun sound()
         fun clipboard()
         fun files()
+        fun getFiles()
+        fun power()
         fun stats()
         fun disconnect()
     }
@@ -29,19 +30,29 @@ class ViewerButtons(toolbar: Toolbar, private val actions: Actions) {
     private val clipboard = toolbar.add(R.drawable.ic_clipboard, R.string.send_clipboard, actions::clipboard)
     private val files = toolbar.add(R.drawable.ic_send_file, R.string.send_files, actions::files)
 
+    private val getFiles = toolbar.add(R.drawable.ic_get_file, R.string.get_files, actions::getFiles)
+
     init {
         toolbar.add(R.drawable.ic_quality, R.string.quality, actions::quality)
         toolbar.add(R.drawable.ic_stats, R.string.stats, actions::stats)
+    }
+
+    private val power = toolbar.add(R.drawable.ic_power, R.string.power, actions::power)
+
+    init {
         toolbar.add(R.drawable.ic_close, R.string.disconnect, actions::disconnect)
         screens(false)
     }
 
-    fun rights(rights: Rights) {
+    /** Only a PC can be put to sleep or started again from here. */
+    fun rights(rights: Rights, isPc: Boolean) {
         mode.view.show(rights.control)
         keyboard.view.show(rights.control)
         keys.view.show(rights.control)
         clipboard.view.show(rights.clipboard)
         files.view.show(rights.files)
+        getFiles.view.show(rights.view && rights.control)
+        power.view.show(rights.control && isPc)
     }
 
     fun screens(show: Boolean) = screens.view.show(show)
@@ -59,17 +70,6 @@ class ViewerButtons(toolbar: Toolbar, private val actions: Actions) {
     private fun View.show(show: Boolean) {
         visibility = if (show) View.VISIBLE else View.GONE
     }
-}
-
-/**
- * Why nothing of the clipboard would be sent, or null. The core hands nothing on without a session,
- * or where this phone doesn't share, and says nothing of it.
- */
-fun clipboardRefused(holder: NodeHolder, link: ViewerLink, device: String): Int? = when {
-    link.state != ViewerLink.State.Live -> R.string.clipboard_not_connected
-    holder.ask { it.settings }?.syncClipboard != true -> R.string.clipboard_off
-    holder.device(device)?.rights?.clipboard != true -> R.string.clipboard_not_allowed
-    else -> null
 }
 
 /** The three ways that fingers work. */

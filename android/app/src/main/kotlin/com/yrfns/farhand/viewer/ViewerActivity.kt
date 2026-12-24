@@ -28,6 +28,7 @@ import com.yrfns.farhand.core.Stats
 import com.yrfns.farhand.core.VideoParams
 import com.yrfns.farhand.core.VideoRequest
 import com.yrfns.farhand.files.SendActivity
+import com.yrfns.farhand.files.sendClipboard
 import com.yrfns.farhand.input.GestureSizes
 import com.yrfns.farhand.input.StickyKeys
 import com.yrfns.farhand.input.TouchMode
@@ -257,7 +258,7 @@ class ViewerActivity : FarhandActivity(), ViewerLink.Listener {
     }
 
     override fun rights(rights: Rights) {
-        buttons.rights(rights)
+        buttons.rights(rights, isPc = platform != Platform.Android)
         remote.own.allowed = rights.control
         buttons.screens(remote.several)
         hands.drawPointer(rights.control && platform != Platform.Android && app.prefs.drawPointer)
@@ -350,16 +351,11 @@ class ViewerActivity : FarhandActivity(), ViewerLink.Listener {
             buttons.sound(app.prefs.sound)
         }
 
-        override fun clipboard() {
-            val refused = clipboardRefused(holder, link, device)
-            if (refused != null) return notice(getString(refused, name))
-            app.host.sendClipboard { sent ->
-                val text = if (sent) R.string.clipboard_sent else R.string.clipboard_empty
-                if (showing) notice(getString(text))
-            }
-        }
+        override fun clipboard() = sendClipboard(device)
 
         override fun files() = startActivity(SendActivity.intent(this@ViewerActivity, device))
+        override fun getFiles() = getFiles(link, device)
+        override fun power() = choosePower(link, name)
 
         override fun stats() {
             app.prefs.showStats = !app.prefs.showStats

@@ -55,21 +55,14 @@ internal class PhoneClipboard(private val context: Context, private val link: He
         }
     }
 
-    /**
-     * Hands on what is there, even if it went before. [done] hears on the main thread whether there
-     * was anything to send. A large picture takes a while to read.
-     */
-    fun sendNow(done: (Boolean) -> Unit) {
+    /** What is there, or null, even if it went before. [done] is called on the main thread. */
+    fun now(done: (ClipboardContent?) -> Unit) {
         work {
-            var sent = false
+            var content: ClipboardContent? = null
             try {
-                manager.primaryClip?.let { Clips.read(context, it) }?.let {
-                    last = it
-                    tell?.changed(it)
-                    sent = true
-                }
+                content = manager.primaryClip?.let { Clips.read(context, it) }
             } finally {
-                main.post { done(sent) }
+                main.post { done(content) }
             }
         }
     }
