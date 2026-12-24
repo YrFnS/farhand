@@ -45,3 +45,13 @@ fn the_script_and_the_help_have_the_same_lines_for_hyprland() {
     assert_eq!(key(), (true, true));
     std::fs::remove_dir_all(settings).unwrap();
 }
+
+#[test]
+fn only_a_driver_that_is_too_old_is_named() {
+    let said = |ffmpeg| script(Path::new("/nowhere"), ffmpeg, "name_old_driver");
+    let old = "echo 'Driver does not support the required nvenc API version. Required: 13.1'
+        echo 'The minimum required Nvidia driver for nvenc is 610.00 or newer'; return 1";
+    assert!(said(old).contains("(it wants 610.00)"));
+    assert_eq!(said("true"), "");
+    assert_eq!(said("echo 'No capable devices found'; return 1"), "");
+}

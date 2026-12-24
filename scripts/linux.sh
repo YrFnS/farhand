@@ -85,13 +85,32 @@ name_drivers() {
         case $vendor in
         0x8086) have_file 'iHD_drv_video.so' || say "Intel's video encoder is missing: sudo pacman -S --needed intel-media-driver" ;;
         0x1002) have_file 'radeonsi_drv_video.so' || say "AMD's video encoder is missing: sudo pacman -S --needed mesa" ;;
-        0x10de) command -v nvidia-smi >/dev/null || say "NVIDIA's video encoder is missing: sudo pacman -S --needed nvidia-utils" ;;
+        0x10de)
+            if command -v nvidia-smi >/dev/null; then
+                name_old_driver
+            else
+                say "NVIDIA's video encoder is missing: sudo pacman -S --needed nvidia-utils"
+            fi
+            ;;
         esac
     done
     # farhand plays sound through ALSA, which PipeWire has to be told of.
     if command -v pacman >/dev/null && ! pacman -Q pipewire-alsa >/dev/null 2>&1; then
         say "To hear other devices: sudo pacman -S --needed pipewire-alsa"
     fi
+}
+
+# Each FFmpeg wants a driver of some age, and old cards get no new ones. FFmpeg
+# says so itself when it is to encode one picture.
+name_old_driver() {
+    local said
+    said=$(ffmpeg -hide_banner -v error -f lavfi -i color=s=256x144 -frames:v 1 \
+        -c:v h264_nvenc -f null - 2>&1 </dev/null) && return 0
+    case $said in *"required nvenc API version"*) ;; *) return 0 ;; esac
+    said=$(sed -n 's/.*minimum required Nvidia driver for nvenc is \([0-9.]*\).*/ (it wants \1)/p' <<<"$said")
+    say "NVIDIA's driver is too old for this FFmpeg$said, so its card can't encode"
+    say "the pictures. farhand still works, but without another graphics chip the"
+    say "processor encodes them. A newer driver changes that, if this card has one."
 }
 
 have_file() { compgen -G "/usr/lib*/dri/$1" >/dev/null || compgen -G "/usr/lib/*/dri/$1" >/dev/null; }
