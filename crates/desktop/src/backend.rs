@@ -171,6 +171,11 @@ impl HostBackend for Pc {
         Ok(Box::new(PipelineSource::new(request, Box::new(open))?))
     }
 
+    /// Windows gives a program one copy of each screen.
+    fn shows_a_screen_once(&self) -> bool {
+        cfg!(windows)
+    }
+
     #[cfg(target_os = "linux")]
     fn makes_screens(&self) -> bool {
         self.desktop().is_ok_and(|desktop| desktop.makes_screens())

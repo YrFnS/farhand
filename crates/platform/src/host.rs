@@ -21,6 +21,11 @@ pub trait HostBackend: Send + Sync {
         ))
     }
 
+    /// Whether only one `VideoSource` of a screen can be open at a time.
+    fn shows_a_screen_once(&self) -> bool {
+        false
+    }
+
     /// Whether `shape_screen` has a chance here.
     fn makes_screens(&self) -> bool {
         false

@@ -20,6 +20,7 @@ use crate::session::approval::Approvals;
 use crate::store::Store;
 use crate::sync::Clipboards;
 use crate::transfers::Transfers;
+use crate::video::looks::Looks;
 
 /// Everything the node's tasks and threads work with.
 pub(crate) struct Shared {
@@ -41,6 +42,7 @@ pub(crate) struct Shared {
     pub sessions: Sessions,
     pub guard: Guard,
     pub own_screens: OwnScreens,
+    pub looks: Arc<Looks>,
     pub transfers: Arc<Transfers>,
     pub clipboards: Clipboards,
     pub runtime: Handle,

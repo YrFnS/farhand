@@ -80,6 +80,7 @@ impl Running {
             sessions: Sessions::default(),
             guard: Guard::default(),
             own_screens: OwnScreens::default(),
+            looks: Arc::default(),
             transfers: Arc::new(Transfers::default()),
             clipboards: Clipboards::new(),
             runtime: runtime.handle().clone(),

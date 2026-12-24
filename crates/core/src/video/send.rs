@@ -6,19 +6,21 @@ use std::sync::atomic::Ordering;
 use std::time::{Duration, Instant};
 
 use farhand_platform::{Error, HostBackend, VideoSource};
-use farhand_proto::{DeviceId, HostMessage, Rights, Screen, VideoParams, VideoRequest};
+use farhand_proto::{DeviceId, HostMessage, Rights, Screen, ScreenId, VideoParams, VideoRequest};
 use tokio::sync::{mpsc, watch};
+use tokio_util::sync::CancellationToken;
 
 use super::desk::VideoDesk;
+use super::looks::{self, Look, Looks};
 use super::pointer::Pointer;
 use super::rate::RateControl;
 use super::stream::VideoOut;
 use super::{MAX_PICTURE, known};
-use crate::Settings;
 use crate::endpoint::route;
 use crate::line::{Line, SendFailed};
 use crate::store::Store;
 use crate::util::lock;
+use crate::{SessionId, Settings};
 
 /// How long the source may wait for something to change. After that the
 /// thread looks whether anyone still wants it.
@@ -39,12 +41,17 @@ const NEW_SCREENS: Duration = Duration::from_secs(2);
 const NOT_ALLOWED: &str = "The other device doesn't let this one see its screen.";
 
 pub(crate) struct VideoThread {
+    pub session: SessionId,
     pub device: DeviceId,
+    pub looks: Arc<Looks>,
+    /// The session has ended.
+    pub stop: CancellationToken,
     pub desk: Arc<VideoDesk>,
     pub backend: Arc<dyn HostBackend>,
     pub store: Arc<Store>,
     pub rights: watch::Receiver<Rights>,
     pub control: mpsc::Sender<HostMessage>,
+    /// It stops when the session does, or this look at the screen.
     pub line: Line,
     /// The screens as the viewer knows them.
     pub screens: Vec<Screen>,
@@ -70,7 +77,9 @@ impl VideoThread {
         let limits = (settings.min_kbps, settings.max_kbps);
         let mut rate = RateControl::new(limits, first, Instant::now());
         while let Some((request, version)) = self.desk.wanted.next() {
-            if !self.serve(&request, version, &mut rate) {
+            let goes_on = self.serve(&request, version, &mut rate);
+            self.looks.end(self.session);
+            if !goes_on {
                 break;
             }
         }
@@ -88,7 +97,11 @@ impl VideoThread {
             let request = within(request, &settings);
             rate.set_limits(settings.min_kbps, request.max_kbps);
             rate.set_pace(request.max_fps);
-            let over = if self.rights.borrow().view {
+            let over = if !self.rights.borrow().view {
+                Over::Failed(String::from(NOT_ALLOWED))
+            } else if !self.may_look(request.screen) {
+                Over::Lost(String::from(looks::TAKEN))
+            } else {
                 match self.backend.open_video(&request) {
                     Ok(mut source) => {
                         let mut first = || {
@@ -101,12 +114,13 @@ impl VideoThread {
                     Err(Error::Lost(reason)) => Over::Lost(reason),
                     Err(error) => Over::Failed(error.to_string()),
                 }
-            } else {
-                Over::Failed(String::from(NOT_ALLOWED))
             };
             let reason = match over {
                 Over::Changed => return true,
-                Over::Ended => return false,
+                Over::Ended => {
+                    // Or only this look, for another of the same device.
+                    return self.line.stop.is_cancelled() && !self.stop.is_cancelled();
+                }
                 Over::Failed(reason) => {
                     self.desk.wanted.clear(version);
                     return self.stopped(&request, reason);
@@ -130,6 +144,22 @@ impl VideoThread {
             self.desk.wanted.wait(pokes, pause);
             pause = (pause * 2).min(Duration::from_secs(1));
         }
+    }
+
+    /// Whether the system can show the screen to this session too.
+    fn may_look(&mut self, screen: ScreenId) -> bool {
+        if !self.backend.shows_a_screen_once() {
+            return true;
+        }
+        self.line.stop = self.stop.child_token();
+        self.looks.begin(Look {
+            session: self.session,
+            device: self.device,
+            screen,
+            desk: Arc::clone(&self.desk),
+            control: self.control.clone(),
+            over: self.line.stop.clone(),
+        })
     }
 
     fn stopped(&self, request: &VideoRequest, reason: String) -> bool {

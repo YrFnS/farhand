@@ -58,6 +58,9 @@ pub(super) struct FakeVideo {
     pub every_us: AtomicU64,
     /// Pictures handed over.
     pub made: AtomicU64,
+    /// Only one can have its picture, and how many have it.
+    pub once: AtomicBool,
+    pub open: AtomicU32,
     /// It gets lost, and can't be opened while this is set.
     pub lost: AtomicBool,
     pub broken: AtomicBool,
@@ -78,6 +81,8 @@ impl FakeSystem {
                 bytes: AtomicU32::new(5_000),
                 every_us: AtomicU64::new(2_000),
                 made: AtomicU64::new(0),
+                once: AtomicBool::new(false),
+                open: AtomicU32::new(0),
                 lost: AtomicBool::new(false),
                 broken: AtomicBool::new(false),
             }),
@@ -122,6 +127,10 @@ impl HostBackend for FakeSystem {
         if self.video.lost.load(Ordering::Relaxed) {
             return Err(Error::Lost("The monitor is off.".into()));
         }
+        if self.shows_a_screen_once() && self.video.open.load(Ordering::Relaxed) > 0 {
+            return Err(Error::Lost("The parameter is incorrect.".into()));
+        }
+        self.video.open.fetch_add(1, Ordering::Relaxed);
         self.log.push(Done::VideoOpened(request.clone()));
         Ok(Box::new(FakeSource {
             video: Arc::clone(&self.video),
@@ -129,6 +138,10 @@ impl HostBackend for FakeSystem {
             key: true,
             width: self.video.width.load(Ordering::Relaxed),
         }))
+    }
+
+    fn shows_a_screen_once(&self) -> bool {
+        self.video.once.load(Ordering::Relaxed)
     }
 
     fn makes_screens(&self) -> bool {
@@ -249,6 +262,7 @@ impl VideoSource for FakeSource {
 
 impl Drop for FakeSource {
     fn drop(&mut self) {
+        self.video.open.fetch_sub(1, Ordering::Relaxed);
         self.log.push(Done::VideoClosed);
     }
 }

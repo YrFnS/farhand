@@ -12,6 +12,7 @@ mod guard;
 mod hostile;
 mod input;
 mod log;
+mod looks;
 mod network;
 mod own_screen;
 mod pairing;
