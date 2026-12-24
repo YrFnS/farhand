@@ -122,7 +122,7 @@ impl App {
         data.set_version(env!("CARGO_PKG_VERSION").into());
         data.set_windows(cfg!(windows));
         #[cfg(target_os = "linux")]
-        data.set_hypr_file(crate::sys::hyprland::STOP.here().0.into());
+        data.set_hypr_file(crate::sys::hyprland::Line::Stop.here().0.into());
         data.set_devices(ModelRc::from(Rc::clone(&self.rows.devices)));
         data.set_nearby(ModelRc::from(Rc::clone(&self.rows.nearby)));
         data.set_sessions(ModelRc::from(Rc::clone(&self.rows.sessions)));

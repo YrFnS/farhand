@@ -5,7 +5,7 @@ use std::path::{Path, PathBuf};
 
 use crate::control::Request;
 
-pub const HELP: &str = "\
+const HELP: &str = "\
 farhand: control your own devices from each other
 
   farhand                         open the window, or show the one that is open
@@ -21,12 +21,15 @@ farhand: control your own devices from each other
 
 A device is named as in the window. The start of its name is enough when no
 other begins the same way.
-
-To stop with a key on Hyprland, add this to hyprland.lua:
-  hl.bind(\"CTRL + ALT + SHIFT + Escape\", hl.dsp.exec_cmd(\"farhand stop\"), { dont_inhibit = true, locked = true })
-or, in a version that still reads hyprland.conf:
-  bindpl = CTRL ALT SHIFT, Escape, exec, farhand stop
 ";
+
+pub fn help() -> String {
+    #[cfg(target_os = "linux")]
+    let more = crate::sys::hyprland::help();
+    #[cfg(not(target_os = "linux"))]
+    let more = "";
+    format!("{HELP}{more}")
+}
 
 /// Not for people, so the help doesn't name it.
 #[cfg(target_os = "linux")]

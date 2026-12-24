@@ -6,14 +6,17 @@
 use std::path::Path;
 use std::process::Command;
 
+const PROGRAM: &str = env!("CARGO_BIN_EXE_farhand");
+
 /// What a function of `scripts/linux.sh` says, with a stand-in for `ffmpeg`.
+/// The program is the one that these tests can ask for its help.
 fn script(settings: &Path, ffmpeg: &str, function: &str) -> String {
     let script = include_str!("../../../scripts/linux.sh");
     let (functions, _) = script.split_once("# --- Here it begins").unwrap();
     let done = Command::new("bash")
         .arg("-c")
         .arg(format!(
-            "{functions}\nprogram=farhand\nffmpeg() {{ {ffmpeg}; }}\n{function}"
+            "{functions}\nprogram='{PROGRAM}'\nffmpeg() {{ {ffmpeg}; }}\n{function}"
         ))
         .env("XDG_CONFIG_HOME", settings)
         .output()
@@ -27,10 +30,7 @@ fn the_script_and_the_help_have_the_same_lines_for_hyprland() {
     let settings = std::env::temp_dir().join(format!("farhand-script-{}", std::process::id()));
     let folder = settings.join("hypr");
     std::fs::create_dir_all(&folder).unwrap();
-    let help = Command::new(env!("CARGO_BIN_EXE_farhand"))
-        .arg("--help")
-        .output()
-        .unwrap();
+    let help = Command::new(PROGRAM).arg("--help").output().unwrap();
     let help = String::from_utf8(help.stdout).unwrap();
     let key = || {
         let said = script(&settings, "true", "name_hyprland_lines");

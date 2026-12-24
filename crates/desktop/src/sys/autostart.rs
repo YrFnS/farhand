@@ -43,7 +43,7 @@ mod here {
     use std::process::Command;
 
     use super::unit;
-    use crate::sys::hyprland::START;
+    use crate::sys::hyprland::Line;
 
     const NAME: &str = "farhand.service";
 
@@ -84,7 +84,7 @@ mod here {
     /// What a person has to add when their desktop doesn't tell systemd that
     /// it runs.
     fn no_target() -> String {
-        let (file, line) = START.here();
+        let (file, line) = Line::Start.here();
         format!(
             "It is set, but this desktop doesn't tell systemd when it starts. Add this line to {file}: {line}"
         )

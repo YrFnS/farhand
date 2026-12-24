@@ -50,7 +50,7 @@ pub fn to_page(settings: &Settings, prefs: &Prefs, start_at_login: bool) -> Opti
     #[cfg(windows)]
     let stop_key = prefs.stop_key.as_str();
     #[cfg(target_os = "linux")]
-    let stop_key = crate::sys::hyprland::STOP.here().1;
+    let stop_key = crate::sys::hyprland::Line::Stop.here().1;
     let hevc = settings.codecs.first() == Some(&Codec::Hevc);
     Options {
         device_name: settings.device_name.as_str().into(),

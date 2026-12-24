@@ -53,5 +53,5 @@ fn the_rest_is_understood_or_refused() {
 #[test]
 fn the_helper_is_there_and_not_in_the_help() {
     assert_eq!(say(&[MIND_SCREEN]), Ok(Command::MindScreen));
-    assert!(!HELP.contains(MIND_SCREEN));
+    assert!(!help().contains(MIND_SCREEN));
 }

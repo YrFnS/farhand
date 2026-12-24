@@ -70,7 +70,7 @@ fn main() -> ExitCode {
 
 fn run(command: Command) -> Result<String, String> {
     match command {
-        Command::Help => Ok(cli::HELP.into()),
+        Command::Help => Ok(cli::help()),
         #[cfg(target_os = "linux")]
         Command::MindScreen => {
             sys::signals::ignore();
