@@ -63,7 +63,7 @@ impl WindowsCapture {
             if is_gone(&e) {
                 card_gone(&e)
             } else {
-                failed("the graphics card can't be used", &e)
+                lost("the graphics card can't be used", &e)
             }
         })?;
         let duplication = Duplication::open(&gpu, &place.device).map_err(|e| explain(&e))?;
@@ -263,6 +263,9 @@ fn card_gone(why: &windows::core::Error) -> Error {
     lost("the graphics card's driver restarted", why)
 }
 
+/// All of these can pass by themselves: a change of the display's mode or of
+/// the driver brings any of them. So each is worth another try, and the
+/// viewer hears why there is no picture meanwhile.
 fn explain(why: &windows::core::Error) -> Error {
     match why.code() {
         E_ACCESSDENIED => Error::Lost(
@@ -275,9 +278,9 @@ fn explain(why: &windows::core::Error) -> Error {
             Error::Lost("nobody is signed in at that PC's own screen".into())
         }
         DXGI_ERROR_NOT_CURRENTLY_AVAILABLE => {
-            Error::Failed("too many programs record that screen already. Close one".into())
+            Error::Lost("too many programs record that screen already. Close one".into())
         }
-        DXGI_ERROR_UNSUPPORTED => Error::Failed(
+        DXGI_ERROR_UNSUPPORTED => Error::Lost(
             "Windows can't capture that screen from here. On a laptop with two graphics cards, \
              set farhand to the power saving one in Settings, Display, Graphics"
                 .into(),

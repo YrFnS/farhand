@@ -359,6 +359,22 @@ fn a_screen_that_was_taken_away_is_lost_only_after_a_while() {
     assert!(matches!(error, Error::Lost(_)), "{error}");
 }
 
+/// The core tries again only what was lost, and stops for good at the rest.
+#[test]
+fn every_reason_is_worth_another_try() {
+    for code in [
+        E_ACCESSDENIED,
+        DXGI_ERROR_NOT_FOUND,
+        DXGI_ERROR_SESSION_DISCONNECTED,
+        DXGI_ERROR_NOT_CURRENTLY_AVAILABLE,
+        DXGI_ERROR_UNSUPPORTED,
+        DXGI_ERROR_ACCESS_LOST,
+    ] {
+        let error = explain(&code.into());
+        assert!(matches!(error, Error::Lost(_)), "{code:?}: {error}");
+    }
+}
+
 #[test]
 fn a_driver_that_restarted_is_said_at_once() {
     let mut capture = still(vec![Step::Drawn(A), Step::Fail(DXGI_ERROR_DEVICE_REMOVED)]);
