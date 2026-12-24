@@ -15,9 +15,10 @@ import kotlin.concurrent.thread
 import kotlin.math.max
 
 /**
- * Puts encoded pictures on a surface as soon as they are decoded. Nothing waits in here: a
- * picture that can't go in now is dropped and a key frame asked for, and of several that come
- * out together only the newest is shown.
+ * Puts encoded pictures on a surface as soon as they are decoded. A decoder that is busy gets a
+ * moment, because a dropped picture costs a key frame, which would keep it busy for longer. The
+ * other device sends nothing more meanwhile. Of several pictures that come out together only the
+ * newest is shown.
  *
  * [params] and [picture] come on the core's thread, [attach] and [detach] on the main one.
  */
@@ -31,6 +32,7 @@ class VideoPlayer(private val panelRates: List<Float>, private val events: Event
     }
 
     private val lock = Any()
+    private val patience = Patience(PATIENCE_NANOS)
     private val clock = HandlerThread("shown").apply { start() }
     private var surface: Surface? = null
     private var params: VideoParams? = null
@@ -69,21 +71,42 @@ class VideoPlayer(private val panelRates: List<Float>, private val events: Event
         setRate()
     }
 
-    fun picture(seq: Long, key: Boolean, data: ByteBuffer): Unit = synchronized(lock) {
-        val params = params ?: return
-        val surface = surface ?: return
+    fun picture(seq: Long, key: Boolean, data: ByteBuffer) {
+        // The lock is free between the tries, so that `detach` never waits for a decoder.
+        val settled = patience.until { synchronized(lock) { taken(seq, key, data) } }
+        if (!settled) synchronized(lock) { lost() }
+    }
+
+    /** False when the decoder has no room yet. */
+    private fun taken(seq: Long, key: Boolean, data: ByteBuffer): Boolean {
+        val params = params ?: return true
+        val surface = surface ?: return true
         if (decoder?.broken == true) failed(params.codec)
-        if (waitForKey && !key) return askForKey()
-        val decoder = decoder ?: open(params, surface, data) ?: return failed(params.codec)
-        last = seq
-        if (decoder.feed((before + seq) * STEP_US, key, data)) {
-            waitForKey = false
-            if (failures > 0 && System.nanoTime() - goodSince > GOOD_NANOS) failures = 0
-        } else {
-            // The pictures after it build on this one.
-            waitForKey = true
+        if (waitForKey && !key) {
             askForKey()
+            return true
         }
+        val decoder = decoder ?: open(params, surface, data)
+        if (decoder == null) {
+            failed(params.codec)
+            return true
+        }
+        when (decoder.feed((before + seq) * STEP_US, key, data)) {
+            Fed.Full -> return false
+            Fed.Lost -> lost()
+            Fed.In -> {
+                waitForKey = false
+                if (failures > 0 && System.nanoTime() - goodSince > GOOD_NANOS) failures = 0
+            }
+        }
+        last = seq
+        return true
+    }
+
+    /** The pictures after it build on this one. */
+    private fun lost() {
+        waitForKey = true
+        askForKey()
     }
 
     /** Each failure makes the next try a more careful one. `first` is the key frame it starts with. */
@@ -142,6 +165,8 @@ class VideoPlayer(private val panelRates: List<Float>, private val events: Event
         if (seq >= 0) events.shown(seq)
     }
 
+    private enum class Fed { In, Full, Lost }
+
     private inner class Decoder(
         params: VideoParams,
         surface: Surface,
@@ -194,21 +219,22 @@ class VideoPlayer(private val panelRates: List<Float>, private val events: Event
             }
         }
 
-        fun feed(timeUs: Long, key: Boolean, data: ByteBuffer): Boolean = try {
-            val index = codec.dequeueInputBuffer(PATIENCE_US)
+        /** Never waits. */
+        fun feed(timeUs: Long, key: Boolean, data: ByteBuffer): Fed = try {
+            val index = codec.dequeueInputBuffer(0)
             val buffer = if (index >= 0) codec.getInputBuffer(index) else null
-            if (buffer == null) false else {
+            if (buffer == null) Fed.Full else {
                 val size = data.remaining()
                 val fits = size <= buffer.capacity()
                 if (fits) buffer.put(data)
                 val flags = if (key) MediaCodec.BUFFER_FLAG_KEY_FRAME else 0
                 codec.queueInputBuffer(index, 0, if (fits) size else 0, timeUs, flags)
                 if (fedAt == 0L) fedAt = System.nanoTime()
-                fits
+                if (fits) Fed.In else Fed.Lost
             }
         } catch (e: IllegalStateException) {
             broke(e)
-            false
+            Fed.Lost
         }
 
         private fun run() {
@@ -268,7 +294,8 @@ class VideoPlayer(private val panelRates: List<Float>, private val events: Event
         const val TAG = "farhand"
         /** Decoders only carry the time along. Whole milliseconds survive those that round. */
         const val STEP_US = 1_000L
-        const val PATIENCE_US = 20_000L
+        /** Shorter than what the other device takes for a stall. */
+        const val PATIENCE_NANOS = 200_000_000L
         const val WAIT_US = 20_000L
         const val JOIN_MILLIS = 200L
         const val ASK_NANOS = 300_000_000L

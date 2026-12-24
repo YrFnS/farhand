@@ -3,6 +3,7 @@ package com.yrfns.farhand.checks.viewer
 import com.yrfns.farhand.core.Codec
 import com.yrfns.farhand.core.EndReason
 import com.yrfns.farhand.viewer.Backoff
+import com.yrfns.farhand.viewer.Patience
 import com.yrfns.farhand.viewer.SoundBacklog
 import com.yrfns.farhand.viewer.Spot
 import com.yrfns.farhand.viewer.ViewTransform
@@ -200,6 +201,17 @@ private fun startChecks() {
             listOf(one + listOf(0x40, 1, 5) + one + listOf(0x42, 1, 6) + one + listOf(0x44, 1, 7)),
             sets(Codec.Hevc, unit(0x44, 1, 7), unit(0x40, 1, 5), unit(0x42, 1, 6), unit(0x26, 1, 0, 0)),
         )
+    }
+    check("video: a busy decoder gets its time, and no more") {
+        fun tries(free: Int, limit: Long): Pair<Boolean, Int> {
+            var now = Long.MAX_VALUE - 3 // Java's clock may start anywhere.
+            var count = 0
+            val settled = Patience(limit, { now }, { now += 2 }).until { ++count == free }
+            return settled to count
+        }
+        same(true to 1, tries(free = 1, limit = 0), "with room at once;")
+        same(true to 30, tries(free = 30, limit = 200), "with room after 58;")
+        same(false to 101, tries(free = 500, limit = 200), "with none for long;")
     }
     check("start: a key frame that lacks one gives none") {
         same(null, sets(Codec.H264, unit(0x67, 1), unit(0x65, 1)))
