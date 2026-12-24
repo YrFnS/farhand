@@ -131,6 +131,10 @@ impl HostBackend for Pc {
         Ok(Box::new(self.desktop()?.input()?))
     }
 
+    fn opens_input_early(&self) -> bool {
+        cfg!(target_os = "linux")
+    }
+
     fn open_audio(&self) -> Result<Box<dyn AudioSource>> {
         let sound = self.desktop()?.sound()?;
         Ok(Box::new(OpusSource::new(Box::new(sound), SOUND_KBPS)?))

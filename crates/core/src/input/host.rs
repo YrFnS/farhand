@@ -28,12 +28,15 @@ struct State {
     queue: InputQueue,
     /// Let go of everything first.
     release: bool,
+    /// The right to control was given.
+    ready: bool,
     closed: bool,
 }
 
 enum Next {
     Event(InputEvent),
     Release,
+    Ready,
     Closed,
 }
 
@@ -73,6 +76,12 @@ impl InputDesk {
         self.room.notify_one();
     }
 
+    /// The first event may come soon.
+    pub(crate) fn ready(&self) {
+        lock(&self.state).ready = true;
+        self.arrived.notify_one();
+    }
+
     /// The thread lets go of everything and ends.
     pub(crate) fn close(&self) {
         let mut state = lock(&self.state);
@@ -87,7 +96,7 @@ impl InputDesk {
         let mut state = self
             .arrived
             .wait_while(lock(&self.state), |state| {
-                !state.closed && !state.release && state.queue.len() == 0
+                !state.closed && !state.release && !state.ready && state.queue.len() == 0
             })
             .unwrap_or_else(PoisonError::into_inner);
         if state.closed {
@@ -95,6 +104,9 @@ impl InputDesk {
         }
         if std::mem::take(&mut state.release) {
             return Next::Release;
+        }
+        if std::mem::take(&mut state.ready) {
+            return Next::Ready;
         }
         let event = state.queue.pop();
         drop(state);
@@ -121,6 +133,14 @@ impl InputThread {
                 Next::Closed => return,
                 Next::Release => {
                     sink = None;
+                    continue;
+                }
+                Next::Ready => {
+                    if self.rights.borrow().control && sink.is_none() {
+                        // What is wrong is said when it matters: with the
+                        // first event, which tries again.
+                        sink = self.backend.open_input().ok();
+                    }
                     continue;
                 }
                 Next::Event(event) => event,

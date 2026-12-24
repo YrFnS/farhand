@@ -1,4 +1,5 @@
 use std::sync::Arc;
+use std::sync::atomic::Ordering;
 use std::time::{Duration, Instant};
 
 use farhand_proto::{EndReason, InputEvent, Key, Rights, StreamKind, ViewerMessage};
@@ -242,6 +243,37 @@ fn control_is_checked_and_what_is_held_is_released() {
         .wait(|seen| (*seen == Seen::Rights(Rights::ALL)).then_some(()));
     looking.input(key(true));
     eventually(|| host.system.inputs().len() == 2);
+}
+
+#[test]
+fn a_system_that_needs_time_gets_its_input_before_the_first_event() {
+    let (host, viewer) = pair();
+    host.system.early_input.store(true, Ordering::Relaxed);
+    let opened = || {
+        let all = host.system.log.all();
+        all.iter()
+            .filter(|done| **done == Done::InputOpened)
+            .count()
+    };
+    let (looking, _view) = viewer.look_at(&host);
+    eventually(|| opened() == 1);
+    looking.input(key(true));
+    eventually(|| host.system.inputs() == [key(true)]);
+    assert_eq!(opened(), 1);
+
+    // Only while the other device may control this one.
+    let hands_off = Rights {
+        control: false,
+        ..Rights::ALL
+    };
+    host.node.set_rights(viewer.id(), hands_off).unwrap();
+    host.system
+        .log
+        .wait(|done| (*done == Done::Released).then_some(()));
+    assert_eq!(opened(), 1);
+    host.wait_alone();
+    host.node.set_rights(viewer.id(), Rights::ALL).unwrap();
+    eventually(|| opened() == 2);
 }
 
 /// What the host reads from someone who doesn't keep to the protocol.

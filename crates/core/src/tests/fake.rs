@@ -18,6 +18,8 @@ use crate::util::lock;
 /// What happened to the made-up system.
 #[derive(Debug, Clone, PartialEq)]
 pub(super) enum Done {
+    /// Told only of a system that opens it early.
+    InputOpened,
     Input(InputEvent),
     /// A sink was dropped, and with it everything it held.
     Released,
@@ -37,6 +39,7 @@ pub(super) struct FakeSystem {
     pub clipboard: Arc<FakeClipboard>,
     /// Input gets lost once, as when a desktop switches.
     pub lose_input: Arc<AtomicBool>,
+    pub early_input: AtomicBool,
     pub wake: Mutex<Vec<WakeTarget>>,
 }
 
@@ -73,6 +76,7 @@ impl FakeSystem {
                 broken: AtomicBool::new(false),
             }),
             lose_input: Arc::new(AtomicBool::new(false)),
+            early_input: AtomicBool::new(false),
             wake: Mutex::new(Vec::new()),
             log,
         }
@@ -119,7 +123,14 @@ impl HostBackend for FakeSystem {
         }))
     }
 
+    fn opens_input_early(&self) -> bool {
+        self.early_input.load(Ordering::Relaxed)
+    }
+
     fn open_input(&self) -> Result<Box<dyn InputSink>> {
+        if self.opens_input_early() {
+            self.log.push(Done::InputOpened);
+        }
         Ok(Box::new(FakeSink {
             log: Arc::clone(&self.log),
             lose: Arc::clone(&self.lose_input),

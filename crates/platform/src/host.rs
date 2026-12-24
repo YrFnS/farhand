@@ -24,6 +24,14 @@ pub trait HostBackend: Send + Sync {
         Err(Error::Unsupported("this device can't be controlled".into()))
     }
 
+    /// Whether to call `open_input` as soon as a device may control this one,
+    /// and not with its first event. On a desktop without a mouse the
+    /// programs learn of ours only once it is there, and would miss a click
+    /// that comes along with it.
+    fn opens_input_early(&self) -> bool {
+        false
+    }
+
     /// The sound the device plays, not its microphone.
     fn open_audio(&self) -> Result<Box<dyn AudioSource>> {
         Err(Error::Unsupported(
