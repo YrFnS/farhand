@@ -79,6 +79,9 @@ pub(crate) struct RateControl {
     bold: bool,
     /// The rate was used and carried, so it says something.
     judged: bool,
+    /// What it was before nothing at all got through any more. That is how a
+    /// connection ends too, and then it says nothing about the network.
+    before_silence: Option<(f64, Option<(f64, Instant)>)>,
 }
 
 #[derive(Debug, Clone, Copy)]
@@ -107,17 +110,13 @@ impl RateControl {
             trouble: None,
             bold: first.near || first.known == 0,
             judged: false,
+            before_silence: None,
         }
     }
 
     /// In kilobits a second.
-    #[expect(
-        clippy::cast_possible_truncation,
-        clippy::cast_sign_loss,
-        reason = "it is kept between two u32"
-    )]
     pub(crate) fn kbps(&self) -> u32 {
-        self.kbps as u32
+        whole(self.kbps)
     }
 
     pub(crate) fn lowest_round_trip(&self) -> Option<Duration> {
@@ -127,8 +126,9 @@ impl RateControl {
     /// What to remember of this way, where `known` is on record. Without
     /// trouble only the settings held it back, so a lower rate says nothing.
     pub(crate) fn worth_knowing(&self, known: u32) -> Option<u32> {
-        let kbps = self.kbps();
-        let new = self.trouble.is_some() || self.judged && kbps > known;
+        let (kbps, trouble) = self.before_silence.unwrap_or((self.kbps, self.trouble));
+        let kbps = whole(kbps);
+        let new = trouble.is_some() || self.judged && kbps > known;
         (new && kbps != known).then_some(kbps)
     }
 
@@ -157,6 +157,7 @@ impl RateControl {
 
     /// A picture arrived. `round_trip` is the network's own at this moment.
     pub(crate) fn answered(&mut self, answer: Answer, round_trip: Duration) {
+        self.before_silence = None;
         let lowest = self.lowest.update(round_trip, answer.answered);
         let busy = |way: Duration| {
             let earliest = (answer.sent + way).max(answer.previous);
@@ -172,6 +173,7 @@ impl RateControl {
 
     /// Nothing got through for a while.
     pub(crate) fn stalled(&mut self, now: Instant) {
+        self.before_silence.get_or_insert((self.kbps, self.trouble));
         self.trouble = Some((self.kbps, now));
         self.set(self.kbps / 2.0);
         self.restart(now);
@@ -242,6 +244,15 @@ impl RateControl {
     fn set(&mut self, kbps: f64) {
         self.kbps = kbps.clamp(f64::from(self.min), f64::from(self.max));
     }
+}
+
+#[expect(
+    clippy::cast_possible_truncation,
+    clippy::cast_sign_loss,
+    reason = "a rate is kept between two u32"
+)]
+fn whole(kbps: f64) -> u32 {
+    kbps as u32
 }
 
 #[cfg(test)]

@@ -249,3 +249,23 @@ fn only_what_was_tried_is_remembered() {
     modest.run(Duration::from_secs(5));
     assert_eq!(modest.rate.worth_knowing(25_000), None);
 }
+
+#[test]
+fn a_connection_that_breaks_leaves_the_rate_it_had() {
+    let mut network = Network::starting(HOME, 300_000, ms(4), 30_000);
+    network.run(Duration::from_secs(5));
+    let (rate, now) = (&mut network.rate, network.now);
+    // Three times nothing, and then the connection is given up.
+    for second in 1..=3 {
+        rate.stalled(now + Duration::from_secs(second));
+    }
+    assert!(rate.kbps() < 5_000);
+    assert_eq!(rate.worth_knowing(0), Some(30_000));
+    assert_eq!(rate.worth_knowing(30_000), None, "nothing new");
+
+    // Something got through after all: then it was the network.
+    network.line_kbps = 4_000;
+    network.run(Duration::from_secs(3));
+    let known = network.rate.worth_knowing(30_000).unwrap();
+    assert!(known < 6_000, "{known}");
+}
