@@ -9,9 +9,11 @@ use std::time::Duration;
 
 use farhand_core::{Event, Events, Node, NodeConfig, Settings};
 use farhand_linux::LinuxDesktop;
-use farhand_linux::testing::{Speakers, Sway, eventually};
+use farhand_linux::testing::{FakeHyprland, Speakers, Sway, Version, eventually};
 use farhand_platform::HostBackend;
 use farhand_proto::Platform;
+
+const HYPRLAND: &str = "played";
 
 pub struct Pc {
     pub name: &'static str,
@@ -19,6 +21,8 @@ pub struct Pc {
     pub farhand: Option<Child>,
     pub speakers: Option<Speakers>,
     pub sway: Sway,
+    /// Farhand takes the desktop for this one, if there is one.
+    pub hyprland: Option<FakeHyprland>,
     bus: Child,
     pub home: PathBuf,
 }
@@ -50,9 +54,18 @@ impl Pc {
             farhand: None,
             speakers: None,
             sway,
+            hyprland: None,
             bus,
             home,
         }
+    }
+
+    /// Gives it a stand-in for Hyprland's own socket. It says yes to a
+    /// screen, and Sway knows nothing of that.
+    pub fn play_hyprland(&mut self, version: Version) -> &FakeHyprland {
+        let folder = self.sway.folder.join("hypr").join(HYPRLAND);
+        let hyprland = FakeHyprland::start(&folder, version, &["HEADLESS-1"]);
+        self.hyprland.insert(hyprland)
     }
 
     pub fn data(&self) -> PathBuf {
@@ -77,6 +90,9 @@ impl Pc {
             .env_remove("DISPLAY")
             // Without sound of its own, a PC must not find the one outside.
             .env("PIPEWIRE_RUNTIME_DIR", self.sway.folder.join("no-sound"));
+        if self.hyprland.is_some() {
+            command.env("HYPRLAND_INSTANCE_SIGNATURE", HYPRLAND);
+        }
         if let Some(speakers) = &self.speakers {
             command.env("PIPEWIRE_RUNTIME_DIR", &speakers.folder);
         }
@@ -204,7 +220,7 @@ fn find(node: &serde_json::Value, app_id: &str) -> Option<Rect> {
         .find_map(|node| find(node, app_id))
 }
 
-struct Nothing;
+pub struct Nothing;
 impl HostBackend for Nothing {}
 
 struct Told(mpsc::Sender<Event>);
@@ -261,7 +277,7 @@ impl Core {
         Self { node, told }
     }
 
-    fn of(pc: &Pc, change: &dyn Fn(&mut Settings)) -> Self {
+    pub fn of(pc: &Pc, change: &dyn Fn(&mut Settings)) -> Self {
         Self::start(
             pc.name,
             Platform::Linux,
@@ -297,7 +313,11 @@ pub fn pair(host: &Pc, viewer: &Pc, change: &dyn Fn(&mut Settings)) {
 
 /// The same with a device that already runs.
 pub fn pair_with(host: &Core, viewer: &Pc, change: &dyn Fn(&mut Settings)) {
-    let viewer = Core::of(viewer, change);
+    join(host, &Core::of(viewer, change));
+}
+
+/// The same with two of them.
+pub fn join(host: &Core, viewer: &Core) {
     let offer = host.node.open_pairing().unwrap();
     viewer.node.pair_with_link(&offer.link).unwrap();
     host.wait_for_pairing();

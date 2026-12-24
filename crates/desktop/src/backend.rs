@@ -9,6 +9,8 @@ use farhand_platform::{
     SoundCapture, VideoSource,
 };
 use farhand_proto::{PointerLook, Screen, VideoRequest, WakeTarget};
+#[cfg(target_os = "linux")]
+use farhand_proto::{ScreenId, ScreenShape};
 
 /// Plenty for stereo music, and nothing beside a picture.
 const SOUND_KBPS: u32 = 128;
@@ -32,7 +34,10 @@ mod system {
         /// The Wayland desktop checks the size of a copy as it reads one,
         /// and the core checks it against the setting.
         pub fn new(_max_clipboard_bytes: usize) -> Result<Self> {
-            LinuxDesktop::new().map(Self)
+            let desktop = LinuxDesktop::new()?;
+            // Without an answer from Hyprland there is nothing to clear up.
+            _ = desktop.tidy_screens();
+            Ok(Self(desktop))
         }
 
         pub fn screens(&self) -> Result<Vec<Screen>> {
@@ -49,6 +54,22 @@ mod system {
 
         pub fn input(&self) -> Result<impl InputSink + use<>> {
             self.0.open_input()
+        }
+
+        pub fn makes_screens(&self) -> bool {
+            self.0.makes_screens()
+        }
+
+        /// The helper is this very program, also when its file was replaced
+        /// by a newer one meanwhile.
+        pub fn shape_screen(&self, shape: &ScreenShape) -> Result<ScreenId> {
+            let mut minder = std::process::Command::new("/proc/self/exe");
+            minder.arg(crate::cli::MIND_SCREEN);
+            self.0.shape_screen(shape, &mut minder)
+        }
+
+        pub fn remove_screen(&self) {
+            self.0.remove_screen();
         }
 
         pub fn sound(&self) -> Result<impl SoundCapture + use<>> {
@@ -128,6 +149,23 @@ impl HostBackend for Pc {
             Ok(Box::new(desktop.capture(&options, memory == Memory::Main)?))
         };
         Ok(Box::new(PipelineSource::new(request, Box::new(open))?))
+    }
+
+    #[cfg(target_os = "linux")]
+    fn makes_screens(&self) -> bool {
+        self.desktop().is_ok_and(|desktop| desktop.makes_screens())
+    }
+
+    #[cfg(target_os = "linux")]
+    fn shape_screen(&self, shape: &ScreenShape) -> Result<ScreenId> {
+        self.desktop()?.shape_screen(shape)
+    }
+
+    #[cfg(target_os = "linux")]
+    fn remove_screen(&self) {
+        if let Ok(desktop) = self.desktop() {
+            desktop.remove_screen();
+        }
     }
 
     fn open_input(&self) -> Result<Box<dyn InputSink>> {

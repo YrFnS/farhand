@@ -1,6 +1,8 @@
 //! Logout, `systemctl stop` and Ctrl+C end farhand the same way as its own
 //! button: sessions say goodbye and nothing stays pressed.
 
+use std::sync::Arc;
+use std::sync::atomic::AtomicBool;
 use std::thread;
 
 use signal_hook::consts::{SIGHUP, SIGINT, SIGTERM};
@@ -22,4 +24,13 @@ pub fn listen(on_end: impl Fn() + Send + 'static) {
                 on_end();
             }
         });
+}
+
+/// Stays when all of farhand is told to end. For a program that has its own
+/// way to know when it is done.
+pub fn ignore() {
+    let asked = Arc::new(AtomicBool::new(false));
+    for signal in [SIGHUP, SIGINT, SIGTERM] {
+        let _ = signal_hook::flag::register(signal, Arc::clone(&asked));
+    }
 }

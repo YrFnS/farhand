@@ -71,6 +71,12 @@ fn main() -> ExitCode {
 fn run(command: Command) -> Result<String, String> {
     match command {
         Command::Help => Ok(cli::HELP.into()),
+        #[cfg(target_os = "linux")]
+        Command::MindScreen => {
+            sys::signals::ignore();
+            farhand_linux::mind_screen(std::io::stdin().lock());
+            Ok(String::new())
+        }
         Command::Version => Ok(format!("farhand {}", env!("CARGO_PKG_VERSION"))),
         Command::Ask(request) => match control::ask(&request)? {
             Some(answer) => told(answer),

@@ -28,6 +28,10 @@ or, in a version that still reads hyprland.conf:
   bindpl = CTRL ALT SHIFT, Escape, exec, farhand stop
 ";
 
+/// Not for people, so the help doesn't name it.
+#[cfg(target_os = "linux")]
+pub const MIND_SCREEN: &str = "mind-screen";
+
 #[derive(Debug, PartialEq, Eq)]
 pub enum Command {
     /// Run the app, or ask the running one to show itself.
@@ -40,6 +44,9 @@ pub enum Command {
     Ask(Request),
     Help,
     Version,
+    /// Farhand's own, beside a farhand that has added a screen.
+    #[cfg(target_os = "linux")]
+    MindScreen,
 }
 
 /// `folder` is where relative file names start.
@@ -54,6 +61,8 @@ pub fn parse(args: &[OsString], folder: &Path) -> Result<Command, String> {
     match words.as_slice() {
         [Some("--help" | "-h" | "help"), ..] => Ok(Command::Help),
         [Some("--version" | "-V")] => Ok(Command::Version),
+        #[cfg(target_os = "linux")]
+        [Some(MIND_SCREEN)] => Ok(Command::MindScreen),
         [Some("stop")] => Ok(Command::Ask(Request::Stop)),
         [Some("quit")] => Ok(Command::Ask(Request::Quit)),
         [Some("status")] => Ok(Command::Ask(Request::Status)),
