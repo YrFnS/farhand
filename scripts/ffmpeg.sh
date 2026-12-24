@@ -1,0 +1,108 @@
+#!/usr/bin/env bash
+# Builds a small FFmpeg for farhand on Windows, on a Linux PC. It has what
+# farhand uses and nothing else: a third of the files' size.
+#
+#   scripts/ffmpeg.sh            into target/ffmpeg-windows
+#   scripts/ffmpeg.sh <folder>   the same from sources that are there already
+#
+# Take the finished folder to the Windows PC and name it before the usual
+# script: $env:FFMPEG_DIR = 'C:\...\ffmpeg-windows'
+#
+# For NVIDIA cards and the processor. An AMD or Intel card needs the full
+# FFmpeg that windows.ps1 asks for. x264 makes the result GPL.
+set -euo pipefail
+
+repo=$(cd "$(dirname "$0")/.." && pwd)
+work=$repo/target/ffmpeg-build
+done=$repo/target/ffmpeg-windows
+host=x86_64-w64-mingw32
+sources=${1:-}
+[ -z "$sources" ] || sources=$(cd "$sources" && pwd)
+
+ubuntu=https://archive.ubuntu.com/ubuntu/pool
+# <file> <where from> <SHA-256>
+parts=(
+    "ffmpeg-9.0.2.tar.xz https://ffmpeg.org/releases/ffmpeg-9.0.2.tar.xz
+     8c3850283eb25fa026482078a04051e0be17347b09ef81a0849bec15a96e002e"
+    "opus-1.5.2.tar.gz https://downloads.xiph.org/releases/opus/opus-1.5.2.tar.gz
+     65c1d2f78b9f2fb20082c38cbe47c951ad5839345876e46941612ee87f9a7ce1"
+    "x264-0480cb0.tar.xz $ubuntu/universe/x/x264/x264_0.165.3223+git20250910.0480cb0.orig.tar.xz
+     de68ca43d0c6e09baeb86a38ed5cde86b0a84a21d6babcc569804201dc9df133"
+    "nv-codec-headers-12.1.14.0.tar.xz $ubuntu/universe/n/nv-codec-headers/nv-codec-headers_12.1.14.0.orig.tar.xz
+     0ca1a0c85b149646fa6ce4d600584507fdccf5a23d58e668d8701e89cee0c3fb"
+)
+
+stop() {
+    printf '%s\n' "$*" >&2
+    exit 1
+}
+
+missing=()
+for tool in "$host-gcc:mingw-w64-gcc" nasm:nasm make:make pkg-config:pkgconf curl:curl xz:xz; do
+    command -v "${tool%%:*}" >/dev/null || missing+=("${tool#*:}")
+done
+[ ${#missing[@]} -eq 0 ] ||
+    stop "This PC still needs: sudo pacman -S --needed ${missing[*]}
+(These are Arch's names.) Run this, then this script again."
+
+rm -rf "$repo/target/ffmpeg-build" "$repo/target/ffmpeg-windows"
+mkdir -p "$work" "$done"
+cd "$work"
+
+for part in "${parts[@]}"; do
+    read -r file from sum <<<"$(tr '\n' ' ' <<<"$part")"
+    if [ -n "$sources" ]; then
+        cp "$sources/$file" .
+    else
+        echo "Getting $file"
+        curl -fsSLo "$file" "$from"
+    fi
+    echo "$sum  $file" | sha256sum --check --quiet || stop "$file isn't the one that was tried."
+    mkdir "${file%%-[0-9]*}"
+    tar -xf "$file" -C "${file%%-[0-9]*}" --strip-components=1
+done
+
+libs=$work/libs
+export PKG_CONFIG_LIBDIR=$libs/lib/pkgconfig
+jobs=$(nproc)
+quietly() {
+    "$@" >>"$work/log" 2>&1 || {
+        tail -n 30 "$work/log" >&2
+        stop "This failed: $1 ... The whole story is in $work/log."
+    }
+}
+
+echo "Building opus"
+cd "$work/opus"
+quietly ./configure --host=$host --prefix="$libs" --disable-shared --enable-static \
+    --disable-doc --disable-extra-programs CFLAGS="-O2 -D_FORTIFY_SOURCE=0"
+quietly make -j"$jobs" install
+
+echo "Building x264"
+cd "$work/x264"
+quietly ./configure --host=$host --cross-prefix=$host- --prefix="$libs" --enable-static \
+    --disable-cli --bit-depth=8 --chroma-format=420
+quietly make -j"$jobs" install
+
+quietly make -C "$work/nv-codec-headers" PREFIX="$libs" install
+
+echo "Building FFmpeg"
+cd "$work/ffmpeg"
+quietly ./configure --prefix="$done" --target-os=mingw32 --arch=x86_64 \
+    --cross-prefix=$host- --pkg-config=pkg-config --pkg-config-flags=--static \
+    --enable-shared --disable-static --enable-gpl \
+    --disable-autodetect --disable-everything --disable-programs --disable-doc \
+    --disable-avdevice --disable-avformat --disable-avfilter --disable-network --disable-debug \
+    --disable-w32threads --enable-pthreads \
+    --enable-libx264 --enable-libopus --enable-ffnvcodec --enable-nvenc --enable-d3d11va \
+    --enable-encoder=h264_nvenc,hevc_nvenc,libx264,libopus \
+    --enable-decoder=h264,hevc,opus \
+    --enable-hwaccel=h264_d3d11va,h264_d3d11va2,hevc_d3d11va,hevc_d3d11va2 \
+    --extra-ldflags=-static-libgcc --extra-libs="-Wl,-Bstatic,-lwinpthread"
+quietly make -j"$jobs" install
+
+# Where Microsoft's linker looks for them.
+mv "$done"/bin/*.lib "$done/lib/"
+cp COPYING.GPLv2 "$done/"
+echo "Done: $done"
+du -ch "$done"/bin/*.dll
