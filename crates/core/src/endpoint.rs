@@ -7,7 +7,8 @@ use std::time::Duration;
 use farhand_proto::{ALPN_PAIR, ALPN_SESSION, DeviceId};
 use iroh::address_lookup::{DnsAddressLookup, PkarrPublisher, PkarrResolver};
 use iroh::endpoint::{
-    BindOpts, Builder, Connection, PortmapperConfig, QuicTransportConfig, VarInt, presets,
+    AckFrequencyConfig, BindOpts, Builder, Connection, PortmapperConfig, QuicTransportConfig,
+    VarInt, presets,
 };
 use iroh::{Endpoint, EndpointAddr, NetReportConfig, SecretKey};
 
@@ -34,6 +35,10 @@ const STREAM_WINDOW: u32 = 2 * 1024 * 1024;
 /// More than all streams together can fill, so a file that waits never keeps
 /// input or a picture from being written.
 const SEND_WINDOW: u64 = 64 * 1024 * 1024;
+
+/// How long the other end may wait before it confirms a lone packet, such as a
+/// click. QUIC's own 25 ms would be added to every wait for one that got lost.
+const ANSWER_WITHIN: Duration = Duration::from_millis(3);
 
 /// Streams the other side may open before it is let in: the first one.
 const FIRST_STREAMS: u32 = 1;
@@ -125,7 +130,12 @@ fn is_picked(url: &iroh::RelayUrl, relay: &RelayMode) -> bool {
 }
 
 fn transport() -> QuicTransportConfig {
+    // Both ends are asked for this, and a lost packet is sent again after so
+    // much less.
+    let mut answers = AckFrequencyConfig::default();
+    answers.max_ack_delay(Some(ANSWER_WITHIN));
     QuicTransportConfig::builder()
+        .ack_frequency_config(Some(answers))
         .max_idle_timeout(Some(
             SILENCE
                 .try_into()

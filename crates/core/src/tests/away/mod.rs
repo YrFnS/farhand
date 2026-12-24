@@ -2,6 +2,7 @@
 
 #[cfg(target_os = "linux")]
 mod lab;
+mod loss;
 #[cfg(target_os = "linux")]
 mod nat;
 mod relay;
