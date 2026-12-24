@@ -13,6 +13,12 @@ pub mod grab;
 pub mod hyprland;
 #[cfg(windows)]
 pub mod keyboard;
+#[cfg(target_os = "linux")]
+#[path = "notify_linux.rs"]
+pub mod notify;
+#[cfg(windows)]
+#[path = "notify_windows.rs"]
+pub mod notify;
 #[cfg(windows)]
 pub mod owner;
 #[cfg(any(windows, test))]

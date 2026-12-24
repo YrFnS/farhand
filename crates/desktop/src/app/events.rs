@@ -56,6 +56,7 @@ impl App {
                 self.sessions_changed();
             }
             Event::Transfer(status) => {
+                self.file_ended(&status);
                 let old = self.transfers.iter_mut().find(|old| old.id == status.id);
                 if let Some(old) = old {
                     *old = status;

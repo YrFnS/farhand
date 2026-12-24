@@ -73,6 +73,27 @@ fn a_transfer_says_where_it_goes() {
 }
 
 #[test]
+fn files_that_ended_are_told_of_together() {
+    let file = |name: &str, state: TransferState| TransferStatus {
+        id: TransferId(1),
+        device: DeviceId([0; 32]),
+        direction: Direction::Receiving,
+        name: name.into(),
+        size: 1,
+        done: 1,
+        state,
+    };
+    let done = |name| file(name, TransferState::Done(None));
+    let failed = |name| file(name, TransferState::Failed("The disk is full.".into()));
+    assert_eq!(files_ended(&[done("a.jpg")]), "a.jpg arrived");
+    assert_eq!(files_ended(&[done("a"), done("b")]), "2 files arrived");
+    assert_eq!(
+        files_ended(&[done("a"), failed("b"), done("c")]),
+        "2 files arrived\nb didn't get through: The disk is full."
+    );
+}
+
+#[test]
 fn a_reason_starts_like_a_sentence() {
     assert_eq!(sentence("that screen is off"), "That screen is off");
     assert_eq!(sentence("هذه شاشة"), "هذه شاشة");

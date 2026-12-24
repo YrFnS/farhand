@@ -6,6 +6,7 @@ mod above;
 mod acts;
 mod events;
 mod hosting;
+mod news;
 mod questions;
 mod requests;
 mod strip;
@@ -48,6 +49,7 @@ pub struct App {
     dropped: Vec<PathBuf>,
     /// What to say once there is a window.
     notice: Option<(String, bool)>,
+    news: news::News,
     ticker: Timer,
     // Other farhands find this one until it is dropped.
     _instance: Option<Instance>,
@@ -194,6 +196,7 @@ pub fn run(instance: Instance, background: bool, demo: bool) -> Result<(), Strin
         transfers: Vec::new(),
         dropped: Vec::new(),
         notice: None,
+        news: news::News::default(),
         ticker: Timer::default(),
         _instance: Some(instance),
     };
@@ -233,6 +236,9 @@ impl App {
     }
 
     fn say(&mut self, text: String, bad: bool) {
+        if bad {
+            self.tell("farhand".into(), text.clone());
+        }
         self.notice = Some((text, bad));
         self.show_notice();
     }

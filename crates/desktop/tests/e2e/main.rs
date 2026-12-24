@@ -9,6 +9,7 @@
 mod endings;
 mod eyes;
 mod input;
+mod notes;
 mod own_screen;
 mod pc;
 mod phone;

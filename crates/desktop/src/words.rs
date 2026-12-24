@@ -120,6 +120,31 @@ pub fn transfer(status: &TransferStatus, device: &str) -> String {
     }
 }
 
+/// What came of some files of one device, for a notification that has its
+/// name above.
+pub fn files_ended(files: &[TransferStatus]) -> String {
+    let count = |files: &[&TransferStatus]| match files {
+        [one] => one.name.clone(),
+        files => format!("{} files", files.len()),
+    };
+    let (mut arrived, mut failed) = (Vec::new(), Vec::new());
+    for file in files {
+        match &file.state {
+            TransferState::Failed(why) => failed.push((file, why)),
+            TransferState::Done(_) | TransferState::Running => arrived.push(file),
+        }
+    }
+    let mut lines = Vec::new();
+    if !arrived.is_empty() {
+        lines.push(format!("{} arrived", count(&arrived)));
+    }
+    if let Some((_, why)) = failed.first() {
+        let files: Vec<_> = failed.iter().map(|(file, _)| *file).collect();
+        lines.push(format!("{} didn't get through: {why}", count(&files)));
+    }
+    lines.join("\n")
+}
+
 /// Two groups of four are easier to read out loud.
 pub fn code(code: &str) -> String {
     let half = code.len() / 2;

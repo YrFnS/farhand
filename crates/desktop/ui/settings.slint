@@ -35,6 +35,8 @@ component ThisDevice inherits Card {
             Toggle { label: "Start at login"; checked: Data.options.start-at-login; toggled(on) => { Data.options.start-at-login = on; Act.apply(); } } }
         Row { name: "Keep running when the window is closed"; hint: "When off, closing the window ends farhand and nothing can reach this PC.";
             Toggle { label: "Keep running"; checked: Data.options.keep-running; toggled(on) => { Data.options.keep-running = on; Act.apply(); } } }
+        Row { name: "Notifications"; hint: "For files and errors, while you don't look at this window.";
+            Toggle { label: "Notifications"; checked: Data.options.notify; toggled(on) => { Data.options.notify = on; Act.apply(); } } }
         if Data.windows : Row { name: "Stop key"; hint: "Ends every session that controls this PC, from anywhere."; last: true;
             Words { value: Data.options.stop-key; done(text) => { Data.options.stop-key = text; Act.apply(); } } }
         if !Data.windows : Row { name: "Stop key"; hint: "Add this line to " + Data.hypr-file + ". It ends every session that controls this PC."; last: true;

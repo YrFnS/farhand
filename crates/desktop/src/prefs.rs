@@ -51,6 +51,8 @@ pub struct Prefs {
     pub theme: Theme,
     /// Closing the window hides it, and devices can still reach this PC.
     pub keep_running: bool,
+    /// The system tells of errors and files while nobody looks at the window.
+    pub notify: bool,
     /// Windows only. On Hyprland the key is bound in its own settings.
     pub stop_key: String,
     pub viewer_sound: bool,
@@ -66,6 +68,7 @@ impl Default for Prefs {
         Self {
             theme: Theme::System,
             keep_running: true,
+            notify: true,
             stop_key: String::from("Ctrl+Alt+Shift+Escape"),
             viewer_sound: true,
             viewer_stats: false,

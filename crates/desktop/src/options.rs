@@ -57,6 +57,7 @@ pub fn to_page(settings: &Settings, prefs: &Prefs, start_at_login: bool) -> Opti
         theme: theme(prefs),
         start_at_login,
         keep_running: prefs.keep_running,
+        notify: prefs.notify,
         stop_key: stop_key.into(),
         port: settings.port.into(),
         discoverable: settings.discoverable,
@@ -128,6 +129,7 @@ pub fn from_page(page: &Options, old: &Settings, old_prefs: &Prefs) -> (Settings
     let prefs = Prefs {
         theme: at(&THEMES, page.theme),
         keep_running: page.keep_running,
+        notify: page.notify,
         stop_key: if cfg!(windows) {
             page.stop_key.trim().to_owned()
         } else {

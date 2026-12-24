@@ -7,6 +7,7 @@ use std::process::Stdio;
 use farhand_linux::testing::{eventually, has};
 
 use crate::alone;
+use crate::notes::Notes;
 use crate::pc::Pc;
 use crate::picture::paired;
 
@@ -84,6 +85,7 @@ fn files_and_a_folder_arrive_whole() {
     let mut session = paired("", "", &|_| {});
     session.start();
     let (host, viewer) = (&session.host, &session.viewer);
+    let (notes, sender) = (Notes::on(host), Notes::on(viewer));
     let from = viewer.home.join("to send");
     fs::create_dir_all(from.join("photos/صور")).unwrap();
     let big: Vec<u8> = (0..30_000_000_u32)
@@ -107,6 +109,8 @@ fn files_and_a_folder_arrive_whole() {
         let empty = fs::read(to.join("photos/empty")).ok()?;
         (film == big && text == "واحد" && empty.is_empty()).then_some(())
     });
+    // Nobody has the window open there, so the desktop says it.
+    notes.wait_for("laptop", "3 files arrived");
     // The other way, and the same name again.
     let file = host.home.join("film.bin");
     let to = viewer.home.join("Downloads");
@@ -119,7 +123,12 @@ fn files_and_a_folder_arrive_whole() {
             (there == text.as_bytes()).then_some(())
         });
     }
+    // One that can't get through is told of too.
+    fs::remove_dir_all(host.home.join("Downloads")).unwrap();
+    fs::write(host.home.join("Downloads"), "in the way").unwrap();
     let file = file.display().to_string();
+    viewer.ask(&["send", "desk", &file]).unwrap();
+    sender.wait_for("desk", "film.bin didn't get through");
     assert!(viewer.ask(&["send", "desk", "/no/such/file"]).is_err());
     assert!(viewer.ask(&["send", "nobody", &file]).is_err());
 }
