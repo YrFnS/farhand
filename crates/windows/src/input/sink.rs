@@ -9,7 +9,7 @@ use windows::Win32::UI::WindowsAndMessaging::{CURSORINFO, GetCursorInfo};
 
 use super::blocked::Blocked;
 use super::touch::Touch;
-use super::{post, system};
+use super::{owed, post, system};
 use crate::geometry::{Rect, Whole, on_a_screen};
 use crate::keys::stroke;
 use crate::screens::ScreenList;
@@ -185,12 +185,20 @@ impl WindowsInput {
         if down {
             // A key that is held repeats, as on a real keyboard.
             self.keys.insert(key);
-        } else if !self.keys.remove(&key) {
+            owed::pressed(key);
+            return post::post(&[post::key(stroke, true)]);
+        }
+        if !self.keys.remove(&key) {
             return Ok(());
         }
-        post::post(&[post::key(stroke, down)]).inspect_err(|_| {
-            self.keys.insert(key);
-        })
+        // Windows says nothing when a release doesn't arrive, and then the
+        // key stays pressed for everyone.
+        let arrives = self.blocked.check().is_ok();
+        let sent = post::post(&[post::key(stroke, false)]);
+        if !arrives || sent.is_err() || self.blocked.check().is_err() {
+            owed::add(key);
+        }
+        sent
     }
 
     /// Goes on past what fails, so that one stuck key doesn't keep others.
@@ -216,6 +224,7 @@ impl WindowsInput {
 
 impl InputSink for WindowsInput {
     fn send(&mut self, event: &InputEvent) -> Result<()> {
+        owed::settle(&mut self.blocked);
         let sent = self.perform(event);
         // What makes no sense here is always said.
         if matches!(sent, Err(Error::Unsupported(_))) {
