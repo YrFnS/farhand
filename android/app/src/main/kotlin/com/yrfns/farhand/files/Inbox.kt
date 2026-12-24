@@ -19,9 +19,11 @@ class Inbox(private val context: Context) {
 
     /**
      * Call off the main thread. `file` may be a folder. Returns where the file now is, or null
-     * when it wasn't one of ours or was a folder.
+     * when it wasn't one of ours or was a folder. Throws only [IOException].
      */
-    fun move(root: String, file: File): Uri? {
+    fun move(root: String, file: File): Uri? = moving { moveAll(root, file) }
+
+    private fun moveAll(root: String, file: File): Uri? {
         if (!file.isDirectory) return moveOne(root, file)
         file.walkBottomUp().forEach { if (it.isFile) moveOne(root, it) else it.delete() }
         return null
@@ -37,13 +39,10 @@ class Inbox(private val context: Context) {
         }
         // Android puts a number behind the name when it is taken, so nothing is replaced.
         val uri = resolver.insert(DOWNLOADS, values) ?: throw IOException("Android refused a place in Downloads")
-        try {
+        moving(undo = { resolver.delete(uri, null, null) }) {
             val output = resolver.openOutputStream(uri) ?: throw IOException("Android refused to open the new file")
             output.use { to -> file.inputStream().use { it.copyTo(to, 256 * 1024) } }
             resolver.update(uri, ContentValues().apply { put(IS_PENDING, 0) }, null, null)
-        } catch (e: IOException) {
-            resolver.delete(uri, null, null)
-            throw e
         }
         file.delete()
         return uri

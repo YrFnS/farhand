@@ -1,6 +1,7 @@
 package com.yrfns.farhand.checks.viewer
 
 import com.yrfns.farhand.files.freeName
+import com.yrfns.farhand.files.moving
 import com.yrfns.farhand.files.publicFolder
 import com.yrfns.farhand.files.safeName
 import com.yrfns.farhand.lock.LockPolicy
@@ -9,6 +10,7 @@ import com.yrfns.farhand.settings.checkCode
 import com.yrfns.farhand.settings.checkName
 import com.yrfns.farhand.settings.checkNumber
 import com.yrfns.farhand.settings.checkRelays
+import java.io.IOException
 
 fun main() {
     check("lock: closed at first, open after a yes, closed after a while away") {
@@ -55,6 +57,27 @@ fun main() {
         same("a (2).txt", freeName("a.txt") { it == "a.txt" })
         same("a (3)", freeName("a") { it in setOf("a", "a (2)") })
         same(".bashrc (2)", freeName(".bashrc") { it == ".bashrc" })
+    }
+    check("files: whatever goes wrong in a move is undone and becomes one kind of error") {
+        for (wrong in listOf(IOException("full"), IllegalStateException("no unique name"), SecurityException())) {
+            var undone = false
+            val seen = try {
+                moving(undo = { undone = true }) { throw wrong }
+            } catch (e: IOException) {
+                e
+            }
+            holds(undone, "$wrong isn't undone")
+            holds(seen === wrong || seen.cause === wrong, "$wrong is lost")
+        }
+        val both = try {
+            moving(undo = { throw IllegalStateException("gone") }) { throw IOException("full") }
+        } catch (e: IOException) {
+            e
+        }
+        same("full", both.message, "the first error counts;")
+        var undone = false
+        same(5, moving(undo = { undone = true }) { 5 })
+        holds(!undone, "undone though all went well")
     }
     check("files: received folders keep their shape below Downloads") {
         same("Download/farhand", publicFolder("/data/in", "/data/in/a.txt"))
