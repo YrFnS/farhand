@@ -43,6 +43,9 @@ pub struct ScreenList {
 struct State {
     /// What tells monitors apart, each at the place its number says.
     known: Vec<String>,
+    /// As Windows last told them. It keeps them to itself while it shows its
+    /// lock screen or an administrator's question.
+    names: Vec<Named>,
     monitors: Vec<Monitor>,
     places: Arc<[Place]>,
 }
@@ -78,10 +81,19 @@ impl ScreenList {
         // The lists are replaced whole, so a panic can't leave them half done.
         let mut state = self.state.lock().unwrap_or_else(PoisonError::into_inner);
         if names_too || state.monitors != monitors {
-            state.places = name(&monitors, &monitor_names::read(), &mut state.known);
-            state.monitors = monitors;
+            state.update(monitors, monitor_names::read());
         }
         Arc::clone(&state.places)
+    }
+}
+
+impl State {
+    fn update(&mut self, monitors: Vec<Monitor>, names: Vec<Named>) {
+        if !names.is_empty() {
+            self.names = names;
+        }
+        self.places = name(&monitors, &self.names, &mut self.known);
+        self.monitors = monitors;
     }
 }
 

@@ -42,3 +42,15 @@ fn a_monitor_that_windows_has_no_name_for_still_counts() {
     assert_eq!(places[0].name, "Screen 1");
     assert_eq!(places[0].device, "D1");
 }
+
+/// As while Windows shows its lock screen.
+#[test]
+fn a_monitor_keeps_its_number_while_windows_tells_no_names() {
+    let both = || vec![monitor("D1", 0), monitor("D2", 100)];
+    let names = vec![named("D1", "Dell", "path-a"), named("D2", "LG", "path-b")];
+    let mut state = State::default();
+    state.update(both(), names);
+    let before = Arc::clone(&state.places);
+    state.update(both(), Vec::new());
+    assert_eq!(state.places, before);
+}
