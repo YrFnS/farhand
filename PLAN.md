@@ -21,7 +21,7 @@ of the last ones. Late pictures are never encoded, so none queue up.
 
 ## State
 
-As of December 22, 2026. Nothing here has run on a real phone, a real Windows
+As of December 24, 2026. Nothing here has run on a real phone, a real Windows
 PC, Hyprland or a graphics card. "Sway" is a headless desktop with the same
 protocols as Hyprland, "JVM" is the phone's Kotlin on a PC, and "emulator" is
 Android 13 on a PC, without a graphics card or a video chip.
@@ -78,12 +78,17 @@ What each test decides. Both ways stay in the code until it has run.
 | `phase0` 2: accessibility against helper | whichever is quicker is the default | the other one |
 | `scripts/linux.sh --check` | pictures stay on the graphics card | main memory, about 3 ms slower |
 | `scripts/windows.ps1 -Check` | Desktop Duplication into NVENC | find out which step, from its file |
+| Look at a Hyprland laptop that went dark | it comes on, and stays on while it is looked at | ask Hyprland itself, over its socket |
+| Switch the laptop's keyboard language while connected | the next letter is in that language | read what `activelayout` says there |
+| An NVIDIA card's encoder on a good network | the picture gets better in a few steps, without flashes | rarer steps, in `media/src/encoder.rs` |
+| A Windows PC with no mouse | its pointer shows, thanks to Mouse Keys | farhand draws one itself |
+| A Windows PC after a touch | the pointer is back with the next movement | farhand draws one itself |
 | A week of use on Wi-Fi | QUIC stays | WebRTC under the same `Viewer` and `Node` |
 
 These numbers are guesses until then: the stall limits in `core/src/video`
-and of the phone's encoder in `Pace.kt`,
-two pictures under way, the echo times in `core/src/clipboard.rs`, gesture
-times in the phone's viewer.
+and of the phone's encoder in `Pace.kt`, the 200 ms that a phone's decoder gets,
+two pictures under way, the echo times in `core/src/clipboard.rs`, gesture times
+in the phone's viewer.
 
 ## Phases
 
@@ -108,6 +113,9 @@ times in the phone's viewer.
   or after Copy is pressed.
 - A direct connection that breaks while a relay is in use can freeze the
   picture for up to 10 seconds: a bug in noq-proto 1.7.0, shortened here.
+- On NVIDIA and AMD cards a still screen on a slow line ends up a little less
+  sharp than from other encoders: a higher bitrate costs a key frame there.
+- A laptop whose lid is closed still sleeps.
 - HDR screens on Windows are shown with ordinary brightness.
 - `spake2`, which pairing uses, has had no public audit.
 - On Windows, finding nearby devices and the notice that a relay is out of
