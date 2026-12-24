@@ -17,6 +17,7 @@ use crate::sound::PipeWireSound;
 /// The desktop this program runs in.
 pub struct LinuxDesktop {
     place: Place,
+    max_clipboard_bytes: usize,
     names: Arc<Names>,
     clipboard: Mutex<Option<Arc<LinuxClipboard>>>,
     own_screen: Mutex<Option<OwnScreen>>,
@@ -24,13 +25,15 @@ pub struct LinuxDesktop {
 
 impl LinuxDesktop {
     /// Finds the desktop. The error says what to do when there is none.
-    pub fn new() -> Result<Self> {
-        Ok(Self::at(Place::from_env()?))
+    /// Copies larger than `max_clipboard_bytes` stay on this PC.
+    pub fn new(max_clipboard_bytes: usize) -> Result<Self> {
+        Ok(Self::at(Place::from_env()?, max_clipboard_bytes))
     }
 
-    pub(crate) fn at(place: Place) -> Self {
+    pub(crate) fn at(place: Place, max_clipboard_bytes: usize) -> Self {
         Self {
             place,
+            max_clipboard_bytes,
             names: Arc::default(),
             clipboard: Mutex::new(None),
             own_screen: Mutex::new(None),
@@ -109,7 +112,7 @@ impl LinuxDesktop {
         if let Some(clipboard) = known.as_ref().filter(|clipboard| clipboard.is_open()) {
             return Ok(clipboard.clone());
         }
-        let new = Arc::new(LinuxClipboard::open(&self.place)?);
+        let new = Arc::new(LinuxClipboard::open(&self.place, self.max_clipboard_bytes)?);
         *known = Some(new.clone());
         Ok(new)
     }

@@ -14,9 +14,6 @@ use wayland_client::Connection;
 use super::control::Offer;
 use crate::wire::wait_for;
 
-/// The core has a limit of its own that the person can change. This one only
-/// keeps a runaway program from filling the memory.
-const LARGEST: usize = 64 << 20;
 /// For all of one copy, and between two of its pieces.
 const PATIENCE: Duration = Duration::from_secs(20);
 const SILENCE: Duration = Duration::from_secs(3);
@@ -38,10 +35,13 @@ const PNG: &str = "image/png";
 const HINT: &str = "x-kde-passwordManagerHint";
 
 /// `None` when there is nothing farhand can carry, when it is a secret, or
-/// when something newer was copied.
+/// when something newer was copied. The core has a limit of its own that the
+/// person can change. `largest` only keeps a runaway program from filling the
+/// memory.
 pub fn content(
     offer: &Offer,
     connection: &Connection,
+    largest: usize,
     is_current: &dyn Fn() -> bool,
 ) -> Option<ClipboardContent> {
     let deadline = Instant::now() + PATIENCE;
@@ -51,7 +51,7 @@ pub fn content(
         connection.flush().ok()?;
         // Ours has to go, or the end never comes.
         drop(to);
-        let bytes = drain(from.into(), LARGEST, deadline, is_current)?;
+        let bytes = drain(from.into(), largest, deadline, is_current)?;
         Some(bytes).filter(|bytes| !bytes.is_empty())
     };
     if offer.has(HINT) {

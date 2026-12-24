@@ -75,7 +75,7 @@ impl Speakers {
     }
 
     pub fn desktop(&self) -> LinuxDesktop {
-        LinuxDesktop::at(self.place())
+        LinuxDesktop::at(self.place(), super::LARGEST_COPY)
     }
 
     fn run(&self, program: &str, args: &[&str]) -> String {

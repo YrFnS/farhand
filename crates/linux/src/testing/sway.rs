@@ -4,7 +4,7 @@ use std::path::PathBuf;
 use std::process::{Child, Command, Stdio};
 use std::sync::atomic::{AtomicU32, Ordering};
 
-use super::eventually;
+use super::{LARGEST_COPY, eventually};
 use crate::desktop::LinuxDesktop;
 use crate::place::Place;
 
@@ -87,7 +87,7 @@ impl Sway {
     }
 
     pub fn desktop(&self) -> LinuxDesktop {
-        LinuxDesktop::at(self.place.clone())
+        LinuxDesktop::at(self.place.clone(), LARGEST_COPY)
     }
 }
 

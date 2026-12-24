@@ -31,10 +31,8 @@ mod system {
     pub struct Desktop(LinuxDesktop);
 
     impl Desktop {
-        /// The Wayland desktop checks the size of a copy as it reads one,
-        /// and the core checks it against the setting.
-        pub fn new(_max_clipboard_bytes: usize) -> Result<Self> {
-            let desktop = LinuxDesktop::new()?;
+        pub fn new(max_clipboard_bytes: usize) -> Result<Self> {
+            let desktop = LinuxDesktop::new(max_clipboard_bytes)?;
             // Without an answer from Hyprland there is nothing to clear up.
             _ = desktop.tidy_screens();
             Ok(Self(desktop))
@@ -202,5 +200,5 @@ pub fn host(max_clipboard_bytes: usize) -> Arc<dyn HostBackend> {
 #[cfg(target_os = "linux")]
 pub fn banner(on_event: farhand_linux::OnBanner) -> Result<farhand_linux::Banner> {
     let name = crate::shell::Role::Strip.app_id();
-    farhand_linux::LinuxDesktop::new()?.open_banner(name, on_event)
+    farhand_linux::LinuxDesktop::new(0)?.open_banner(name, on_event)
 }

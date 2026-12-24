@@ -53,7 +53,7 @@ pub struct LinuxClipboard {
 }
 
 impl LinuxClipboard {
-    pub(crate) fn open(place: &Place) -> Result<Self> {
+    pub(crate) fn open(place: &Place, largest: usize) -> Result<Self> {
         let mut link = Link::open(place, Desk::default())?;
         let device = Device::open(&mut link)?;
         // What was copied before this moment is not news.
@@ -66,6 +66,7 @@ impl LinuxClipboard {
             link,
             device,
             shared: shared.clone(),
+            largest,
             orders: received,
             woken: woken.into(),
         };
@@ -136,6 +137,8 @@ struct Worker {
     link: Link<Desk>,
     device: Device,
     shared: Arc<Shared>,
+    /// Copies with more bytes than this stay here.
+    largest: usize,
     orders: Receiver<Order>,
     woken: OwnedFd,
 }
@@ -192,10 +195,11 @@ impl Worker {
             return;
         };
         let (shared, connection) = (self.shared.clone(), self.link.connection.clone());
+        let largest = self.largest;
         // A program may take its time to hand its copy over, or never do it.
         _ = Builder::new().name("clipboard read".into()).spawn(move || {
             let is_current = || shared.is_current(copy);
-            if let Some(content) = read::content(&offer, &connection, &is_current)
+            if let Some(content) = read::content(&offer, &connection, largest, &is_current)
                 && is_current()
             {
                 on_change(content);

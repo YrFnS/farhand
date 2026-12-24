@@ -152,6 +152,17 @@ fn what_other_programs_copy_arrives() {
     assert!(heard.recv_timeout(Duration::from_millis(500)).is_err());
 }
 
+/// The setting goes to 256 MB, so nothing below that may be dropped here.
+#[test]
+fn a_very_large_copy_arrives_up_to_the_limit() {
+    need!("sway", "wl-copy");
+    let sway = Sway::start("");
+    let (_clipboard, heard) = watched(&sway);
+    copy(&sway, "text/plain", &vec![b'x'; 70 << 20]);
+    let content = heard.recv_timeout(SOON * 4).unwrap();
+    assert_eq!(content.text.map(|text| text.len()), Some(70 << 20));
+}
+
 #[test]
 fn a_copy_in_several_forms_comes_as_one() {
     need!("sway", "swaymsg");

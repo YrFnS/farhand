@@ -14,6 +14,9 @@ pub use window::{Seen, Window};
 
 use std::time::{Duration, Instant};
 
+/// More than any test copies.
+pub const LARGEST_COPY: usize = 256 << 20;
+
 /// Skips the rest of a test, and says so, where a program isn't installed.
 #[cfg(test)]
 macro_rules! need {

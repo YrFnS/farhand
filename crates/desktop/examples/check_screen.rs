@@ -25,7 +25,7 @@ const MEASURE: Duration = Duration::from_secs(4);
 
 #[cfg(target_os = "linux")]
 fn desktop() -> Whatever<farhand_linux::LinuxDesktop> {
-    Ok(farhand_linux::LinuxDesktop::new()?)
+    Ok(farhand_linux::LinuxDesktop::new(0)?)
 }
 
 #[cfg(windows)]

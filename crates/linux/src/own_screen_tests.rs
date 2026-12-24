@@ -184,7 +184,7 @@ fn it_can_be_looked_at_and_pressed() {
     });
     let mut place = sway.place.clone();
     place.hyprland = Some(fake.socket.clone());
-    let desktop = LinuxDesktop::at(place);
+    let desktop = LinuxDesktop::at(place, 0);
     assert!(desktop.makes_screens() && !sway.desktop().makes_screens());
     let mut input = desktop.open_input().unwrap();
     desktop.shape_screen(&PHONE, &mut idle()).unwrap();
