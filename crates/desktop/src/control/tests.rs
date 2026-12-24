@@ -66,3 +66,42 @@ fn a_second_farhand_talks_to_the_first() {
     assert!(Instance::claim_in(&folder).unwrap().is_some());
     fs::remove_dir_all(folder).unwrap();
 }
+
+#[cfg(unix)]
+#[test]
+fn a_stop_waits_for_nobody() {
+    use std::os::unix::net::UnixStream;
+    use std::sync::mpsc::channel;
+    use std::time::{Duration, Instant};
+
+    let folder = std::env::temp_dir().join(format!("farhand-stop-{}", std::process::id()));
+    std::fs::create_dir_all(&folder).unwrap();
+    let first = Instance::claim_in(&folder).unwrap().unwrap();
+    let (asked, is_asked) = channel();
+    first
+        .listen(Box::new(move |request| {
+            if request == Request::Status {
+                asked.send(()).unwrap();
+                std::thread::sleep(Duration::from_secs(3));
+            }
+            Answer::yes("done")
+        }))
+        .unwrap();
+    // One that says nothing, and one whose answer takes its time.
+    let _silent = UnixStream::connect(folder.join("farhand.sock")).unwrap();
+    let slow = {
+        let folder = folder.clone();
+        std::thread::spawn(move || channel::ask_in(&folder, &Request::Status))
+    };
+    is_asked.recv_timeout(Duration::from_secs(5)).unwrap();
+    let start = Instant::now();
+    let answer = channel::ask_in(&folder, &Request::Stop).unwrap().unwrap();
+    assert!(answer.ok);
+    assert!(
+        start.elapsed() < Duration::from_secs(1),
+        "{:?}",
+        start.elapsed()
+    );
+    assert!(slow.join().unwrap().unwrap().is_some());
+    std::fs::remove_dir_all(folder).unwrap();
+}

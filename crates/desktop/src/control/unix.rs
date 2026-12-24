@@ -3,6 +3,7 @@ use std::io;
 use std::os::unix::fs::PermissionsExt;
 use std::os::unix::net::{UnixListener, UnixStream};
 use std::path::{Path, PathBuf};
+use std::sync::Arc;
 use std::thread;
 use std::time::Duration;
 
@@ -59,6 +60,7 @@ impl Instance {
             Err(error) if error.kind() != io::ErrorKind::NotFound => return Err(error),
             Ok(()) | Err(_) => {}
         }
+        let handler = Arc::new(handler);
         let listener = UnixListener::bind(&self.socket)?;
         fs::set_permissions(&self.socket, fs::Permissions::from_mode(0o600))?;
         thread::Builder::new()
@@ -68,7 +70,10 @@ impl Instance {
                     // A caller that says nothing holds up nobody for long.
                     let _ = stream.set_read_timeout(Some(Duration::from_secs(2)));
                     let _ = stream.set_write_timeout(Some(Duration::from_secs(2)));
-                    serve(stream, &handler);
+                    // Some requests wait for the windows, and a stop can't
+                    // wait behind them.
+                    let handler = Arc::clone(&handler);
+                    let _ = thread::Builder::new().spawn(move || serve(stream, &handler));
                 }
             })?;
         Ok(())
