@@ -21,18 +21,20 @@ of the last ones. Late pictures are never encoded, so none queue up.
 
 ## State
 
-As of December 24, 2026. Nothing here has run on a real phone, a real Windows
-PC, Hyprland or a graphics card. "Sway" is a headless desktop with the same
+As of December 24, 2026. Nothing here has run on a real phone or a real Windows
+PC. On one Hyprland PC with an NVIDIA card the screen and media checks ran, not
+the app itself. "Sway" is a headless desktop with the same
 protocols as Hyprland, "JVM" is the phone's Kotlin on a PC, and "emulator" is
 Android 13 on a PC, without a graphics card or a video chip.
 
 | Part | Linux | Windows | Android |
 | --- | --- | --- | --- |
 | Pairing, sessions, rights | runs | stand-in (Wine) | stand-in (emulator) |
-| Screen capture | stand-in (Sway, main memory) | compiles | stand-in (emulator) |
-| Capture kept on the graphics card | compiles | compiles | compiles |
+| Screen capture | runs (Hyprland) | compiles | stand-in (emulator) |
+| Capture kept on the graphics card | runs, on NVIDIA | compiles | compiles |
 | Encoding and decoding on the processor | runs | stand-in (Wine) | none |
-| Encoding and decoding on the graphics card | compiles | compiles | compiles |
+| Encoding on the graphics card | compiles | compiles | compiles |
+| Decoding on the graphics card | runs, on NVIDIA | compiles | compiles |
 | Mouse and keyboard | stand-in (Sway) | stand-in (Wine) | stand-in (emulator) |
 | Touch | as the mouse | compiles | stand-in (emulator) |
 | Clipboard | stand-in (Sway) | stand-in (Wine) | stand-in (emulator) |
@@ -66,6 +68,10 @@ at the viewer to the changed picture there: 47 ms typical and 54 ms for the
 slowest tenth at 1080p, 63 and 76 ms at 1440p. Moving full-screen pictures
 reached 25 to 33 a second at 1080p. The targets need a graphics card's encoder:
 50 ms typical, 80 ms at worst, 60 a second.
+
+On the Hyprland PC, whose driver is too old for FFmpeg 9.1's NVENC, a 1080p
+picture took about 15 to 21 ms from the screen to encoded with libx264, at close
+to 60 a second, and 2.5 ms to decode on the card.
 
 The viewer draws a PC's pointer itself. From a movement of the hand to the
 pointer on the screen takes 0.3 ms typical and 17 ms for the slowest tenth, the
@@ -140,6 +146,12 @@ in the phone's viewer.
 - On NVIDIA and AMD cards a still screen on a slow line ends up a little less
   sharp than from other encoders: a higher bitrate costs a key frame there.
 - A laptop whose lid is closed still sleeps.
+- That Hyprland PC froze during the first run of the screen check. Later runs
+  went through, and the cause is not known. Save your work before that check.
+- Some tests of `core` fail now and then, on a quiet PC too:
+  `knocking_without_end_is_ignored` and
+  `the_next_session_starts_with_the_rate_that_the_last_one_reached`.
+  `the_address_of_the_last_session_is_enough` did once.
 - HDR screens on Windows are shown with ordinary brightness.
 - `spake2`, which pairing uses, has had no public audit.
 - On Windows, finding nearby devices and the notice that a relay is out of
