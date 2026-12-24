@@ -131,6 +131,8 @@ fn what_a_viewer_says() {
         ViewerMessage::Received { seq: u64::MAX },
         ViewerMessage::Ping { viewer_us: 1 << 40 },
         ViewerMessage::Bye,
+        ViewerMessage::PickFiles,
+        ViewerMessage::Power(PowerAct::Restart),
     ]);
     hurt(&[request]);
     hurt(&[info()]);

@@ -16,7 +16,7 @@ mod pointer;
 mod reach;
 
 pub use clipboard::ClipboardContent;
-pub use control::{EndReason, HostMessage, StreamKind, ViewerMessage};
+pub use control::{EndReason, HostMessage, PowerAct, StreamKind, ViewerMessage};
 pub use device::{
     DeviceId, DeviceInfo, ParseDeviceIdError, Platform, Rights, Screen, ScreenId, ScreenShape,
 };
@@ -29,7 +29,7 @@ pub use pointer::PointerLook;
 pub use reach::{MacAddress, Reach, WakeTarget};
 
 /// Raised with every change to a message.
-pub const PROTOCOL: u16 = 4;
+pub const PROTOCOL: u16 = 5;
 
 /// The name a control session is asked for by. A device answers it only to a
 /// key it is paired with.

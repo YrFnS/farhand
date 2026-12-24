@@ -14,6 +14,7 @@ mod audio;
 mod clipboard;
 mod clock;
 mod congestion;
+mod copy;
 mod disk;
 mod endpoint;
 mod error;

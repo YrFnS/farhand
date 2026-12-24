@@ -2,7 +2,7 @@
 
 use std::sync::Arc;
 
-use farhand_proto::{InputEvent, ScreenShape, VideoRequest, ViewerMessage};
+use farhand_proto::{InputEvent, PowerAct, ScreenShape, VideoRequest, ViewerMessage};
 
 use crate::session::handle::ViewerHandle;
 use crate::{Result, SessionId};
@@ -49,6 +49,17 @@ impl Viewer {
     /// [`crate::ViewerEvents::own_screen`] tells what came of it.
     pub fn set_own_screen(&self, shape: Option<ScreenShape>) {
         let _ = self.handle.tell(ViewerMessage::OwnScreen(shape));
+    }
+
+    /// Opens the other device's own window to pick files in. What is picked
+    /// there comes here like any file.
+    pub fn pick_files(&self) {
+        let _ = self.handle.tell(ViewerMessage::PickFiles);
+    }
+
+    /// Puts the other device to sleep or starts it again.
+    pub fn power(&self, act: PowerAct) {
+        let _ = self.handle.tell(ViewerMessage::Power(act));
     }
 
     /// Never waits. Moves that pile up are joined into the last one.

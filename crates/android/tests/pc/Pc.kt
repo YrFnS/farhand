@@ -94,6 +94,7 @@ private class Device(dataDir: File, name: String, port: Int, val downloads: File
     override fun sessionStarted(session: SessionStatus) = Unit
     override fun sessionEnded(id: Long, reason: EndReason) = Unit
     override fun transfer(status: TransferStatus) { heard += status }
+    override fun filesWanted(device: String) { heard += "filesWanted $device" }
     override fun notice(text: String) { heard += "notice $text" }
 }
 

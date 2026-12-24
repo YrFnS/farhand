@@ -128,6 +128,7 @@ impl Viewer {
                 info.name = clean_name(&info.name);
                 info.app_version = heard::words(&info.app_version);
                 let screens = heard::screens(screens);
+                session.theirs.send_replace(Some(rights));
                 self.calls.send(Call::Welcome(info, rights, screens)).await;
                 Ok((send, recv))
             }
@@ -162,7 +163,9 @@ impl Viewer {
         self.handle
             .progress
             .send_replace(Progress::Open(Arc::clone(session)));
-        let writer = tokio::spawn(write_control(send, messages));
+        let writer = tokio::spawn(streams::write_control(send, messages, |message| {
+            *message == ViewerMessage::Bye
+        }));
         let (video, streams) = mpsc::channel(1);
         let pictures = VideoIn {
             streams,
@@ -209,7 +212,10 @@ impl Viewer {
             let call = match message {
                 HostMessage::Welcome { .. } => return EndReason::Failed,
                 HostMessage::Screens(screens) => Call::Screens(heard::screens(screens)),
-                HostMessage::Rights(rights) => Call::Rights(rights),
+                HostMessage::Rights(rights) => {
+                    session.theirs.send_replace(Some(rights));
+                    Call::Rights(rights)
+                }
                 // The same comes at the head of the pictures it is about, and
                 // the app hears it there, in order.
                 HostMessage::Video(_) => continue,
@@ -336,20 +342,6 @@ impl Viewer {
                 .handle
                 .control
                 .try_send(ViewerMessage::Ping { viewer_us });
-        }
-    }
-}
-
-async fn write_control(mut to: SendStream, mut messages: mpsc::Receiver<ViewerMessage>) {
-    while let Some(message) = messages.recv().await {
-        let last = message == ViewerMessage::Bye;
-        if write_message(&mut to, &message).await.is_err() {
-            return;
-        }
-        if last {
-            let _ = to.finish();
-            let _ = to.stopped().await;
-            return;
         }
     }
 }

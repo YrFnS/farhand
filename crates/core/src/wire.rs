@@ -86,6 +86,11 @@ pub(crate) fn end_reason(error: &ConnectionError) -> EndReason {
 /// A stream was given up. Numbers are part of the wire.
 pub(crate) const RESET: VarInt = VarInt::from_u32(1);
 
+/// Why a copy isn't on the clipboard of the device that it was sent to. That
+/// device stops the stream with it. One that took the copy just lets go.
+pub(crate) const COPY_REFUSED: VarInt = VarInt::from_u32(2);
+pub(crate) const COPY_FAILED: VarInt = VarInt::from_u32(3);
+
 pub(crate) async fn write_message<W, T>(to: &mut W, message: &T) -> Result<(), FrameError>
 where
     W: AsyncWrite + Unpin,

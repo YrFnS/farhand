@@ -1,8 +1,10 @@
 //! A connection between two paired devices, from either end.
 
 pub(crate) mod approval;
+mod asks;
 pub(crate) mod calls;
 pub(crate) mod dial;
+pub(crate) mod errand;
 pub(crate) mod handle;
 pub(crate) mod heard;
 pub(crate) mod host;
@@ -43,6 +45,8 @@ pub(crate) struct Session {
     /// What the other device may do here, at this moment. Whichever end
     /// called, each device guards itself.
     pub rights: watch::Sender<Rights>,
+    /// What this device may do there, as far as a host has said.
+    pub theirs: watch::Sender<Option<Rights>>,
     /// The newest copy made here, on its way to the other device.
     pub copy: watch::Sender<Option<Arc<ClipboardContent>>>,
     /// Counts the copies that began to arrive, so that a large one that was
@@ -133,6 +137,7 @@ impl Sessions {
             conn,
             since: unix_seconds(),
             rights: watch::Sender::new(rights),
+            theirs: watch::Sender::new(None),
             copy: watch::Sender::new(None),
             copies: AtomicU64::new(0),
             files: watch::Sender::new(0),

@@ -8,7 +8,7 @@ use std::path::PathBuf;
 use std::sync::Arc;
 
 use farhand_core::{ApprovalId, Node, NodeConfig, SessionId, Settings, TransferId, Viewer};
-use farhand_proto::{Platform, Rights};
+use farhand_proto::{ClipboardContent, Platform, Rights};
 use jni::objects::{JClass, JLongArray, JObject, JObjectArray, JString};
 use jni::refs::LoaderContext;
 use jni::sys::{jboolean, jlong};
@@ -74,6 +74,11 @@ bind_java_type! {
         static fn node_stop_all(node: jlong),
         static fn node_send_files(node: jlong, device: JString, paths: JString[]) -> jlong[],
         static fn node_cancel_transfer(node: jlong, transfer: jlong),
+        static fn node_send_clipboard(
+            node: jlong,
+            device: JString,
+            content: com.yrfns.farhand.core.ClipboardContent,
+        ),
         static fn node_connect(
             node: jlong,
             device: JString,
@@ -334,6 +339,20 @@ impl NodeCallsNativeInterface for NodeCallsAPI {
     ) -> Result<()> {
         node(handle)?.cancel_transfer(TransferId(transfer.cast_unsigned()));
         Ok(())
+    }
+
+    /// Waits for the other device, so Kotlin calls it on a thread of its own.
+    fn node_send_clipboard<'local>(
+        env: &mut Env<'local>,
+        _class: JClass<'local>,
+        handle: jlong,
+        id: JString<'local>,
+        content: JObject<'local>,
+    ) -> Result<()> {
+        let node = node(handle)?;
+        let id = device(env, &id)?;
+        let content = ClipboardContent::from_java(env, &content)?;
+        Ok(node.send_clipboard(id, &content)?)
     }
 
     fn node_connect<'local>(

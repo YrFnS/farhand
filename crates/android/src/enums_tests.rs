@@ -43,7 +43,8 @@ fn both_sides_have_the_same_enums() {
     same::<PointerLook>();
     same::<TouchPhase>();
     same::<SystemKey>();
+    same::<PowerAct>();
     same::<BackendKind>();
     // None was forgotten here.
-    assert_eq!(TYPES.matches("enum class ").count(), 12);
+    assert_eq!(TYPES.matches("enum class ").count(), 13);
 }

@@ -8,13 +8,13 @@ use std::sync::{Arc, Weak};
 use std::time::Duration;
 
 use farhand_proto::{ClipboardContent, EndReason, StreamKind};
-use iroh::endpoint::RecvStream;
+use iroh::endpoint::{RecvStream, VarInt};
 use tokio::sync::Mutex;
 
 use crate::clipboard::{ClipboardGuard, receive_content, send_content};
 use crate::session::Session;
 use crate::shared::Shared;
-use crate::wire::{give_up, open_uni};
+use crate::wire::{COPY_FAILED, COPY_REFUSED, give_up, open_uni};
 
 pub(crate) struct Clipboards {
     guard: ClipboardGuard,
@@ -52,7 +52,7 @@ fn allowed(shared: &Shared, session: &Session) -> bool {
     session.rights.borrow().clipboard && shared.store.settings().sync_clipboard
 }
 
-fn most(shared: &Shared) -> usize {
+pub(crate) fn most(shared: &Shared) -> usize {
     usize::try_from(shared.store.settings().clipboard_max_bytes).unwrap_or(usize::MAX)
 }
 
@@ -168,24 +168,38 @@ pub(crate) async fn receive(
     mut stream: RecvStream,
     number: u64,
 ) {
-    if !allowed(shared, session) {
-        return;
+    if let Err(why) = take(shared, session, &mut stream, number).await {
+        // An error says that the other side gave up first.
+        let _ = stream.stop(why);
     }
-    let Some(clipboard) = shared.backend.clipboard() else {
-        return;
-    };
-    let receiving = tokio::time::timeout(TIME, receive_content(&mut stream, most(shared)));
+}
+
+/// The error is what the other device hears.
+async fn take(
+    shared: &Arc<Shared>,
+    session: &Session,
+    stream: &mut RecvStream,
+    number: u64,
+) -> Result<(), VarInt> {
+    if !allowed(shared, session) {
+        return Err(COPY_REFUSED);
+    }
+    let clipboard = shared.backend.clipboard().ok_or(COPY_FAILED)?;
+    let receiving = tokio::time::timeout(TIME, receive_content(stream, most(shared)));
     let content = tokio::select! {
-        _ = session.over() => return,
+        _ = session.over() => return Err(COPY_FAILED),
         content = receiving => match content {
             Ok(Ok(content)) => content,
             // It was too large, or a newer one took its place.
-            Ok(Err(_)) | Err(_) => return,
+            Ok(Err(_)) | Err(_) => return Err(COPY_FAILED),
         },
     };
     let _setting = shared.clipboards.setting.lock().await;
-    if session.copies.load(Ordering::Relaxed) != number || !allowed(shared, session) {
-        return;
+    if !allowed(shared, session) {
+        return Err(COPY_REFUSED);
+    }
+    if session.copies.load(Ordering::Relaxed) != number {
+        return Ok(());
     }
     shared.clipboards.guard.incoming(&content);
     let set = tokio::task::spawn_blocking(move || clipboard.set(&content)).await;
@@ -193,5 +207,7 @@ pub(crate) async fn receive(
         shared.events.notice(format!(
             "A copy from another device didn't reach this one's clipboard: {error}"
         ));
+        return Err(COPY_FAILED);
     }
+    Ok(())
 }

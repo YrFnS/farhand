@@ -35,6 +35,7 @@ internal external fun nodeEnd(node: Long, session: Long)
 internal external fun nodeStopAll(node: Long)
 internal external fun nodeSendFiles(node: Long, device: String, paths: Array<String>): LongArray
 internal external fun nodeCancelTransfer(node: Long, transfer: Long)
+internal external fun nodeSendClipboard(node: Long, device: String, content: ClipboardContent)
 internal external fun nodeConnect(node: Long, device: String, events: ViewerEvents): Long
 
 internal external fun viewerId(viewer: Long): Long
@@ -46,6 +47,8 @@ internal external fun viewerSetAudio(viewer: Long, on: Boolean)
 internal external fun viewerSetPointerApart(viewer: Long, apart: Boolean)
 internal external fun viewerSetOwnScreen(viewer: Long, width: Int, height: Int, scale: Int, fps: Int)
 internal external fun viewerDropOwnScreen(viewer: Long)
+internal external fun viewerPickFiles(viewer: Long)
+internal external fun viewerPower(viewer: Long, act: Int)
 internal external fun viewerPointerTo(viewer: Long, screen: Int, x: Float, y: Float)
 internal external fun viewerPointerBy(viewer: Long, dx: Float, dy: Float)
 internal external fun viewerButton(viewer: Long, button: Int, down: Boolean)

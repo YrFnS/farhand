@@ -20,5 +20,6 @@ sealed interface NodeEvent {
     data class Asked(val id: Long, val device: String, val name: String) : NodeEvent
     data class AskedOver(val id: Long) : NodeEvent
     data class Transfer(val status: TransferStatus) : NodeEvent
+    data class FilesWanted(val device: String) : NodeEvent
     data class Notice(val text: String) : NodeEvent
 }

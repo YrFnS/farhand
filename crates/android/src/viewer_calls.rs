@@ -52,6 +52,8 @@ bind_java_type! {
             fps: jint,
         ),
         static fn viewer_drop_own_screen(viewer: jlong),
+        static fn viewer_pick_files(viewer: jlong),
+        static fn viewer_power(viewer: jlong, act: jint),
         static fn viewer_pointer_to(viewer: jlong, screen: jint, x: jfloat, y: jfloat),
         static fn viewer_pointer_by(viewer: jlong, dx: jfloat, dy: jfloat),
         static fn viewer_button(viewer: jlong, button: jint, down: jboolean),
@@ -174,6 +176,25 @@ impl ViewerCallsNativeInterface for ViewerCallsAPI {
         handle: jlong,
     ) -> Result<()> {
         viewer(handle)?.set_own_screen(None);
+        Ok(())
+    }
+
+    fn viewer_pick_files<'local>(
+        _env: &mut Env<'local>,
+        _class: JClass<'local>,
+        handle: jlong,
+    ) -> Result<()> {
+        viewer(handle)?.pick_files();
+        Ok(())
+    }
+
+    fn viewer_power<'local>(
+        _env: &mut Env<'local>,
+        _class: JClass<'local>,
+        handle: jlong,
+        act: jint,
+    ) -> Result<()> {
+        viewer(handle)?.power(from_place(act)?);
         Ok(())
     }
 

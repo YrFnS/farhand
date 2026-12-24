@@ -28,6 +28,9 @@ pub enum Error {
     /// A file couldn't be sent or kept, and why.
     #[error("{0}")]
     File(String),
+    /// The other device can't be reached or said no, and why.
+    #[error("{0}")]
+    Refused(String),
     #[error("the network failed: {0}")]
     Network(String),
     #[error(transparent)]

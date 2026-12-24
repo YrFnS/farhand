@@ -61,6 +61,10 @@ impl Events for AppEvents {
                     let status = status.to_java(env)?;
                     java.transfer(env, &status)
                 }
+                Event::FilesWanted(device) => {
+                    let device = string(env, &device.to_string())?;
+                    java.files_wanted(env, &device)
+                }
                 Event::Notice(text) => {
                     let text = string(env, &text)?;
                     java.notice(env, &text)

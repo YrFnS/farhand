@@ -12,7 +12,7 @@ use tokio::task::JoinHandle;
 
 use super::streams::{self, PROMPT};
 use super::worker::Worker;
-use super::{FAREWELL, Session, begin, finish};
+use super::{FAREWELL, Session, asks, begin, finish};
 use crate::audio::AudioThread;
 use crate::input::host::{InputDesk, InputThread, read};
 use crate::line::Line;
@@ -151,7 +151,9 @@ struct Host {
 async fn serve(shared: &Arc<Shared>, session: &Arc<Session>, entered: Entered) -> EndReason {
     // Everything that writes here waits when the network does.
     let (control, messages) = mpsc::channel(64);
-    let writer = tokio::spawn(write_control(entered.send, messages));
+    let writer = tokio::spawn(streams::write_control(entered.send, messages, |message| {
+        matches!(message, HostMessage::End(_))
+    }));
     let host = Host::new(shared, session, control, entered.screens);
     crate::endpoint::allow_streams(
         &session.conn,
@@ -290,6 +292,12 @@ impl Host {
                     self.own_screen.set(Some(shape));
                     self.own_screen_thread.start();
                 }
+                ViewerMessage::PickFiles => {
+                    asks::pick_files(&self.shared, &self.session, &self.control).await;
+                }
+                ViewerMessage::Power(act) => {
+                    asks::power(&self.shared, &self.session, &self.control, act).await;
+                }
             }
         }
     }
@@ -379,20 +387,5 @@ impl Host {
         self.video_thread.ended().await;
         self.audio_thread.ended().await;
         self.own_screen_thread.ended().await;
-    }
-}
-
-/// `End` is the last message, and this returns once it has arrived.
-async fn write_control(mut to: SendStream, mut messages: mpsc::Receiver<HostMessage>) {
-    while let Some(message) = messages.recv().await {
-        let last = matches!(message, HostMessage::End(_));
-        if write_message(&mut to, &message).await.is_err() {
-            return;
-        }
-        if last {
-            let _ = to.finish();
-            let _ = to.stopped().await;
-            return;
-        }
     }
 }

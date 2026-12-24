@@ -139,6 +139,9 @@ pub enum Event {
     },
     /// At most a few a second for each transfer, and always the last.
     Transfer(TransferStatus),
+    /// A device that sees this screen and controls it wants files from here.
+    /// Let whoever sits at either end pick them, then `Node::send` them to it.
+    FilesWanted(DeviceId),
     /// Something went wrong that nobody asked about, in words for people.
     Notice(String),
 }

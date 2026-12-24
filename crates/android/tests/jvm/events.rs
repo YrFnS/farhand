@@ -30,6 +30,7 @@ pub fn node(env: &mut Env<'_>, events: &JObject<'_>) -> Result<()> {
                 reason: EndReason::Unpaired,
             },
             Event::Transfer(samples::transfer(TransferState::Running)),
+            Event::FilesWanted(samples::device()),
             Event::Notice("disk full".into()),
         ];
         for event in all {

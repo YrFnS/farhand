@@ -1,19 +1,19 @@
 use std::sync::Arc;
 use std::time::Duration;
 
-use farhand_proto::{DeviceId, EndReason, PointerLook, ScreenId, StreamKind};
+use farhand_proto::{DeviceId, StreamKind};
 use tokio::sync::Semaphore;
 
 use super::report::{OnItsWay, Report};
 use super::{Job, Queue, STREAMS};
-use crate::files::{Files, send_file};
+use crate::files::{Files, Outgoing, send_file};
 use crate::session::Session;
+use crate::session::errand::connection;
 use crate::session::handle::{Progress, ViewerHandle};
-use crate::session::viewer;
 use crate::shared::Shared;
 use crate::util::lock;
 use crate::wire::{give_up, open_bi};
-use crate::{Direction, Error, Result, TransferId, ViewerEvents};
+use crate::{Direction, Error, Result, TransferId};
 
 pub(super) const BROKE_OFF: &str =
     "The connection ended before the file was through. Send it again to carry on from there.";
@@ -28,11 +28,30 @@ pub(crate) fn send(
     device: DeviceId,
     files: Files,
 ) -> Result<Vec<TransferId>> {
+    line_up(shared, device, files.into_outgoing())
+}
+
+/// Sends a file again that didn't go through. It carries on where it stopped.
+pub(crate) fn again(shared: &Arc<Shared>, id: TransferId) -> Result<TransferId> {
+    let unknown = || {
+        Error::File(String::from(
+            "That file isn't known any more. Pick it again.",
+        ))
+    };
+    let unsent = shared.transfers.take(id).ok_or_else(unknown)?;
+    let ids = line_up(shared, unsent.device, vec![unsent.file])?;
+    ids.into_iter().next().ok_or_else(unknown)
+}
+
+fn line_up(
+    shared: &Arc<Shared>,
+    device: DeviceId,
+    files: Vec<Outgoing>,
+) -> Result<Vec<TransferId>> {
     if shared.store.device(device).is_none() {
         return Err(Error::NotPaired);
     }
     let jobs: Vec<Job> = files
-        .into_outgoing()
         .into_iter()
         .map(|file| Job {
             ticket: shared.transfers.ticket(),
@@ -77,7 +96,7 @@ async fn work(shared: &Arc<Shared>, device: DeviceId, queue: &Arc<Queue>) {
             continue;
         };
         if job.ticket.cancel.is_cancelled() {
-            start(shared, device, &job).failed("Cancelled.");
+            fail(shared, device, job, "Cancelled.");
             continue;
         }
         // Before the connection, which could be gone by the time that a place
@@ -85,7 +104,7 @@ async fn work(shared: &Arc<Shared>, device: DeviceId, queue: &Arc<Queue>) {
         let place = tokio::select! {
             place = Arc::clone(&places).acquire_owned() => place,
             () = job.ticket.cancel.cancelled() => {
-                start(shared, device, &job).failed("Cancelled.");
+                fail(shared, device, job, "Cancelled.");
                 continue;
             }
         };
@@ -93,7 +112,7 @@ async fn work(shared: &Arc<Shared>, device: DeviceId, queue: &Arc<Queue>) {
         let session = tokio::select! {
             session = connection(shared, device, &mut own, last.as_deref()) => session,
             () = job.ticket.cancel.cancelled() => {
-                start(shared, device, &job).failed("Cancelled.");
+                fail(shared, device, job, "Cancelled.");
                 continue;
             }
         };
@@ -103,7 +122,7 @@ async fn work(shared: &Arc<Shared>, device: DeviceId, queue: &Arc<Queue>) {
                 // The same would come of trying it for each of the others.
                 let rest = std::mem::take(&mut *lock(&queue.jobs));
                 for job in std::iter::once(job).chain(rest) {
-                    start(shared, device, &job).failed(reason);
+                    fail(shared, device, job, reason);
                 }
                 continue;
             }
@@ -140,52 +159,11 @@ async fn idle(places: &Semaphore, own: Option<&ViewerHandle>) {
     }
 }
 
-/// An open session with the device, or a new one that only carries files.
-async fn connection(
-    shared: &Arc<Shared>,
-    device: DeviceId,
-    own: &mut Option<Arc<ViewerHandle>>,
-    last: Option<&Session>,
-) -> Result<Arc<Session>, &'static str> {
-    if let Some(session) = shared.sessions.open_with(device) {
-        return Ok(session);
-    }
-    // Someone who ended the session on purpose doesn't want a new one for
-    // the rest of the files.
-    if let Some(last) = last.filter(|last| last.stop.is_cancelled())
-        && matches!(
-            last.reason(),
-            EndReason::Stopped | EndReason::NotAllowed | EndReason::Unpaired
-        )
-    {
-        return Err(explain(last.reason()));
-    }
-    let handle = viewer::start(shared, device, Arc::new(NobodyLooks))
-        .map_err(|_| "This device is out of threads.")?;
-    let mut progress = handle.progress.subscribe();
-    *own = Some(handle);
-    let settled = progress
-        .wait_for(|progress| !matches!(progress, Progress::Calling))
-        .await
-        .map(|progress| progress.clone());
-    match settled {
-        Ok(Progress::Open(session)) => Ok(session),
-        Ok(Progress::Over(reason)) => Err(explain(reason)),
-        Ok(Progress::Calling) | Err(_) => Err(BROKE_OFF),
-    }
-}
-
-fn explain(reason: EndReason) -> &'static str {
-    match reason {
-        EndReason::Closed | EndReason::Failed => {
-            "The other device can't be reached. Check that it is on, and on the same network or \
-             VPN."
-        }
-        EndReason::Stopped => "Someone at the other device stopped it.",
-        EndReason::NotAllowed => "Nobody at the other device said yes.",
-        EndReason::Unpaired => "The two devices aren't paired any more. Pair them again.",
-        EndReason::Version => "The other device runs a different version of farhand. Update both.",
-    }
+/// One that never got as far as a stream.
+fn fail(shared: &Shared, device: DeviceId, job: Job, reason: &str) {
+    let report = start(shared, device, &job);
+    shared.transfers.keep(job.ticket.id, device, job.file);
+    report.failed(reason);
 }
 
 fn start(shared: &Shared, device: DeviceId, job: &Job) -> Report {
@@ -237,32 +215,12 @@ async fn send_one(shared: &Shared, session: &Session, job: Job) {
     };
     match sending.await {
         Ok(()) => report.done(None),
-        Err(reason) => report.failed(reason),
+        Err(reason) => {
+            // Before the app hears of it, which may send it again at once.
+            shared
+                .transfers
+                .keep(job.ticket.id, session.device, job.file);
+            report.failed(reason);
+        }
     }
-}
-
-/// A connection for files has no window.
-struct NobodyLooks;
-
-impl ViewerEvents for NobodyLooks {
-    fn welcome(
-        &self,
-        _: &farhand_proto::DeviceInfo,
-        _: &farhand_proto::Rights,
-        _: &[farhand_proto::Screen],
-    ) {
-    }
-    fn screens(&self, _: &[farhand_proto::Screen]) {}
-    fn rights(&self, _: &farhand_proto::Rights) {}
-    fn video(&self, _: &farhand_proto::VideoParams) {}
-    fn picture(&self, _: &farhand_proto::PacketHeader, _: &[u8]) {}
-    fn video_stopped(&self, _: &str) {}
-    fn audio(&self, _: &farhand_proto::AudioParams) {}
-    fn audio_packet(&self, _: &[u8]) {}
-    fn audio_stopped(&self, _: &str) {}
-    fn pointer(&self, _: PointerLook) {}
-    fn own_screen(&self, _: Option<ScreenId>) {}
-    fn stats(&self, _: &crate::Stats) {}
-    fn refused(&self, _: &str) {}
-    fn ended(&self, _: EndReason) {}
 }

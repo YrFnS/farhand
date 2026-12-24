@@ -8,8 +8,8 @@ use farhand_platform::{
     OnClipboard, Result, VideoSource,
 };
 use farhand_proto::{
-    AudioParams, ClipboardContent, Codec, InputEvent, PointerLook, Screen, ScreenId, ScreenShape,
-    VideoParams, VideoRequest, WakeTarget,
+    AudioParams, ClipboardContent, Codec, InputEvent, PointerLook, PowerAct, Screen, ScreenId,
+    ScreenShape, VideoParams, VideoRequest, WakeTarget,
 };
 
 use super::log::Log;
@@ -34,6 +34,7 @@ pub(super) enum Done {
     ClipboardSet(ClipboardContent),
     ScreenShaped(ScreenShape),
     ScreenRemoved,
+    Power(PowerAct),
 }
 
 pub(super) struct FakeSystem {
@@ -190,6 +191,14 @@ impl HostBackend for FakeSystem {
 
     fn clipboard(&self) -> Option<Arc<dyn Clipboard>> {
         Some(Arc::clone(&self.clipboard) as Arc<dyn Clipboard>)
+    }
+
+    fn power(&self, act: PowerAct) -> Result<()> {
+        self.log.push(Done::Power(act));
+        match act {
+            PowerAct::Sleep => Ok(()),
+            PowerAct::Restart => Err(Error::NotAllowed("Someone else is signed in.".into())),
+        }
     }
 
     fn wake_targets(&self) -> Vec<WakeTarget> {

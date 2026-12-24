@@ -57,6 +57,17 @@ pub enum ViewerMessage {
     /// Asks for a screen of the viewer's own, for another shape of it, or
     /// for none any more. The host takes it away when the session ends.
     OwnScreen(Option<ScreenShape>),
+    /// Opens the host's own window to pick files in, for someone who sees
+    /// that screen and may press there. What is picked is sent here.
+    PickFiles,
+    Power(PowerAct),
+}
+
+/// What a viewer can do to a PC as a whole. Locking it is a `SystemKey`.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+pub enum PowerAct {
+    Sleep,
+    Restart,
 }
 
 /// Host to viewer, on the control stream.

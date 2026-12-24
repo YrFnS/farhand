@@ -236,6 +236,7 @@ class NodeHolder(private val context: Context, private val host: HostGate, priva
             reloadSessions()
         }
         override fun transfer(status: TransferStatus) = pass(NodeEvent.Transfer(status))
+        override fun filesWanted(device: String) = pass(NodeEvent.FilesWanted(device))
         override fun notice(text: String) = pass(NodeEvent.Notice(text))
     }
 

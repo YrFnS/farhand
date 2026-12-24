@@ -28,6 +28,7 @@ internal fun events() {
         listOf("sessionStarted", SESSION),
         listOf("sessionEnded", -1L, EndReason.Unpaired),
         listOf("transfer", transfer(TransferPhase.Running, null)),
+        listOf("filesWanted", DEVICE),
         listOf("notice", "disk full"),
     )
     same(expected, node)
@@ -62,7 +63,7 @@ internal fun events() {
 internal fun throwingListeners() {
     var node = 0
     nodeEvents(listener { _, _ -> node++; error("the app is broken") })
-    same(11, node, "each event comes although the one before it threw")
+    same(12, node, "each event comes although the one before it threw")
     var viewer = 0
     viewerEvents(listener { _, _ -> viewer++; throw OutOfMemoryError("not really") })
     same(16, viewer)

@@ -3,11 +3,13 @@ use std::sync::atomic::Ordering;
 use std::time::Duration;
 
 use farhand_proto::{EndReason, FrameError, StreamKind};
-use iroh::endpoint::RecvStream;
+use iroh::endpoint::{RecvStream, SendStream};
+use serde::Serialize;
+use tokio::sync::mpsc;
 
 use super::Session;
 use crate::shared::Shared;
-use crate::wire::{self, read_message};
+use crate::wire::{self, read_message, write_message};
 use crate::{sync, transfers};
 
 /// A stream has to say what it is for by then.
@@ -68,4 +70,23 @@ pub(crate) fn clipboard(shared: &Arc<Shared>, session: &Arc<Session>, stream: Re
     let number = session.copies.fetch_add(1, Ordering::Relaxed) + 1;
     let (shared, session) = (Arc::clone(shared), Arc::clone(session));
     tokio::spawn(async move { sync::receive(&shared, &session, stream, number).await });
+}
+
+/// Writes the control stream. After the last message it returns once that
+/// one has arrived.
+pub(super) async fn write_control<T: Serialize>(
+    mut to: SendStream,
+    mut messages: mpsc::Receiver<T>,
+    is_last: fn(&T) -> bool,
+) {
+    while let Some(message) = messages.recv().await {
+        if write_message(&mut to, &message).await.is_err() {
+            return;
+        }
+        if is_last(&message) {
+            let _ = to.finish();
+            let _ = to.stopped().await;
+            return;
+        }
+    }
 }

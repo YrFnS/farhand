@@ -37,6 +37,12 @@ class Node private constructor(private val handle: Long) : AutoCloseable {
         nodeSendFiles(handle, device, paths.toTypedArray())
     fun cancelTransfer(transfer: Long) = nodeCancelTransfer(handle, transfer)
 
+    /**
+     * Puts a copy on the other device's clipboard, with or without a session, and says why when it
+     * doesn't get there. The one call that waits for the other device: not on the main thread.
+     */
+    fun sendClipboard(device: String, content: ClipboardContent) = nodeSendClipboard(handle, device, content)
+
     /** `events` may be called before this returns. */
     fun connect(device: String, events: ViewerEvents): Viewer =
         Viewer(nodeConnect(handle, device, events))
@@ -83,6 +89,10 @@ class Viewer internal constructor(private val handle: Long) : InputSink {
     fun setOwnScreen(shape: ScreenShape?) =
         if (shape == null) viewerDropOwnScreen(handle)
         else viewerSetOwnScreen(handle, shape.width, shape.height, shape.scale, shape.fps)
+
+    /** Opens the other device's own window to pick files in. What is picked comes here. */
+    fun pickFiles() = viewerPickFiles(handle)
+    fun power(act: PowerAct) = viewerPower(handle, act.ordinal)
 
     override fun pointerTo(screen: Int, x: Float, y: Float) = viewerPointerTo(handle, screen, x, y)
     override fun pointerBy(dx: Float, dy: Float) = viewerPointerBy(handle, dx, dy)

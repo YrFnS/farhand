@@ -2,7 +2,7 @@ use std::sync::Arc;
 use std::time::Duration;
 
 use farhand_proto::{
-    PointerLook, Screen, ScreenId, ScreenShape, VideoParams, VideoRequest, WakeTarget,
+    PointerLook, PowerAct, Screen, ScreenId, ScreenShape, VideoParams, VideoRequest, WakeTarget,
 };
 
 use crate::{AudioSource, Clipboard, EncodedPicture, Error, Frame, InputSink, Result};
@@ -73,6 +73,14 @@ pub trait HostBackend: Send + Sync {
 
     fn clipboard(&self) -> Option<Arc<dyn Clipboard>> {
         None
+    }
+
+    /// Puts the device to sleep or starts it again, as the person's own menu
+    /// does.
+    fn power(&self, _act: PowerAct) -> Result<()> {
+        Err(Error::Unsupported(
+            "this device can't be put to sleep or started again from afar".into(),
+        ))
     }
 
     /// The network cards that a sleeping device listens on, with the

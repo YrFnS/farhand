@@ -13,7 +13,7 @@ fn file(device: &Device, name: &str, bytes: usize) -> PathBuf {
     path
 }
 
-fn downloads(device: &Device) -> PathBuf {
+pub(super) fn downloads(device: &Device) -> PathBuf {
     let folder = device.dir.path().join("downloads");
     std::fs::create_dir_all(&folder).unwrap();
     device.change(|settings| settings.download_dir.clone_from(&folder));

@@ -67,6 +67,8 @@ interface NodeEvents {
     fun sessionStarted(session: SessionStatus)
     fun sessionEnded(id: Long, reason: EndReason)
     fun transfer(status: TransferStatus)
+    /** A device that sees this phone and controls it wants files. Let them be picked, then send them. */
+    fun filesWanted(device: String)
     fun notice(text: String)
 }
 

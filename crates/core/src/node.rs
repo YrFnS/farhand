@@ -3,7 +3,7 @@ use std::sync::Arc;
 use std::time::Duration;
 
 use farhand_platform::HostBackend;
-use farhand_proto::{DeviceId, EndReason, Platform, Rights};
+use farhand_proto::{ClipboardContent, DeviceId, EndReason, Platform, Rights};
 
 use crate::api::{
     ApprovalId, Event, Events, NearbyDevice, PairedDevice, PairingOffer, Role, SessionId,
@@ -16,7 +16,7 @@ use crate::running::Running;
 use crate::session::{self, viewer};
 use crate::shared::Shared;
 use crate::viewer::Viewer;
-use crate::{Error, Result, Settings, endpoint, guard, pairing, relays, transfers, wake};
+use crate::{Error, Result, Settings, copy, endpoint, guard, pairing, relays, transfers, wake};
 
 pub struct NodeConfig {
     /// Holds the private key, the paired devices and the settings. Only this
@@ -325,6 +325,19 @@ impl Node {
 
     pub fn send(&self, device: DeviceId, files: Files) -> Result<Vec<TransferId>> {
         transfers::send(&self.shared, device, files)
+    }
+
+    /// Sends a file again whose transfer failed. This one is a new transfer.
+    pub fn send_again(&self, transfer: TransferId) -> Result<TransferId> {
+        transfers::again(&self.shared, transfer)
+    }
+
+    /// Puts a copy on the other device's clipboard, also where the two don't
+    /// share copies by themselves. It opens a connection when there is none,
+    /// and waits until the copy is there: not for a thread that draws.
+    pub fn send_clipboard(&self, device: DeviceId, content: &ClipboardContent) -> Result<()> {
+        let sending = copy::send(&self.shared, device, content);
+        self.shared.runtime.block_on(sending)
     }
 
     pub fn cancel_transfer(&self, transfer: TransferId) {

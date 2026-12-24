@@ -5,7 +5,7 @@ use std::sync::OnceLock;
 
 use farhand_core::{Direction, Role};
 use farhand_proto::{
-    Codec, EndReason, Platform, PointerButton, PointerLook, SystemKey, TouchPhase,
+    Codec, EndReason, Platform, PointerButton, PointerLook, PowerAct, SystemKey, TouchPhase,
 };
 use jni::objects::{JObject, JObjectArray, JValue};
 use jni::refs::Global;
@@ -96,6 +96,7 @@ mirror! {
         Back, Home, Recents, Notifications, QuickSettings, Power, Wake, Lock,
         VolumeUp, VolumeDown, Mute, SecureAttention,
     }
+    PowerAct is "PowerAct" { Sleep, Restart }
     BackendKind is "BackendException$Kind" { Unsupported, NotAllowed, Lost, Failed }
 }
 

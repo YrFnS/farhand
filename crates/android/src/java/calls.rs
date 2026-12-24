@@ -96,6 +96,7 @@ bind_java_type! {
         fn session_started(session: com.yrfns.farhand.core.SessionStatus),
         fn session_ended(id: jlong, reason: com.yrfns.farhand.core.EndReason),
         fn transfer(status: com.yrfns.farhand.core.TransferStatus),
+        fn files_wanted(device: JString),
         fn notice(text: JString),
     },
 }

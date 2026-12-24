@@ -98,6 +98,7 @@ private class Device(folder: File, name: String, port: Int) : HostBackend, NodeE
     override fun sessionStarted(session: SessionStatus) { heard += session }
     override fun sessionEnded(id: Long, reason: EndReason) { heard += "sessionEnded $reason" }
     override fun transfer(status: TransferStatus) { heard += status }
+    override fun filesWanted(device: String) { heard += "filesWanted $device" }
     override fun notice(text: String) { heard += "notice $text" }
 }
 
@@ -181,8 +182,12 @@ private class Nodes(private val folder: File) {
         pictures(viewer, look)
         input(viewer)
         clipboard()
+        sentCopy("in a session")
+        asks(viewer, look)
         file()
         stop(viewer, look)
+        nobodyControls()
+        sentCopy("without a session")
         nobodyControls()
         approval()
         nobodyControls()
@@ -282,6 +287,22 @@ private class Nodes(private val folder: File) {
         val png = signature + ByteArray(300_000) { (it * 7).toByte() }
         goes(tablet, phone, ClipboardContent(null, null, png))
         ok("clipboard, both ways, and no picture that isn't one")
+    }
+
+    /** Because someone said so, and not because they copied it. It waits until it is there. */
+    private fun sentCopy(session: String) {
+        val copy = ClipboardContent("a word $session", null, null)
+        tablet.node.sendClipboard(phone.node.id, copy)
+        check(phone.copies.any { it.text == copy.text }) { "it said so too early: ${phone.copies}" }
+        ok("a copy, $session")
+    }
+
+    private fun asks(viewer: Viewer, look: Look) {
+        viewer.pickFiles()
+        phone.hears("filesWanted ${tablet.node.id}")
+        viewer.power(PowerAct.Restart)
+        look.hears<String>("why a phone doesn't restart") { "put to sleep or started again" in it }
+        ok("asking for files, and for what a phone can't do")
     }
 
     private fun file() {

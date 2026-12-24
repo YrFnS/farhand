@@ -146,6 +146,9 @@ enum class SystemKey {
     VolumeUp, VolumeDown, Mute, SecureAttention,
 }
 
+/** What can be done to a whole PC. Locking it is a [SystemKey]. */
+enum class PowerAct { Sleep, Restart }
+
 /**
  * One encoded picture as an Annex B stream. `data` is a direct buffer from its
  * position to its limit, and is good until the next call to `next` or until

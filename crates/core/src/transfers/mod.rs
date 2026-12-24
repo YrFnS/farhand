@@ -14,11 +14,15 @@ use tokio::sync::Notify;
 use tokio_util::sync::CancellationToken;
 
 pub(crate) use receive::receive;
-pub(crate) use send::send;
+pub(crate) use send::{again, send};
 
 use crate::TransferId;
 use crate::files::Outgoing;
 use crate::util::lock;
+
+/// Files that didn't go through and can be sent again by their number. The
+/// oldest are forgotten.
+const KEPT: usize = 200;
 
 /// Files at a time in each direction of a connection.
 pub(crate) const STREAMS: u32 = 3;
@@ -30,6 +34,13 @@ pub(crate) struct Transfers {
     cancel: Mutex<HashMap<TransferId, CancellationToken>>,
     /// Files that wait, for each device that some are being sent to.
     queues: Mutex<HashMap<DeviceId, Arc<Queue>>>,
+    failed: Mutex<VecDeque<Unsent>>,
+}
+
+struct Unsent {
+    id: TransferId,
+    device: DeviceId,
+    file: Outgoing,
 }
 
 #[derive(Default)]
@@ -55,6 +66,20 @@ impl Transfers {
         if let Some(cancel) = lock(&self.cancel).get(&id) {
             cancel.cancel();
         }
+    }
+
+    fn keep(&self, id: TransferId, device: DeviceId, file: Outgoing) {
+        let mut failed = lock(&self.failed);
+        if failed.len() == KEPT {
+            failed.pop_front();
+        }
+        failed.push_back(Unsent { id, device, file });
+    }
+
+    fn take(&self, id: TransferId) -> Option<Unsent> {
+        let mut failed = lock(&self.failed);
+        let place = failed.iter().position(|unsent| unsent.id == id)?;
+        failed.remove(place)
     }
 
     fn ticket(self: &Arc<Self>) -> Ticket {
