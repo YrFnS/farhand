@@ -31,7 +31,7 @@ private fun harmless(type: Class<*>): Any = when (type) {
 internal fun staleHandles() {
     val closed = openThing().also(::closeThing)
     val taking = natives.filter { it.parameterTypes.firstOrNull() == Long::class.java }
-    same(22 + 16 + 1, taking.size, "functions with a handle")
+    same(22 + 17 + 1, taking.size, "functions with a handle")
     for (method in taking) {
         for (handle in listOf(0L, -1L, 123_456_789L, Long.MAX_VALUE, Long.MIN_VALUE, closed)) {
             val with = method.parameterTypes.map(::harmless).toTypedArray()

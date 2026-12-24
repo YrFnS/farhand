@@ -66,6 +66,13 @@ slowest tenth at 1080p, 63 and 76 ms at 1440p. Moving full-screen pictures
 reached 25 to 33 a second at 1080p. The targets need a graphics card's encoder:
 50 ms typical, 80 ms at worst, 60 a second.
 
+The viewer draws a PC's pointer itself. From a movement of the hand to the
+pointer on the screen takes 0.3 ms typical and 17 ms for the slowest tenth, the
+screen's own refresh; the host's pointer, in the picture, takes 18 and 34 ms on
+the same machine, and on a real network that and its delay. On a made-up home
+network the picture may use 30 Mbit/s within 1.5 seconds, and at once the next
+time. Hidden, the PC app takes 47 MB on Linux; the target is 50.
+
 ## Waiting for a device
 
 What each test decides. Both ways stay in the code until it has run.
@@ -81,8 +88,12 @@ What each test decides. Both ways stay in the code until it has run.
 | Look at a Hyprland laptop that went dark | it comes on, and stays on while it is looked at | ask Hyprland itself, over its socket |
 | Switch the laptop's keyboard language while connected | the next letter is in that language | read what `activelayout` says there |
 | An NVIDIA card's encoder on a good network | the picture gets better in a few steps, without flashes | rarer steps, in `media/src/encoder.rs` |
-| A Windows PC with no mouse | its pointer shows, thanks to Mouse Keys | farhand draws one itself |
-| A Windows PC after a touch | the pointer is back with the next movement | farhand draws one itself |
+| A Windows PC with no mouse | Mouse Keys make its pointer show, so the viewer hears what it looks like | the viewer shows an arrow for "hidden" where there is no mouse |
+| A Windows PC after a touch | the viewer still shows the pointer | count that as an arrow too |
+| Hyprland with the viewer's own pointer | one pointer | with two, the setting is off by default for a Linux host |
+| A game on the PC, from the phone's trackpad | the PC hides its pointer, so steps go out and not places | a switch in the viewer, as on the PC |
+| The small FFmpeg on the Windows PC | NVENC and the card's decoder work with it | read what `-Check` says, and add what it lacks |
+| The first seconds on Wi-Fi | sharp at once, without a stall | a lower `START_NEAR_KBPS`, in `core/src/video/rate.rs` |
 | A week of use on Wi-Fi | QUIC stays | WebRTC under the same `Viewer` and `Node` |
 
 These numbers are guesses until then: the stall limits in `core/src/video`
@@ -104,7 +115,13 @@ in the phone's viewer.
 
 ## Known gaps
 
-- Hidden, the PC app takes 64 MB; the target is 50. Most of it is libraries.
+- Over a Linux PC the viewer's pointer is always an arrow: `wlr-screencopy`
+  leaves it out and doesn't say what it looks like. The newer
+  `ext-image-copy-capture` can; whether Hyprland's does is not known yet.
+- While the viewer draws the pointer, it doesn't show what the PC's own mouse
+  does. A viewer that may only look sees it in the picture.
+- The small FFmpeg for Windows encodes on NVIDIA cards and on the processor.
+  An AMD or Intel card needs the full one.
 - Keys held when a viewer dies are let go of after 5 seconds.
 - On NVIDIA cards under Linux pictures go through main memory: FFmpeg has no
   direct way from the desktop to the card.

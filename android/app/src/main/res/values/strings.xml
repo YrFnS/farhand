@@ -202,6 +202,8 @@
     <string name="touch_mode">Fingers on a PC\'s screen</string>
     <string name="touch_mode_why">Phones and tablets always start with plain touch.</string>
     <string name="pointer_speed">Pointer speed</string>
+    <string name="draw_pointer">Draw the mouse pointer here</string>
+    <string name="draw_pointer_why">It follows your finger at once. Turn it off to see the PC\'s own, a little later. Counts from the next connection.</string>
     <string name="reverse_scroll">Turn scrolling around</string>
     <string name="reverse_scroll_why">When off, the page follows your fingers.</string>
     <string name="fit_to_phone">Picture no larger than this phone</string>

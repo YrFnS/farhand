@@ -378,6 +378,11 @@ impl Viewer {
         self.handle.set_audio(on);
     }
 
+    /// Whether this device draws the pointer, so that pictures lack it.
+    pub fn set_pointer_apart(&self, apart: bool) {
+        let _ = self.handle.tell(ViewerMessage::PointerApart(apart));
+    }
+
     /// Never waits. Moves that pile up are joined into the last one.
     pub fn input(&self, event: InputEvent) {
         self.handle.input(event);

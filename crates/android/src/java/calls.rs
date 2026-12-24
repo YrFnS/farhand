@@ -117,6 +117,7 @@ bind_java_type! {
         fn audio_packet(data: JByteBuffer),
         fn audio_stopped(reason: JString),
         fn stats(stats: com.yrfns.farhand.core.Stats),
+        fn pointer(look: com.yrfns.farhand.core.PointerLook),
         fn refused(reason: JString),
         fn ended(reason: com.yrfns.farhand.core.EndReason),
     },

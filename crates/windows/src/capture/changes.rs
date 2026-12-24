@@ -41,15 +41,32 @@ pub struct Changes {
     /// Whether the pointer is part of the picture.
     with_pointer: bool,
     corner: Option<(i32, i32)>,
+    /// The pointer went into the picture or out of it.
+    switched: bool,
 }
 
 impl Changes {
-    pub fn new(with_pointer: bool) -> Self {
+    pub fn new() -> Self {
         Self {
             whole: Whole::Missing,
-            with_pointer,
+            with_pointer: true,
             corner: None,
+            switched: false,
         }
+    }
+
+    pub fn set_pointer(&mut self, shown: bool) {
+        self.switched |= self.with_pointer != shown;
+        self.with_pointer = shown;
+    }
+
+    /// Whether the picture has to be drawn anew though no report came.
+    pub fn redraw(&self) -> bool {
+        self.whole == Whole::Sure && self.switched
+    }
+
+    pub fn drawn(&mut self) {
+        self.switched = false;
     }
 
     /// The next report is about a new copy of the screen, so whatever it

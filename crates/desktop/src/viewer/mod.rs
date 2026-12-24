@@ -9,6 +9,7 @@ mod mouse;
 mod overlay;
 mod paint;
 mod planes;
+mod pointer;
 mod rows;
 mod screen;
 mod session;

@@ -137,6 +137,9 @@ impl DemoViewer {
         let _ = self.asks.send(Ask::Audio(on));
     }
 
+    /// The cross in its picture isn't a pointer.
+    pub fn set_pointer_apart(&self, _apart: bool) {}
+
     pub fn input(&self, event: InputEvent) {
         if std::env::var_os("FARHAND_DEMO_INPUT").is_some() {
             eprintln!("{event:?}");

@@ -80,6 +80,7 @@ pub fn to_page(settings: &Settings, prefs: &Prefs, start_at_login: bool) -> Opti
         viewer_sound: prefs.viewer_sound,
         viewer_stats: prefs.viewer_stats,
         viewer_grab: prefs.viewer_grab,
+        viewer_pointer: prefs.viewer_pointer,
         viewer_size: place(&Size::ALL, &prefs.viewer_size),
     }
 }
@@ -135,6 +136,7 @@ pub fn from_page(page: &Options, old: &Settings, old_prefs: &Prefs) -> (Settings
         viewer_sound: page.viewer_sound,
         viewer_stats: page.viewer_stats,
         viewer_grab: page.viewer_grab,
+        viewer_pointer: page.viewer_pointer,
         viewer_size: at(&Size::ALL, page.viewer_size),
     };
     (settings, prefs)

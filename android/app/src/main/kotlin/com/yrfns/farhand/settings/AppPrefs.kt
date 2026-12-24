@@ -39,6 +39,11 @@ class AppPrefs(context: Context) {
         get() = file.getBoolean("reverse_scroll", false)
         set(value) = put { putBoolean("reverse_scroll", value) }
 
+    /** This phone draws the pointer over a PC's picture. */
+    var drawPointer: Boolean
+        get() = file.getBoolean("draw_pointer", true)
+        set(value) = put { putBoolean("draw_pointer", value) }
+
     var showStats: Boolean
         get() = file.getBoolean("stats", false)
         set(value) = put { putBoolean("stats", value) }

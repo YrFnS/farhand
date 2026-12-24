@@ -171,6 +171,9 @@ class SettingsActivity : FarhandActivity() {
         switchRow(getString(R.string.reverse_scroll), getString(R.string.reverse_scroll_why), prefs.reverseScroll) {
             prefs.reverseScroll = it
         }
+        switchRow(getString(R.string.draw_pointer), getString(R.string.draw_pointer_why), prefs.drawPointer) {
+            prefs.drawPointer = it
+        }
         switchRow(getString(R.string.fit_to_phone), getString(R.string.fit_to_phone_why), prefs.fitToPhone) {
             prefs.fitToPhone = it
         }

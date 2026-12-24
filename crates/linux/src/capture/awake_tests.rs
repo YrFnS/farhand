@@ -12,7 +12,6 @@ fn options(sway: &Sway) -> CaptureOptions {
     CaptureOptions {
         screen: sway.desktop().screens().unwrap()[0].id,
         max_fps: 60,
-        pointer: false,
     }
 }
 

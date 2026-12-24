@@ -7,7 +7,7 @@ use std::sync::{Arc, Mutex, OnceLock, PoisonError, Weak};
 use farhand_core::{Stats, ViewerEvents};
 use farhand_platform::Frame;
 use farhand_proto::{
-    AudioParams, DeviceInfo, EndReason, PacketHeader, Rights, Screen, VideoParams,
+    AudioParams, DeviceInfo, EndReason, PacketHeader, PointerLook, Rights, Screen, VideoParams,
 };
 
 use super::decode::{Feed, Sink};
@@ -33,6 +33,7 @@ pub enum News {
     Video(VideoParams),
     VideoStopped(String),
     Stats(Stats),
+    Pointer(PointerLook),
     Say(String),
     Ended(EndReason),
 }
@@ -170,6 +171,10 @@ impl ViewerEvents for Link {
 
     fn stats(&self, stats: &Stats) {
         send(self.id, News::Stats(*stats));
+    }
+
+    fn pointer(&self, look: PointerLook) {
+        send(self.id, News::Pointer(look));
     }
 
     fn refused(&self, reason: &str) {

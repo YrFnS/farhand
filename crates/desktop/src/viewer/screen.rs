@@ -8,12 +8,12 @@ use farhand_core::Stats;
 use farhand_proto::{
     DeviceId, DeviceInfo, InputEvent, Platform, Rights, Screen as HostScreen, ScreenId, VideoParams,
 };
-use winit::window::{CursorGrabMode, Fullscreen, Window};
+use winit::window::{Fullscreen, Window};
 
 use super::overlay::Overlay;
 use super::paint::{Painter, Place};
+use super::pointer::Pointer;
 use super::session::Session;
-use super::twins::Twins;
 use crate::backoff::Backoff;
 use crate::input::router::{Local, Router};
 use crate::input::view::View;
@@ -36,6 +36,8 @@ pub struct Wants {
     pub sound: bool,
     pub stats: bool,
     pub grab: bool,
+    /// This PC draws the pointer over the picture.
+    pub pointer: bool,
 }
 
 pub(super) fn current(now: &Mutex<Weak<Peer>>) -> MutexGuard<'_, Weak<Peer>> {
@@ -62,6 +64,7 @@ pub struct Screen {
     pub(super) view: View,
     pub(super) router: Router,
     pub(super) mouse: super::mouse::Mouse,
+    pub(super) pointer: Pointer,
     pub(super) backoff: Backoff,
     pub(super) retry_at: Option<Instant>,
     /// The network ended it, nobody else.
@@ -110,6 +113,7 @@ impl Screen {
             view: View::new(),
             router: Router::new(Platform::Linux),
             mouse: Default::default(),
+            pointer: Pointer::default(),
             backoff: Backoff::default(),
             retry_at: None,
             broken: false,
@@ -190,12 +194,12 @@ impl Screen {
 
     // What it says.
 
-    pub(super) fn say_big(&self, text: &str, hint: &str, retry: bool) {
+    pub(super) fn say_big(&mut self, text: &str, hint: &str, retry: bool) {
         let ui = &self.overlay.ui;
         ui.set_message(text.into());
         ui.set_message_hint(hint.into());
         ui.set_can_retry(retry);
-        self.show_pointer(self.mouse.over_ui || !text.is_empty());
+        self.show_pointer();
     }
 
     pub fn toast(&mut self, text: &str) {
@@ -299,44 +303,6 @@ impl Screen {
 
     fn can_grab(&self) -> bool {
         self.window.has_focus() && self.rights.control && self.host.is_some()
-    }
-
-    /// For games: movement instead of places, and the pointer stays inside.
-    fn lock_pointer(&mut self, on: bool) {
-        if on == self.mouse.locked {
-            return;
-        }
-        if on {
-            let locked = self.window.set_cursor_grab(CursorGrabMode::Locked).is_ok();
-            if !locked
-                && self
-                    .window
-                    .set_cursor_grab(CursorGrabMode::Confined)
-                    .is_err()
-            {
-                self.toast("This desktop doesn't let farhand keep the pointer.");
-                return;
-            }
-            let x11 = cfg!(target_os = "linux") && !locked;
-            self.mouse.twins = x11.then(Twins::default);
-            self.toast("Game mouse is on. Ctrl+Alt+Shift+M turns it off.");
-        } else {
-            // Letting go can't fail in a way that anyone could act on.
-            let _ = self.window.set_cursor_grab(CursorGrabMode::None);
-        }
-        self.mouse.locked = on;
-        self.overlay.ui.set_pointer_locked(on);
-        self.show_pointer(!on);
-    }
-
-    /// The host draws its own pointer into the picture. A phone has none.
-    pub(super) fn show_pointer(&self, needed: bool) {
-        let phone = self
-            .host
-            .as_ref()
-            .is_some_and(|host| host.platform == Platform::Android);
-        let here = needed || self.video.is_none() || !self.rights.control || phone;
-        self.window.set_cursor_visible(here && !self.mouse.locked);
     }
 
     /// Nothing may stay pressed over there.

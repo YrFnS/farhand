@@ -229,7 +229,6 @@ fn capture(
         // Not there, so that nothing real can be opened in its place.
         screen: ScreenId(99),
         max_fps,
-        pointer: true,
     };
     let duplication = Duplication::new(stand.into());
     WindowsCapture::with(
@@ -286,6 +285,41 @@ fn pictures_come_as_the_screen_changes() {
     assert_eq!(next(&mut capture), Some(all(B)));
     assert_eq!(next(&mut capture), None);
     assert_eq!(capture.size(), SIZE);
+}
+
+#[test]
+fn the_pointer_goes_out_of_a_still_picture_and_back() {
+    let mut capture = still(vec![
+        Step::Drawn(A),
+        Step::Shape,
+        Step::Pointer(Some((2, 1)), A),
+    ]);
+    assert_eq!(next(&mut capture), Some(all(A)));
+    assert_eq!(next(&mut capture), Some(with_pointer(A, (2, 1))));
+    capture.set_pointer(true);
+    assert_eq!(next(&mut capture), None);
+    capture.set_pointer(false);
+    assert_eq!(next(&mut capture), Some(all(A)));
+    assert_eq!(next(&mut capture), None);
+    capture.set_pointer(true);
+    assert_eq!(next(&mut capture), Some(with_pointer(A, (2, 1))));
+}
+
+#[test]
+fn a_pointer_that_moved_unseen_is_drawn_where_it_is() {
+    let mut capture = still(vec![
+        Step::Shape,
+        Step::Drawn(A),
+        Step::Pointer(Some((2, 1)), A),
+        Step::Pointer(Some((4, 3)), A),
+        Step::Drawn(B),
+    ]);
+    capture.set_pointer(false);
+    assert_eq!(next(&mut capture), Some(all(A)));
+    // Its movements alone make no pictures.
+    assert_eq!(next(&mut capture), Some(all(B)));
+    capture.set_pointer(true);
+    assert_eq!(next(&mut capture), Some(with_pointer(B, (4, 3))));
 }
 
 #[test]

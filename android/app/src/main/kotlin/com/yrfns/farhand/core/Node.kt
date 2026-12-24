@@ -77,6 +77,8 @@ class Viewer internal constructor(private val handle: Long) : InputSink {
     /** The picture with this number is on the screen now. */
     fun shown(seq: Long) = viewerShown(handle, seq)
     fun setAudio(on: Boolean) = viewerSetAudio(handle, on)
+    /** Whether this phone draws the pointer, so that pictures come without it. */
+    fun setPointerApart(apart: Boolean) = viewerSetPointerApart(handle, apart)
 
     override fun pointerTo(screen: Int, x: Float, y: Float) = viewerPointerTo(handle, screen, x, y)
     override fun pointerBy(dx: Float, dy: Float) = viewerPointerBy(handle, dx, dy)

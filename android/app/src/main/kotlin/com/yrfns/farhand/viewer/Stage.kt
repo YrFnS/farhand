@@ -5,9 +5,11 @@ import android.graphics.Rect
 import android.view.Gravity
 import android.view.InputDevice
 import android.view.MotionEvent
+import android.view.PointerIcon
 import android.view.SurfaceHolder
 import android.view.SurfaceView
 import android.widget.FrameLayout
+import com.yrfns.farhand.core.PointerLook
 
 /**
  * The room the other device's picture lies in. Zooming and moving happen here, with the picture
@@ -17,12 +19,17 @@ class Stage(context: Context, private val surface: (SurfaceHolder?) -> Unit) : F
     val view = ViewTransform()
     private val picture = SurfaceView(context)
     private var covered = 0f
+    private val drawn = PointerView(context).apply { visibility = GONE }
+    /** Where the other PC's pointer is, when it is drawn here and shows. */
+    private var spot: Spot? = null
+    private var ownPointer = true
     var pointer: PointerInput? = null
 
     init {
         // Everything is placed by hand, from the left in every language, like the remote screen.
         layoutDirection = LAYOUT_DIRECTION_LTR
         addView(picture, LayoutParams(1, 1, Gravity.TOP or Gravity.LEFT))
+        addView(drawn, LayoutParams(drawn.side, drawn.side, Gravity.TOP or Gravity.LEFT))
         picture.pivotX = 0f
         picture.pivotY = 0f
         picture.holder.addCallback(object : SurfaceHolder.Callback {
@@ -61,7 +68,29 @@ class Stage(context: Context, private val surface: (SurfaceHolder?) -> Unit) : F
         picture.translationY = view.top
         picture.scaleX = view.zoom
         picture.scaleY = view.zoom
+        point()
     }
+
+    /** `here` says that the other PC's pointer is drawn here and not in the picture. */
+    fun pointer(here: Boolean, at: Spot?, look: PointerLook) {
+        ownPointer = !here
+        spot = at
+        drawn.look = look
+        point()
+    }
+
+    private fun point() {
+        val at = spot
+        drawn.visibility = if (at != null && view.ready) VISIBLE else GONE
+        if (at == null) return
+        drawn.translationX = view.left + at.x * view.shownWidth - drawn.side / 2f
+        drawn.translationY = view.top + at.y * view.shownHeight - drawn.side / 2f
+    }
+
+    /** With a mouse on this phone there would be two pointers. */
+    override fun onResolvePointerIcon(event: MotionEvent, pointerIndex: Int): PointerIcon? =
+        if (ownPointer) super.onResolvePointerIcon(event, pointerIndex)
+        else PointerIcon.getSystemIcon(context, PointerIcon.TYPE_NULL)
 
     override fun onAttachedToWindow() {
         super.onAttachedToWindow()

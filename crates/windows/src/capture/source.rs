@@ -68,9 +68,9 @@ impl WindowsCapture {
         })?;
         let duplication = Duplication::open(&gpu, &place.device).map_err(|e| explain(&e))?;
         let mut capture = Self::with(screens, options, memory_only, gpu, duplication, awake);
-        if options.pointer {
-            capture._shown = PointerShown::new();
-        }
+        // For a viewer that draws the pointer itself, too: programs hide what
+        // they show at it, such as the names of buttons, while there is none.
+        capture._shown = PointerShown::new();
         capture.size = (
             place.rect.width.unsigned_abs(),
             place.rect.height.unsigned_abs(),
@@ -92,7 +92,7 @@ impl WindowsCapture {
             memory_only,
             canvas: Canvas::new(gpu),
             duplication: Some(duplication),
-            changes: Changes::new(options.pointer),
+            changes: Changes::new(),
             pace: Pace::new(options.max_fps),
             size: (0, 0),
             begun: false,
@@ -105,6 +105,9 @@ impl WindowsCapture {
     /// Waits up to `left` for a change that shows. Gives when it happened, or
     /// `None` when there is none yet; then there may be time left.
     fn look(&mut self, left: Duration) -> Result<Option<Instant>> {
+        if self.changes.redraw() {
+            return Ok(Some(Instant::now()));
+        }
         let Some(duplication) = &mut self.duplication else {
             self.reopen(left)?;
             return Ok(None);
@@ -143,7 +146,6 @@ impl WindowsCapture {
             self.trouble = None;
         }
         if report.new_shape
-            && self.options.pointer
             && let Some(shape) = duplication.pointer(about)?
         {
             self.canvas.set_pointer(&shape)?;
@@ -224,6 +226,7 @@ impl ScreenCapture for WindowsCapture {
                         failed("the picture can't be copied", &e)
                     }
                 })?;
+                self.changes.drawn();
                 self.pace.taken(Instant::now());
                 self.begun = true;
                 return Ok(frame);
@@ -238,6 +241,10 @@ impl ScreenCapture for WindowsCapture {
                 };
             }
         }
+    }
+
+    fn set_pointer(&mut self, shown: bool) {
+        self.changes.set_pointer(shown);
     }
 }
 

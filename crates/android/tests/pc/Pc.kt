@@ -136,6 +136,7 @@ private class Look : ViewerEvents {
     override fun audioPacket(data: ByteBuffer) = Unit
     override fun audioStopped(reason: String) { heard += "audioStopped $reason" }
     override fun stats(stats: Stats) { heard += stats }
+    override fun pointer(look: PointerLook) { heard += look }
     override fun refused(reason: String) { heard += "refused $reason" }
     override fun ended(reason: EndReason) { heard += "ended $reason" }
 }

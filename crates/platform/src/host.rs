@@ -1,7 +1,7 @@
 use std::sync::Arc;
 use std::time::Duration;
 
-use farhand_proto::{Screen, ScreenId, VideoParams, VideoRequest, WakeTarget};
+use farhand_proto::{PointerLook, Screen, ScreenId, VideoParams, VideoRequest, WakeTarget};
 
 use crate::{AudioSource, Clipboard, EncodedPicture, Error, Frame, InputSink, Result};
 
@@ -30,6 +30,12 @@ pub trait HostBackend: Send + Sync {
     /// that comes along with it.
     fn opens_input_early(&self) -> bool {
         false
+    }
+
+    /// What the pointer looks like now. `None` where the system doesn't say.
+    /// Asked for many times a second.
+    fn pointer_look(&self) -> Option<PointerLook> {
+        None
     }
 
     /// The sound the device plays, not its microphone.
@@ -71,14 +77,16 @@ pub trait VideoSource {
     /// The viewer has fallen behind, or caught up. A source that can't take
     /// pictures on demand stops encoding meanwhile, so that none are dropped.
     fn set_paused(&mut self, _paused: bool) {}
+
+    /// Whether the pointer is in the pictures, which it is until this says
+    /// otherwise. A phone has none.
+    fn set_pointer(&mut self, _shown: bool) {}
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct CaptureOptions {
     pub screen: ScreenId,
     pub max_fps: u16,
-    /// Draw the pointer into the picture.
-    pub pointer: bool,
 }
 
 /// Raw pictures of one screen.
@@ -89,4 +97,8 @@ pub trait ScreenCapture {
     /// The next changed picture, or `None` when nothing changed for
     /// `timeout`. The first call always gives one.
     fn next_frame(&mut self, timeout: Duration) -> Result<Option<Frame>>;
+
+    /// Whether the pointer is drawn into the pictures, which it is until this
+    /// says otherwise. A change gives a new picture, even of a still screen.
+    fn set_pointer(&mut self, shown: bool);
 }

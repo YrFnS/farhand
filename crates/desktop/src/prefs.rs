@@ -56,6 +56,8 @@ pub struct Prefs {
     pub viewer_sound: bool,
     pub viewer_stats: bool,
     pub viewer_grab: bool,
+    /// This PC draws the pointer over another PC's picture.
+    pub viewer_pointer: bool,
     pub viewer_size: Size,
 }
 
@@ -68,6 +70,7 @@ impl Default for Prefs {
             viewer_sound: true,
             viewer_stats: false,
             viewer_grab: true,
+            viewer_pointer: true,
             viewer_size: Size::Full,
         }
     }

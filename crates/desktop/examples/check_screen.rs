@@ -56,6 +56,10 @@ impl ScreenCapture for Watched {
         }
         Ok(frame)
     }
+
+    fn set_pointer(&mut self, shown: bool) {
+        self.inside.set_pointer(shown);
+    }
 }
 
 /// The fastest, the middle one and the slowest but one in twenty.
@@ -83,7 +87,6 @@ fn measure(
     let options = CaptureOptions {
         screen: screen.id,
         max_fps: FPS,
-        pointer: true,
     };
     let place = Rc::new(Cell::new("nowhere"));
     let noted = Rc::clone(&place);

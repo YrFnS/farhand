@@ -69,6 +69,8 @@ impl ScreenCapture for Still {
             }),
         }))
     }
+
+    fn set_pointer(&mut self, _shown: bool) {}
 }
 
 struct Notes(Arc<Mutex<Vec<InputEvent>>>);

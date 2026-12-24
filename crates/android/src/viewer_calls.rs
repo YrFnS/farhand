@@ -43,6 +43,7 @@ bind_java_type! {
         static fn viewer_request_key_frame(viewer: jlong),
         static fn viewer_shown(viewer: jlong, seq: jlong),
         static fn viewer_set_audio(viewer: jlong, on: jboolean),
+        static fn viewer_set_pointer_apart(viewer: jlong, apart: jboolean),
         static fn viewer_pointer_to(viewer: jlong, screen: jint, x: jfloat, y: jfloat),
         static fn viewer_pointer_by(viewer: jlong, dx: jfloat, dy: jfloat),
         static fn viewer_button(viewer: jlong, button: jint, down: jboolean),
@@ -124,6 +125,16 @@ impl ViewerCallsNativeInterface for ViewerCallsAPI {
         on: jboolean,
     ) -> Result<()> {
         viewer(handle)?.set_audio(on);
+        Ok(())
+    }
+
+    fn viewer_set_pointer_apart<'local>(
+        _env: &mut Env<'local>,
+        _class: JClass<'local>,
+        handle: jlong,
+        apart: jboolean,
+    ) -> Result<()> {
+        viewer(handle)?.set_pointer_apart(apart);
         Ok(())
     }
 

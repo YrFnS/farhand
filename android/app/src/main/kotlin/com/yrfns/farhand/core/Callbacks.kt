@@ -83,6 +83,8 @@ interface ViewerEvents {
     fun audioPacket(data: ByteBuffer)
     fun audioStopped(reason: String)
     fun stats(stats: Stats)
+    /** After [Viewer.setPointerApart], from a device that can tell. */
+    fun pointer(look: PointerLook)
     fun refused(reason: String)
     fun ended(reason: EndReason)
 }

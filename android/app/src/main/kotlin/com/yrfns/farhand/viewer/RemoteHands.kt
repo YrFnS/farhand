@@ -2,6 +2,7 @@ package com.yrfns.farhand.viewer
 
 import android.view.HapticFeedbackConstants
 import com.yrfns.farhand.core.PointerButton
+import com.yrfns.farhand.core.PointerLook
 import com.yrfns.farhand.core.Screen
 import com.yrfns.farhand.core.TouchPhase
 import com.yrfns.farhand.input.Hands
@@ -26,6 +27,21 @@ class RemoteHands(
     var pointer = Spot(0.5f, 0.5f)
         private set
 
+    private val drawn = DrawnPointer()
+
+    /** With each session, and when the rights change. */
+    fun drawPointer(on: Boolean) {
+        link.pointerApart(on)
+        drawn.start(on)
+        show()
+    }
+
+    fun pointerLooks(look: PointerLook) {
+        if (drawn.looks(look)) placePointer() else show()
+    }
+
+    private fun show() = stage.pointer(drawn.on, pointer.takeIf { drawn.shows }, drawn.look)
+
     override val zoomed get() = view.zoomed
 
     override fun holds(x: Float, y: Float) = view.holds(x, y, slack)
@@ -36,6 +52,8 @@ class RemoteHands(
         val screen = screen ?: return
         pointer = spot
         link.input { pointerTo(screen.id, spot.x, spot.y) }
+        drawn.placed()
+        show()
     }
 
     /** Puts the pointer where this phone thinks it is, so that both agree. */
@@ -43,7 +61,7 @@ class RemoteHands(
 
     /**
      * With the whole picture in sight the other device moves the pointer, which also works in
-     * games and across its screens. Zoomed in, the view has to follow the pointer and so must
+     * games and across its screens. Zoomed in, or with the pointer drawn here, this phone must
      * know its place, which only a place sent from here is sure to be.
      */
     override fun pointerBy(dx: Float, dy: Float) {
@@ -52,12 +70,14 @@ class RemoteHands(
         val right = dx / view.shownWidth
         val down = dy / view.shownHeight
         val next = Spot((pointer.x + right).coerceIn(0f, 1f), (pointer.y + down).coerceIn(0f, 1f))
-        if (view.zoomed) {
+        if (view.zoomed || drawn.needsPlaces) {
             goTo(next)
+            if (!view.zoomed) return
             view.follow(next, margin)
             stage.place()
         } else {
             pointer = next
+            drawn.movedBy()
             link.input { pointerBy(right * screen.width, down * screen.height) }
         }
     }
@@ -78,6 +98,8 @@ class RemoteHands(
         val spot = view.spot(x, y)
         if (phase == TouchPhase.Down) clicked()
         pointer = spot
+        drawn.touched()
+        show()
         link.input { touch(id, phase, screen.id, spot.x, spot.y) }
     }
 

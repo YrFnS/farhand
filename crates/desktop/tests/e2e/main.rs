@@ -12,6 +12,7 @@ mod input;
 mod pc;
 mod phone;
 mod picture;
+mod pointer;
 mod screens;
 mod sharing;
 mod sound;

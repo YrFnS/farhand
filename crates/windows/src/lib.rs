@@ -25,6 +25,8 @@ mod loan;
 #[cfg(windows)]
 mod monitor_names;
 #[cfg(windows)]
+mod pointer_look;
+#[cfg(windows)]
 mod pointer_shown;
 mod quiet;
 #[cfg(windows)]
@@ -44,5 +46,7 @@ pub use desktop::WindowsDesktop;
 pub use dpi::use_real_pixels;
 #[cfg(windows)]
 pub use input::WindowsInput;
+#[cfg(windows)]
+pub use pointer_look::pointer_look;
 #[cfg(windows)]
 pub use sound::WindowsSound;

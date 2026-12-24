@@ -1,8 +1,8 @@
 use std::path::PathBuf;
 
 use farhand_proto::{
-    AudioParams, DeviceId, DeviceInfo, EndReason, PacketHeader, Platform, Rights, Screen,
-    VideoParams, WakeTarget,
+    AudioParams, DeviceId, DeviceInfo, EndReason, PacketHeader, Platform, PointerLook, Rights,
+    Screen, VideoParams, WakeTarget,
 };
 use serde::{Deserialize, Serialize};
 
@@ -182,6 +182,9 @@ pub trait ViewerEvents: Send + Sync {
     fn audio_packet(&self, bytes: &[u8]);
     fn audio_stopped(&self, reason: &str);
     fn stats(&self, stats: &Stats);
+    /// What the host's pointer looks like, after `Viewer::set_pointer_apart`.
+    /// Never called by a host that can't tell.
+    fn pointer(&self, look: PointerLook);
     /// The host refused something, in words for people.
     fn refused(&self, reason: &str);
     /// The last call. The connection is tried again only by a new

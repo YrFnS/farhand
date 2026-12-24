@@ -262,6 +262,7 @@ impl App {
             sound: self.prefs.viewer_sound,
             stats: self.prefs.viewer_stats,
             grab: self.prefs.viewer_grab,
+            pointer: self.prefs.viewer_pointer,
         };
         let name = self.name_of(device);
         // Only inside the event loop can a window be made.

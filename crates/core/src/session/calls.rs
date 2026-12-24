@@ -4,7 +4,7 @@
 use std::sync::Arc;
 use std::time::Duration;
 
-use farhand_proto::{AudioParams, DeviceInfo, EndReason, Rights, Screen};
+use farhand_proto::{AudioParams, DeviceInfo, EndReason, PointerLook, Rights, Screen};
 use tokio::sync::{mpsc, oneshot, watch};
 
 use crate::video::receive::PictureCall;
@@ -19,6 +19,7 @@ pub(crate) enum Call {
     AudioStopped(String),
     Stats(Stats),
     Refused(String),
+    Pointer(PointerLook),
 }
 
 /// The way to those threads. All queues are short: a slow app slows the
@@ -126,5 +127,6 @@ fn give(events: &dyn ViewerEvents, call: Call, audio_known: &watch::Sender<bool>
         Call::AudioStopped(reason) => events.audio_stopped(&reason),
         Call::Stats(stats) => events.stats(&stats),
         Call::Refused(reason) => events.refused(&reason),
+        Call::Pointer(look) => events.pointer(look),
     }
 }

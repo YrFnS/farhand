@@ -40,7 +40,6 @@ fn the_first_picture_comes_even_if_nothing_moves() {
             let options = CaptureOptions {
                 screen: screen.id,
                 max_fps: 60,
-                pointer: true,
             };
             let start = Instant::now();
             let mut capture = desktop.open_capture(&options, memory_only).unwrap();

@@ -53,6 +53,7 @@ pub struct PipelineSource {
     encoder: VideoEncoder,
     params: VideoParams,
     key_wanted: bool,
+    pointer: bool,
     /// How many bytes may still go into sending the last picture again.
     to_sharpen: usize,
     /// How often it has been sent again. More than never means that the screen
@@ -98,6 +99,7 @@ impl PipelineSource {
             params: params(request.screen, setup.fps, &encoder),
             encoder,
             key_wanted: true,
+            pointer: true,
             to_sharpen: 0,
             repeats: 0,
             small: 0,
@@ -134,6 +136,7 @@ impl PipelineSource {
         // The old capture ends before the new one starts.
         self.capture = Box::new(Gone);
         self.capture = (self.open)(Memory::Main)?;
+        self.capture.set_pointer(self.pointer);
         let frame = first_picture(self.capture.as_mut())?;
         self.encoder.encode(&frame, true)
     }
@@ -245,6 +248,11 @@ impl VideoSource for PipelineSource {
         self.kbps = kbps;
         self.grow(self.grown);
     }
+
+    fn set_pointer(&mut self, shown: bool) {
+        self.pointer = shown;
+        self.capture.set_pointer(shown);
+    }
 }
 
 fn params(screen: ScreenId, fps: u16, encoder: &VideoEncoder) -> VideoParams {
@@ -282,4 +290,6 @@ impl ScreenCapture for Gone {
     fn next_frame(&mut self, _timeout: Duration) -> Result<Option<Frame>> {
         Err(Error::Lost("the screen's capture has ended".into()))
     }
+
+    fn set_pointer(&mut self, _shown: bool) {}
 }

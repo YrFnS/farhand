@@ -127,6 +127,12 @@ data class Settings(
 
 enum class PointerButton { Left, Right, Middle, Back, Forward }
 
+/** What a PC's pointer looks like. [Arrow] is also one that a program made for itself. */
+enum class PointerLook {
+    Arrow, Hidden, Text, Hand, Cross, Move, LeftRight, UpDown, Falling, Rising,
+    Forbidden, Wait, Busy, Help,
+}
+
 enum class TouchPhase { Down, Move, Up, Cancel }
 
 enum class SystemKey {

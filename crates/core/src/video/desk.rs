@@ -12,6 +12,8 @@ use crate::wanted::Wanted;
 pub(crate) struct VideoDesk {
     pub(super) wanted: Wanted<VideoRequest>,
     pub(super) key: AtomicBool,
+    /// The viewer draws the pointer itself.
+    pub(super) pointer_apart: AtomicBool,
     pub(super) flow: Mutex<Answers>,
 }
 
@@ -26,6 +28,7 @@ impl VideoDesk {
         Self {
             wanted: Wanted::new(),
             key: AtomicBool::new(false),
+            pointer_apart: AtomicBool::new(false),
             flow: Mutex::new(Answers {
                 flow: Flow::new(Instant::now()),
                 new: Vec::new(),
@@ -47,6 +50,11 @@ impl VideoDesk {
 
     pub(crate) fn key_frame(&self) {
         self.key.store(true, Ordering::Relaxed);
+        self.wanted.poke();
+    }
+
+    pub(crate) fn set_pointer_apart(&self, apart: bool) {
+        self.pointer_apart.store(apart, Ordering::Relaxed);
         self.wanted.poke();
     }
 

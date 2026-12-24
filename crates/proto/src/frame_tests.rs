@@ -3,7 +3,7 @@ use std::io::Cursor;
 use super::*;
 use crate::{
     ClipboardContent, Codec, DeviceId, DeviceInfo, HostMessage, InputEvent, Key, MacAddress,
-    Platform, Reach, ScreenId, VideoRequest, ViewerMessage, WakeTarget,
+    Platform, PointerLook, Reach, ScreenId, VideoRequest, ViewerMessage, WakeTarget,
 };
 
 #[test]
@@ -66,6 +66,10 @@ fn the_wire_format_is_pinned() {
     assert_eq!(host, [&[10][..], &bytes].concat());
     let viewer = encode(&ViewerMessage::Reach(reach)).unwrap();
     assert_eq!(viewer, [&[9][..], &bytes].concat());
+    let apart = encode(&ViewerMessage::PointerApart(true)).unwrap();
+    assert_eq!(apart, [10, 1]);
+    let look = encode(&HostMessage::Pointer(PointerLook::Help)).unwrap();
+    assert_eq!(look, [11, 13]);
 }
 
 #[test]

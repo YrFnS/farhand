@@ -152,6 +152,10 @@ impl Peer {
         pass!(self, Viewer, set_audio(on));
     }
 
+    pub fn set_pointer_apart(&self, apart: bool) {
+        pass!(self, Viewer, set_pointer_apart(apart));
+    }
+
     pub fn input(&self, event: InputEvent) {
         pass!(self, Viewer, input(event));
     }

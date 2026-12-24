@@ -50,6 +50,7 @@ internal fun events() {
         listOf("audioPacket", listOf<Byte>(9, 8)),
         listOf("audioStopped", "muted"),
         listOf("stats", STATS),
+        listOf("pointer", PointerLook.Help),
         listOf("refused", "not allowed"),
         listOf("ended", EndReason.Version),
     )
@@ -62,7 +63,7 @@ internal fun throwingListeners() {
     same(11, node, "each event comes although the one before it threw")
     var viewer = 0
     viewerEvents(listener { _, _ -> viewer++; throw OutOfMemoryError("not really") })
-    same(13, viewer)
+    same(14, viewer)
 }
 
 internal fun threads() {

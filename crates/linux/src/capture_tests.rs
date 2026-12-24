@@ -18,7 +18,6 @@ fn options(desktop: &LinuxDesktop, name: &str, max_fps: u16) -> CaptureOptions {
     CaptureOptions {
         screen: screens.iter().find(|s| s.name == name).unwrap().id,
         max_fps,
-        pointer: false,
     }
 }
 
@@ -262,13 +261,13 @@ fn a_new_mode_changes_the_picture_and_an_unplugged_screen_ends_it() {
 }
 
 #[test]
-fn the_pointer_is_drawn_only_when_asked_for() {
+fn the_pointer_is_drawn_until_someone_says_otherwise() {
     need!("sway", "swaymsg");
     let sway = Sway::start("output HEADLESS-1 mode 640x480");
     let desktop = sway.desktop();
     let _window = Window::open(&sway.place, "HEADLESS-1");
     let mut input = desktop.open_input().unwrap();
-    let mut options = options(&desktop, "HEADLESS-1", 60);
+    let options = options(&desktop, "HEADLESS-1", 60);
     farhand_platform::InputSink::send(
         &mut input,
         &farhand_proto::InputEvent::PointerTo {
@@ -278,18 +277,23 @@ fn the_pointer_is_drawn_only_when_asked_for() {
         },
     )
     .unwrap();
-    let mut seen = |pointer| {
-        options.pointer = pointer;
-        let mut capture = desktop.open_capture(&options, true).unwrap();
-        let frame = settled(&mut capture);
-        let around = |n: u32| n - 40..n + 40;
-        around(320)
-            .flat_map(|x| around(240).map(move |y| (x, y)))
-            .any(|(x, y)| pixel(&frame, x, y) != WHITE)
-    };
-    // The other way can't be seen here: without a graphics card, Sway draws
-    // the pointer into the screen itself.
-    assert!(seen(true));
+    let mut capture = desktop.open_capture(&options, true).unwrap();
+    let frame = settled(&mut capture);
+    let around = |n: u32| n - 40..n + 40;
+    let seen = around(320)
+        .flat_map(|x| around(240).map(move |y| (x, y)))
+        .any(|(x, y)| pixel(&frame, x, y) != WHITE);
+    assert!(seen);
+    // A switch gives a picture of a still screen, and saying it twice none. That it
+    // lacks the pointer can't be seen here: without a graphics card, Sway
+    // draws it into the screen itself.
+    for shown in [false, true] {
+        capture.set_pointer(shown);
+        assert!(capture.next_frame(SOON).unwrap().is_some());
+        capture.set_pointer(shown);
+        let rest = capture.next_frame(Duration::from_millis(300)).unwrap();
+        assert!(rest.is_none());
+    }
 }
 
 #[test]
@@ -310,7 +314,6 @@ fn an_unknown_screen_is_an_error_and_not_another_one() {
     let options = CaptureOptions {
         screen: ScreenId(77),
         max_fps: 60,
-        pointer: false,
     };
     let error = sway.desktop().open_capture(&options, true).err().unwrap();
     assert!(matches!(error, Error::Lost(_)), "{error:?}");

@@ -142,7 +142,8 @@ impl Viewer {
                 | HostMessage::AudioStopped { .. }
                 | HostMessage::Pong { .. }
                 | HostMessage::Refused { .. }
-                | HostMessage::Reach(_),
+                | HostMessage::Reach(_)
+                | HostMessage::Pointer(_),
             )
             | Err(FrameError::TooLarge(_) | FrameError::Malformed(_)) => Err(EndReason::Failed),
         }
@@ -227,6 +228,7 @@ impl Viewer {
                     lock(&self.handle.meter).pong(viewer_us, host_us);
                     continue;
                 }
+                HostMessage::Pointer(look) => Call::Pointer(look),
                 HostMessage::Refused { reason } => Call::Refused(heard::words(&reason)),
                 HostMessage::End(reason) => return reason,
                 HostMessage::Reach(told) => {

@@ -22,6 +22,7 @@ import com.yrfns.farhand.R
 import com.yrfns.farhand.core.Codec
 import com.yrfns.farhand.core.DeviceInfo
 import com.yrfns.farhand.core.Platform
+import com.yrfns.farhand.core.PointerLook
 import com.yrfns.farhand.core.Rights
 import com.yrfns.farhand.core.Screen
 import com.yrfns.farhand.core.Stats
@@ -57,6 +58,7 @@ class ViewerActivity : FarhandActivity(), ViewerLink.Listener {
     private var quality: Quality? = null
     private var screens: List<Screen> = emptyList()
     private var params: VideoParams? = null
+    private var platform: Platform? = null
     /** Chosen by hand for this device, or null for what suits it. */
     private var chosenMode: TouchMode? = null
     private var imeSeen = false
@@ -239,6 +241,7 @@ class ViewerActivity : FarhandActivity(), ViewerLink.Listener {
 
     override fun welcome(info: DeviceInfo) {
         keyRow.host(info.platform)
+        platform = info.platform
         // A phone or tablet is made for fingers. On a PC they have to stand in for a mouse.
         pointer.mode = chosenMode ?: if (info.platform == Platform.Android) TouchMode.Touch else app.prefs.touchMode
         showMode()
@@ -251,7 +254,12 @@ class ViewerActivity : FarhandActivity(), ViewerLink.Listener {
         return Quality(settings, longSide = sides[1], shortSide = sides[0], fastest = panelRates(display).max())
     }
 
-    override fun rights(rights: Rights) = buttons.rights(rights)
+    override fun rights(rights: Rights) {
+        buttons.rights(rights)
+        hands.drawPointer(rights.control && platform != Platform.Android && app.prefs.drawPointer)
+    }
+
+    override fun pointerLooks(look: PointerLook) = hands.pointerLooks(look)
 
     override fun screens(screens: List<Screen>) {
         val old = hands.screen
@@ -376,18 +384,6 @@ class ViewerActivity : FarhandActivity(), ViewerLink.Listener {
     }
 
     private fun showMode() = buttons.mode(getString(modeName(pointer.mode)))
-
-    private fun modeName(mode: TouchMode) = when (mode) {
-        TouchMode.Direct -> R.string.mode_direct
-        TouchMode.Trackpad -> R.string.mode_trackpad
-        TouchMode.Touch -> R.string.mode_touch
-    }
-
-    private fun modeHelp(mode: TouchMode) = when (mode) {
-        TouchMode.Direct -> R.string.mode_direct_help
-        TouchMode.Trackpad -> R.string.mode_trackpad_help
-        TouchMode.Touch -> R.string.mode_touch_help
-    }
 
     companion object {
         private const val DEVICE = "device"

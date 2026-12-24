@@ -1,6 +1,9 @@
 use serde::{Deserialize, Serialize};
 
-use crate::{AudioParams, DeviceInfo, Reach, Rights, Screen, ScreenId, VideoParams, VideoRequest};
+use crate::{
+    AudioParams, DeviceInfo, PointerLook, Reach, Rights, Screen, ScreenId, VideoParams,
+    VideoRequest,
+};
 
 /// The first message on every stream but the control stream, which is the
 /// first one the viewer opens. The order here is the order of importance:
@@ -47,6 +50,10 @@ pub enum ViewerMessage {
     Bye,
     /// Right after the welcome, and again when it changes.
     Reach(Reach),
+    /// Whether the viewer draws the pointer itself, so that it is where the
+    /// hand is at once. Pictures then come without it. They have it until the
+    /// first of these.
+    PointerApart(bool),
 }
 
 /// Host to viewer, on the control stream.
@@ -84,6 +91,9 @@ pub enum HostMessage {
     End(EndReason),
     /// Right after the welcome, and again when it changes.
     Reach(Reach),
+    /// Only to a viewer that draws the pointer, and only from a system that
+    /// says what it looks like.
+    Pointer(PointerLook),
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]

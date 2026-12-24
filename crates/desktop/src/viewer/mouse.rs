@@ -63,7 +63,7 @@ impl Screen {
         }
         if ui != self.mouse.over_ui {
             self.mouse.over_ui = ui;
-            self.show_pointer(ui);
+            self.show_pointer();
         }
         if ui {
             return;

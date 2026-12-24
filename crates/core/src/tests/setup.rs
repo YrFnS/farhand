@@ -4,8 +4,8 @@ use std::sync::atomic::{AtomicU64, Ordering};
 use std::time::Duration;
 
 use farhand_proto::{
-    AudioParams, Codec, DeviceId, DeviceInfo, EndReason, PacketHeader, Platform, Rights, Screen,
-    ScreenId, VideoParams, VideoRequest,
+    AudioParams, Codec, DeviceId, DeviceInfo, EndReason, PacketHeader, Platform, PointerLook,
+    Rights, Screen, ScreenId, VideoParams, VideoRequest,
 };
 
 use super::fake::FakeSystem;
@@ -166,6 +166,7 @@ pub(super) enum Seen {
     AudioPacket(Vec<u8>),
     AudioStopped(String),
     Stats(Stats),
+    Pointer(PointerLook),
     Refused(String),
     Ended(EndReason),
 }
@@ -252,6 +253,10 @@ impl ViewerEvents for View {
 
     fn stats(&self, stats: &Stats) {
         self.log.push(Seen::Stats(*stats));
+    }
+
+    fn pointer(&self, look: PointerLook) {
+        self.log.push(Seen::Pointer(look));
     }
 
     fn refused(&self, reason: &str) {

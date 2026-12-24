@@ -2,7 +2,9 @@ package com.yrfns.farhand.checks.viewer
 
 import com.yrfns.farhand.core.Codec
 import com.yrfns.farhand.core.EndReason
+import com.yrfns.farhand.core.PointerLook
 import com.yrfns.farhand.viewer.Backoff
+import com.yrfns.farhand.viewer.DrawnPointer
 import com.yrfns.farhand.viewer.Patience
 import com.yrfns.farhand.viewer.SoundBacklog
 import com.yrfns.farhand.viewer.Spot
@@ -21,6 +23,7 @@ import kotlin.random.Random
 
 fun main() {
     viewChecks()
+    pointerChecks()
     backoffChecks()
     videoChecks()
     startChecks()
@@ -29,6 +32,42 @@ fun main() {
 }
 
 private const val SLACK = 0.05f
+
+private fun pointerChecks() {
+    check("pointer: drawn here once this phone has placed it, and gone while a program hides it") {
+        val pointer = DrawnPointer()
+        pointer.start(true)
+        holds(!pointer.shows, "nobody knows yet where it is")
+        pointer.placed()
+        holds(pointer.shows && pointer.needsPlaces, "placed, so it shows")
+        holds(!pointer.looks(PointerLook.Hidden) && !pointer.shows, "a game hides it")
+        holds(!pointer.needsPlaces, "and wants distances")
+        holds(!pointer.looks(PointerLook.Arrow), "nothing moved meanwhile, so it is where it was")
+        holds(pointer.shows, "so it shows again")
+    }
+    check("pointer: after moves in a game it is placed anew, once") {
+        val pointer = DrawnPointer()
+        pointer.start(true)
+        pointer.placed()
+        pointer.looks(PointerLook.Hidden)
+        pointer.movedBy()
+        holds(pointer.looks(PointerLook.Arrow), "the PC may have it anywhere")
+        pointer.placed()
+        holds(!pointer.looks(PointerLook.Text), "both agree now")
+    }
+    check("pointer: fingers on a touch screen have none, and nor has a picture that shows it") {
+        val pointer = DrawnPointer()
+        pointer.start(true)
+        pointer.placed()
+        pointer.touched()
+        holds(!pointer.shows, "a finger is no pointer")
+        pointer.start(false)
+        pointer.placed()
+        holds(!pointer.shows && !pointer.needsPlaces, "it is in the picture")
+        pointer.movedBy()
+        holds(!pointer.looks(PointerLook.Arrow), "and stays the PC's own")
+    }
+}
 
 private fun viewChecks() {
     val random = Random(5)

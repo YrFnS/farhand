@@ -8,7 +8,7 @@ use farhand_platform::{
     AudioSource, CaptureOptions, Clipboard, HostBackend, InputSink, Result, ScreenCapture,
     SoundCapture, VideoSource,
 };
-use farhand_proto::{Screen, VideoRequest, WakeTarget};
+use farhand_proto::{PointerLook, Screen, VideoRequest, WakeTarget};
 
 /// Plenty for stereo music, and nothing beside a picture.
 const SOUND_KBPS: u32 = 128;
@@ -20,6 +20,11 @@ mod system {
     use super::*;
 
     pub use farhand_linux::wake_targets;
+
+    /// `wlr-screencopy` keeps that to itself.
+    pub fn pointer_look() -> Option<PointerLook> {
+        None
+    }
 
     pub struct Desktop(LinuxDesktop);
 
@@ -62,7 +67,7 @@ mod system {
 
     use super::*;
 
-    pub use farhand_windows::wake_targets;
+    pub use farhand_windows::{pointer_look, wake_targets};
 
     pub struct Desktop(WindowsDesktop);
 
@@ -118,8 +123,6 @@ impl HostBackend for Pc {
         let options = CaptureOptions {
             screen: request.screen,
             max_fps: request.max_fps,
-            // The viewer hides its own over a PC's picture.
-            pointer: true,
         };
         let open = move |memory| -> Result<Box<dyn ScreenCapture>> {
             Ok(Box::new(desktop.capture(&options, memory == Memory::Main)?))
@@ -133,6 +136,10 @@ impl HostBackend for Pc {
 
     fn opens_input_early(&self) -> bool {
         cfg!(target_os = "linux")
+    }
+
+    fn pointer_look(&self) -> Option<PointerLook> {
+        system::pointer_look()
     }
 
     fn open_audio(&self) -> Result<Box<dyn AudioSource>> {

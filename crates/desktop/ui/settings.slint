@@ -88,6 +88,8 @@ component Looking inherits Card {
             Toggle { label: "Sound"; checked: Data.options.viewer-sound; toggled(on) => { Data.options.viewer-sound = on; Act.apply(); } } }
         Row { name: "Send system shortcuts too"; hint: "Such as Alt+Tab and the Windows key, while its window has the keyboard. Ctrl+Alt+Shift+Z lets go.";
             Toggle { label: "System shortcuts"; checked: Data.options.viewer-grab; toggled(on) => { Data.options.viewer-grab = on; Act.apply(); } } }
+        Row { name: "Draw the mouse pointer on this PC"; hint: "It follows your hand at once, and over a Linux PC it is always an arrow. Off shows the other PC's own, a little later.";
+            Toggle { label: "Mouse pointer"; checked: Data.options.viewer-pointer; toggled(on) => { Data.options.viewer-pointer = on; Act.apply(); } } }
         Row { name: "Show speed and delay"; last: true;
             Toggle { label: "Speed and delay"; checked: Data.options.viewer-stats; toggled(on) => { Data.options.viewer-stats = on; Act.apply(); } } }
     }

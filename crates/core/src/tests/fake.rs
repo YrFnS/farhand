@@ -8,8 +8,8 @@ use farhand_platform::{
     OnClipboard, Result, VideoSource,
 };
 use farhand_proto::{
-    AudioParams, ClipboardContent, Codec, InputEvent, Screen, ScreenId, VideoParams, VideoRequest,
-    WakeTarget,
+    AudioParams, ClipboardContent, Codec, InputEvent, PointerLook, Screen, ScreenId, VideoParams,
+    VideoRequest, WakeTarget,
 };
 
 use super::log::Log;
@@ -26,6 +26,7 @@ pub(super) enum Done {
     Key,
     Kbps(u32),
     Paused(bool),
+    Pointer(bool),
     VideoOpened(VideoRequest),
     VideoClosed,
     AudioOpened,
@@ -41,6 +42,7 @@ pub(super) struct FakeSystem {
     pub lose_input: Arc<AtomicBool>,
     pub early_input: AtomicBool,
     pub wake: Mutex<Vec<WakeTarget>>,
+    pub look: Mutex<Option<PointerLook>>,
 }
 
 /// The knobs of the made-up camera.
@@ -78,6 +80,7 @@ impl FakeSystem {
             lose_input: Arc::new(AtomicBool::new(false)),
             early_input: AtomicBool::new(false),
             wake: Mutex::new(Vec::new()),
+            look: Mutex::new(None),
             log,
         }
     }
@@ -135,6 +138,10 @@ impl HostBackend for FakeSystem {
             log: Arc::clone(&self.log),
             lose: Arc::clone(&self.lose_input),
         }))
+    }
+
+    fn pointer_look(&self) -> Option<PointerLook> {
+        *lock(&self.look)
     }
 
     fn open_audio(&self) -> Result<Box<dyn AudioSource>> {
@@ -207,6 +214,10 @@ impl VideoSource for FakeSource {
 
     fn set_paused(&mut self, paused: bool) {
         self.log.push(Done::Paused(paused));
+    }
+
+    fn set_pointer(&mut self, shown: bool) {
+        self.log.push(Done::Pointer(shown));
     }
 }
 

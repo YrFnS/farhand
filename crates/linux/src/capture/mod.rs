@@ -89,6 +89,8 @@ pub struct Capture {
     refresh: Duration,
     due: Instant,
     first: bool,
+    /// The next picture is wanted even if nothing changes.
+    anyway: bool,
     /// When a rest long enough makes up for changes nobody asked about.
     settle: Option<Instant>,
     failures: u32,
@@ -130,13 +132,14 @@ impl Capture {
             manager,
             output,
             route,
-            pointer: options.pointer,
+            pointer: true,
             asked: None,
             next: None,
             pace: (wanted < refresh * 0.95).then(|| Duration::from_secs_f64(1.0 / wanted)),
             refresh: Duration::from_secs_f64(1.0 / refresh),
             due: Instant::now(),
             first: true,
+            anyway: true,
             settle: None,
             failures: 0,
         })
@@ -247,7 +250,7 @@ impl Capture {
     /// Waits until the next picture may be taken. False says that `deadline`
     /// comes first.
     fn is_due(&mut self, deadline: Instant) -> bool {
-        if self.pace.is_none() || self.first {
+        if self.pace.is_none() || self.anyway {
             return true;
         }
         let now = Instant::now();
@@ -269,7 +272,7 @@ impl Capture {
             self.asked = None;
             return Ok(None);
         };
-        (self.first, self.failures) = (false, 0);
+        (self.first, self.anyway, self.failures) = (false, false, 0);
         if let Some(pace) = self.pace {
             // The screen refreshes when it wants. A picture that came late
             // doesn't move the later ones, so the average is right.
@@ -293,7 +296,7 @@ impl ScreenCapture for Capture {
         if !self.is_due(deadline) {
             return Ok(None);
         }
-        let mut when = if self.first {
+        let mut when = if self.anyway {
             When::Rest
         } else {
             When::Changed
@@ -343,6 +346,15 @@ impl ScreenCapture for Capture {
                 }
                 Outcome::Time => return Ok(None),
             }
+        }
+    }
+
+    fn set_pointer(&mut self, shown: bool) {
+        if shown != self.pointer {
+            self.pointer = shown;
+            // Both were asked for with the pointer as it was.
+            (self.asked, self.next) = (None, None);
+            self.anyway = true;
         }
     }
 }

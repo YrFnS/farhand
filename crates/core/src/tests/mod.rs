@@ -14,6 +14,7 @@ mod input;
 mod log;
 mod network;
 mod pairing;
+mod pointer;
 mod raw;
 mod restart;
 mod sessions;

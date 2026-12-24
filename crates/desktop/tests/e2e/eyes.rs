@@ -17,7 +17,6 @@ impl Eyes {
         let options = CaptureOptions {
             screen: desktop.screens().unwrap()[screen].id,
             max_fps: 1000,
-            pointer: false,
         };
         Self(Box::new(desktop.open_capture(&options, true).unwrap()))
     }

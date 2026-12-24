@@ -68,6 +68,7 @@ impl Screen {
         }
         self.video = None;
         self.host = None;
+        self.forget_pointer();
         self.painter.canvas.blank();
     }
 
@@ -90,6 +91,7 @@ impl Screen {
                 self.video = None;
                 self.say_big("The picture stopped", &words::sentence(&why), true);
             }
+            News::Pointer(look) => self.pointer_looks(look),
             News::Stats(stats) => self.show_stats(&stats),
             News::Say(text) => self.toast(&words::sentence(&text)),
             News::Ended(reason) => self.ended(reason),
@@ -127,6 +129,7 @@ impl Screen {
         self.rights = rights;
         self.overlay.ui.set_can_control(rights.control);
         self.overlay.ui.set_can_send(rights.files);
+        self.show_pointer();
     }
 
     fn set_screens(&mut self, screens: Vec<HostScreen>) {

@@ -4,7 +4,9 @@
 use std::sync::OnceLock;
 
 use farhand_core::{Direction, Role};
-use farhand_proto::{Codec, EndReason, Platform, PointerButton, SystemKey, TouchPhase};
+use farhand_proto::{
+    Codec, EndReason, Platform, PointerButton, PointerLook, SystemKey, TouchPhase,
+};
 use jni::objects::{JObject, JObjectArray, JValue};
 use jni::refs::Global;
 use jni::signature::RuntimeMethodSignature;
@@ -85,6 +87,10 @@ mirror! {
     TransferPhase is "TransferPhase" { Running, Done, Failed }
     EndReason is "EndReason" { Closed, Stopped, NotAllowed, Unpaired, Version, Failed }
     PointerButton is "PointerButton" { Left, Right, Middle, Back, Forward }
+    PointerLook is "PointerLook" {
+        Arrow, Hidden, Text, Hand, Cross, Move, LeftRight, UpDown, Falling, Rising,
+        Forbidden, Wait, Busy, Help,
+    }
     TouchPhase is "TouchPhase" { Down, Move, Up, Cancel }
     SystemKey is "SystemKey" {
         Back, Home, Recents, Notifications, QuickSettings, Power, Wake, Lock,

@@ -35,7 +35,6 @@ fn at(sway: &Sway, screen: usize, x: usize, y: usize) -> u32 {
     let options = CaptureOptions {
         screen: desktop.screens().unwrap()[screen].id,
         max_fps: 60,
-        pointer: false,
     };
     let mut capture = desktop.open_capture(&options, true).unwrap();
     let frame: Frame = capture.next_frame(SOON).unwrap().unwrap();

@@ -267,6 +267,7 @@ impl Host {
                 ViewerMessage::Reach(told) => {
                     reach::heard(&self.shared, self.session.device, told);
                 }
+                ViewerMessage::PointerApart(apart) => self.video.set_pointer_apart(apart),
             }
         }
     }

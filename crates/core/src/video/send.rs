@@ -9,10 +9,11 @@ use farhand_platform::{Error, HostBackend, VideoSource};
 use farhand_proto::{DeviceId, HostMessage, Rights, Screen, VideoParams, VideoRequest};
 use tokio::sync::{mpsc, watch};
 
-use super::MAX_PICTURE;
 use super::desk::VideoDesk;
-use super::rate::{First, RateControl};
+use super::pointer::Pointer;
+use super::rate::RateControl;
 use super::stream::VideoOut;
+use super::{MAX_PICTURE, known};
 use crate::Settings;
 use crate::endpoint::route;
 use crate::line::{Line, SendFailed};
@@ -34,9 +35,6 @@ const TELL_AFTER: Duration = Duration::from_secs(2);
 /// How often to look for a monitor that was plugged in, while nothing on the
 /// screen moves and nobody waits for a picture.
 const NEW_SCREENS: Duration = Duration::from_secs(2);
-
-/// A shorter way than this, and no relay on it, is a home network.
-const NEAR: Duration = Duration::from_millis(15);
 
 const NOT_ALLOWED: &str = "The other device doesn't let this one see its screen.";
 
@@ -68,7 +66,7 @@ enum Over {
 impl VideoThread {
     pub(crate) fn run(mut self) {
         let settings = self.store.settings();
-        let first = self.first_rate();
+        let first = known::first(&self.line, &self.store, self.device);
         let limits = (settings.min_kbps, settings.max_kbps);
         let mut rate = RateControl::new(limits, first, Instant::now());
         while let Some((request, version)) = self.desk.wanted.next() {
@@ -76,32 +74,7 @@ impl VideoThread {
                 break;
             }
         }
-        self.remember(&rate);
-    }
-
-    fn first_rate(&self) -> First {
-        let near = route(&self.line.conn).is_some_and(|(time, relayed)| !relayed && time < NEAR);
-        let rates = self.store.device(self.device).map(|device| device.rates);
-        let rates = rates.unwrap_or_default();
-        First {
-            near,
-            known: if near { rates.near } else { rates.far },
-        }
-    }
-
-    /// For the next session. The way there may be another by now than at the
-    /// start, as one through a relay often becomes a direct one.
-    fn remember(&self, rate: &RateControl) {
-        let relayed = route(&self.line.conn).is_some_and(|route| route.1);
-        let near = !relayed && rate.lowest_round_trip().is_some_and(|time| time < NEAR);
-        let known = self.store.device(self.device).map(|device| device.rates);
-        let Some(known) = known.map(|rates| if near { rates.near } else { rates.far }) else {
-            return;
-        };
-        if let Some(kbps) = rate.worth_knowing(known) {
-            // Losing it costs the next session a few seconds.
-            let _ = self.store.carried(self.device, near, kbps);
-        }
+        known::remember(&self.line, &self.store, self.device, &rate);
     }
 
     /// Opens the source again for as long as it only gets lost. Returns
@@ -199,6 +172,7 @@ impl VideoThread {
         let mut kbps = 0;
         let mut patience = STALL;
         let mut last_key = None;
+        let mut pointer = Pointer::default();
         rate.restart(Instant::now());
         self.restart_flow();
         source.request_key_frame();
@@ -209,6 +183,12 @@ impl VideoThread {
             }
             if !self.rights.borrow().view {
                 return Over::Failed(String::from(NOT_ALLOWED));
+            }
+            let apart = self.desk.pointer_apart.load(Ordering::Relaxed);
+            if let Some(look) = pointer.follow(apart, source, self.backend.as_ref())
+                && !self.tell(HostMessage::Pointer(look))
+            {
+                return Over::Ended;
             }
             let now = Instant::now();
             if self.follow(rate) {

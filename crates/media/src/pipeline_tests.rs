@@ -33,6 +33,10 @@ impl ScreenCapture for Fake {
         }
         Ok(next)
     }
+
+    fn set_pointer(&mut self, shown: bool) {
+        self.0.borrow_mut().log.push(format!("pointer {shown}"));
+    }
 }
 
 impl Drop for Fake {
@@ -162,8 +166,11 @@ fn main_memory_takes_over_when_no_encoder_reads_the_card() {
 fn main_memory_takes_over_when_the_card_fails_later() {
     let desk = desk([pattern(320, 240, 0).frame(), on_card()]);
     let mut source = PipelineSource::new(&request(), opener(&desk)).unwrap();
+    source.set_pointer(false);
     assert!(source.next(SHORT).unwrap().unwrap().key);
-    assert_eq!(desk.borrow().log, ["Any", "closed", "Main"]);
+    // The second is told of the pointer too.
+    let log = ["Any", "pointer false", "closed", "Main", "pointer false"];
+    assert_eq!(desk.borrow().log, log);
     assert!(!source.next(SHORT).unwrap().unwrap().key);
     // It doesn't try a third time.
     desk.borrow_mut().frames.push_front(on_card());

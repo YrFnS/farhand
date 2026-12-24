@@ -3,7 +3,7 @@
 
 use farhand_core::{Event, Events, Stats, ViewerEvents};
 use farhand_proto::{
-    AudioParams, DeviceInfo, EndReason, PacketHeader, Rights, Screen, VideoParams,
+    AudioParams, DeviceInfo, EndReason, PacketHeader, PointerLook, Rights, Screen, VideoParams,
 };
 use jni::Env;
 use jni::objects::{JByteBuffer, JObject};
@@ -157,6 +157,10 @@ impl ViewerEvents for Watcher {
             let stats = stats.to_java(env)?;
             Ok(java.stats(env, &stats)?)
         });
+    }
+
+    fn pointer(&self, look: PointerLook) {
+        self.tell(|env, java| Ok(java.pointer(env, enums::to_java(look))?));
     }
 
     fn refused(&self, reason: &str) {

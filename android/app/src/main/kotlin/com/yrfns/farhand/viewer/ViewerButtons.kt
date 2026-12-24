@@ -3,6 +3,7 @@ package com.yrfns.farhand.viewer
 import android.view.View
 import com.yrfns.farhand.R
 import com.yrfns.farhand.core.Rights
+import com.yrfns.farhand.input.TouchMode
 
 /** The toolbar's buttons. Those that the other device doesn't allow aren't there. */
 class ViewerButtons(toolbar: Toolbar, private val actions: Actions) {
@@ -54,4 +55,17 @@ class ViewerButtons(toolbar: Toolbar, private val actions: Actions) {
     private fun View.show(show: Boolean) {
         visibility = if (show) View.VISIBLE else View.GONE
     }
+}
+
+/** The three ways that fingers work. */
+fun modeName(mode: TouchMode) = when (mode) {
+    TouchMode.Direct -> R.string.mode_direct
+    TouchMode.Trackpad -> R.string.mode_trackpad
+    TouchMode.Touch -> R.string.mode_touch
+}
+
+fun modeHelp(mode: TouchMode) = when (mode) {
+    TouchMode.Direct -> R.string.mode_direct_help
+    TouchMode.Trackpad -> R.string.mode_trackpad_help
+    TouchMode.Touch -> R.string.mode_touch_help
 }
