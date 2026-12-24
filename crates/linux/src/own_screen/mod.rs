@@ -1,0 +1,163 @@
+//! A screen that exists only for whoever looks at this PC, in the shape of
+//! their phone.
+//!
+//! A second program waits beside farhand for as long as the screen is there.
+//! It hears when farhand is gone, however that happened, and then takes the
+//! screen away and puts the person's windows back. Farhand itself leaves
+//! that to it too, so there is one way back and not two.
+
+mod homes;
+mod orders;
+
+use std::io::{BufRead, Write};
+use std::os::unix::process::CommandExt;
+use std::path::{Path, PathBuf};
+use std::process::{Child, Command, Stdio};
+use std::thread::sleep;
+use std::time::{Duration, Instant};
+
+use farhand_platform::{Error, Result};
+use farhand_proto::ScreenShape;
+use serde_json::{Value, json};
+
+use homes::Homes;
+use orders::{Hyprland, Order};
+
+/// Hyprland calls the screen so, and people see it in their bar.
+pub const NAME: &str = "farhand";
+/// Hyprland sets up a screen in its own time.
+const PATIENCE: Duration = Duration::from_secs(2);
+const LOOK_AGAIN: Duration = Duration::from_millis(15);
+
+/// The screen goes when this is dropped.
+pub struct OwnScreen {
+    hyprland: Hyprland,
+    minder: Child,
+}
+
+impl OwnScreen {
+    /// `minder` is a program that calls [`mind`] and nothing else.
+    pub fn add(socket: &Path, shape: &ScreenShape, minder: &mut Command) -> Result<Self> {
+        tidy(socket)?;
+        let hyprland = Hyprland::at(socket)?;
+        let homes = Homes::now(&hyprland);
+        let minder = start(minder, &hyprland, &homes)
+            .map_err(|e| Error::Failed(format!("The screen's helper can't start: {e}.")))?;
+        // From here on whatever goes wrong is put back.
+        let own = Self { hyprland, minder };
+        let shape = fitting(shape);
+        // First how it is to be, so that it never is anything else.
+        own.hyprland.order(&Order::Shape(NAME, shape))?;
+        own.hyprland.order(&Order::Create(NAME))?;
+        own.wait(&shape)?;
+        homes.leave(&own.hyprland)?;
+        Ok(own)
+    }
+
+    pub fn reshape(&self, shape: &ScreenShape) -> Result<()> {
+        let shape = fitting(shape);
+        self.hyprland.order(&Order::Shape(NAME, shape))?;
+        self.wait(&shape)
+    }
+
+    /// Until it is there in this shape. One that is there in another is
+    /// better than none.
+    fn wait(&self, shape: &ScreenShape) -> Result<()> {
+        let end = Instant::now() + PATIENCE;
+        loop {
+            let screens = self.hyprland.list("j/monitors");
+            let found = screens.iter().find(|screen| screen["name"] == NAME);
+            let fits = found.is_some_and(|screen| {
+                screen["width"] == shape.width && screen["height"] == shape.height
+            });
+            if fits {
+                return Ok(());
+            }
+            if Instant::now() > end {
+                return found.map(|_| ()).ok_or_else(|| {
+                    Error::Failed("Hyprland took the order for a screen and added none.".into())
+                });
+            }
+            sleep(LOOK_AGAIN);
+        }
+    }
+}
+
+impl Drop for OwnScreen {
+    fn drop(&mut self) {
+        // The end of its input is the sign to begin.
+        drop(self.minder.stdin.take());
+        _ = self.minder.wait();
+    }
+}
+
+/// The nearest shape that Hyprland takes as it is. It wants a whole number
+/// of units on each side, and an encoder wants an even number of pixels.
+fn fitting(shape: &ScreenShape) -> ScreenShape {
+    // Quarters are fine enough for text, and make for short steps.
+    let quarters = u32::from(shape.scale.saturating_add(12) / 25).max(1);
+    let step = (1..=8).find(|units| units * quarters % 8 == 0);
+    let step = step.unwrap_or(8) * quarters / 4;
+    let side = |pixels: u32| (pixels / step).max(1) * step;
+    ScreenShape {
+        width: side(shape.width),
+        height: side(shape.height),
+        scale: u16::try_from(quarters * 25).unwrap_or(u16::MAX),
+        fps: shape.fps,
+    }
+}
+
+fn start(minder: &mut Command, hyprland: &Hyprland, homes: &Homes) -> std::io::Result<Child> {
+    let mut child = minder
+        .stdin(Stdio::piped())
+        .stdout(Stdio::null())
+        .stderr(Stdio::null())
+        // Ctrl+C in a terminal goes to a whole group, and this one has to
+        // stay for the end.
+        .process_group(0)
+        .spawn()?;
+    let note = json!({
+        "socket": hyprland.socket,
+        "lua": hyprland.lua,
+        "homes": homes.to_json(),
+    });
+    if let Some(stdin) = &mut child.stdin {
+        writeln!(stdin, "{note}")?;
+    }
+    Ok(child)
+}
+
+/// Waits beside a farhand that has added a screen, and puts everything back
+/// when its input ends.
+pub fn mind(mut from: impl BufRead) {
+    let mut note = String::new();
+    let mut rest = Vec::new();
+    // Nothing was added yet if the note never came whole.
+    let read = from.read_line(&mut note);
+    _ = from.read_to_end(&mut rest);
+    let Ok(note) = serde_json::from_str::<Value>(&note) else {
+        return;
+    };
+    if read.is_err() {
+        return;
+    }
+    let hyprland = Hyprland {
+        socket: PathBuf::from(note["socket"].as_str().unwrap_or_default()),
+        lua: note["lua"] == true,
+    };
+    // Without an answer there is no Hyprland any more, and no windows.
+    _ = Homes::from_json(&note["homes"]).come_back(&hyprland);
+}
+
+/// Takes away what is left of a farhand whose minder was ended too.
+pub fn tidy(socket: &Path) -> Result<()> {
+    let hyprland = Hyprland::at(socket)?;
+    if Homes::were_left(&hyprland) {
+        Homes::default().come_back(&hyprland)?;
+    }
+    Ok(())
+}
+
+#[cfg(test)]
+#[path = "../own_screen_tests.rs"]
+mod tests;

@@ -1,11 +1,13 @@
 //! A private Sway and a window in it, for tests on something real.
 
 mod desk;
+mod hyprland;
 mod pipewire;
 mod sway;
 mod window;
 
 pub use desk::{Desk, buttons, desk, desk_opened, near, typed, types};
+pub use hyprland::{FakeHyprland, Version};
 pub use pipewire::Speakers;
 pub use sway::Sway;
 pub use window::{Seen, Window};

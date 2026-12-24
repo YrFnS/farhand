@@ -1,13 +1,15 @@
-use std::sync::{Arc, Mutex, PoisonError};
+use std::process::Command;
+use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
 
-use farhand_platform::{CaptureOptions, Result};
-use farhand_proto::Screen;
+use farhand_platform::{CaptureOptions, Error, Result};
+use farhand_proto::{Screen, ScreenId, ScreenShape};
 
 use crate::banner::{Banner, OnBanner};
 use crate::capture::Capture;
 use crate::clipboard::LinuxClipboard;
 use crate::input::LinuxInput;
 use crate::outputs::Names;
+use crate::own_screen::{self, OwnScreen};
 use crate::place::Place;
 use crate::screens;
 use crate::sound::PipeWireSound;
@@ -17,6 +19,7 @@ pub struct LinuxDesktop {
     place: Place,
     names: Arc<Names>,
     clipboard: Mutex<Option<Arc<LinuxClipboard>>>,
+    own_screen: Mutex<Option<OwnScreen>>,
 }
 
 impl LinuxDesktop {
@@ -30,12 +33,53 @@ impl LinuxDesktop {
             place,
             names: Arc::default(),
             clipboard: Mutex::new(None),
+            own_screen: Mutex::new(None),
         }
     }
 
     /// Every screen that is on. The primary one is where the person works.
     pub fn screens(&self) -> Result<Vec<Screen>> {
         screens::list(&self.place, &self.names)
+    }
+
+    /// Whether this desktop can add a screen. Only Hyprland is asked for one.
+    pub fn makes_screens(&self) -> bool {
+        self.place.hyprland.is_some()
+    }
+
+    /// Adds a screen in this shape and brings the person's workspaces there,
+    /// or gives the one that is there another shape. After an error there is
+    /// none. `minder` is a program that calls [`crate::mind_screen`] with its
+    /// input.
+    pub fn shape_screen(&self, shape: &ScreenShape, minder: &mut Command) -> Result<ScreenId> {
+        let Some(socket) = &self.place.hyprland else {
+            return Err(Error::Unsupported(
+                "This desktop isn't Hyprland, and farhand can't add a screen to it.".into(),
+            ));
+        };
+        let mut known = lock(&self.own_screen);
+        // It is dropped, and with it the screen goes, unless this works out.
+        let own = match known.take() {
+            Some(own) => {
+                own.reshape(shape)?;
+                own
+            }
+            None => OwnScreen::add(socket, shape, minder)?,
+        };
+        *known = Some(own);
+        Ok(self.names.id(own_screen::NAME))
+    }
+
+    /// Puts the workspaces back and takes the screen away.
+    pub fn remove_screen(&self) {
+        *lock(&self.own_screen) = None;
+    }
+
+    /// Takes away a screen that an earlier farhand left behind. Only the one
+    /// that runs may do this.
+    pub fn tidy_screens(&self) -> Result<()> {
+        let socket = self.place.hyprland.as_deref();
+        socket.map_or(Ok(()), own_screen::tidy)
     }
 
     /// Pictures come on the graphics card where the desktop and the card
@@ -61,10 +105,7 @@ impl LinuxDesktop {
 
     /// The same one each time, unless the desktop closed it.
     pub fn clipboard(&self) -> Result<Arc<LinuxClipboard>> {
-        let mut known = self
-            .clipboard
-            .lock()
-            .unwrap_or_else(PoisonError::into_inner);
+        let mut known = lock(&self.clipboard);
         if let Some(clipboard) = known.as_ref().filter(|clipboard| clipboard.is_open()) {
             return Ok(clipboard.clone());
         }
@@ -72,4 +113,8 @@ impl LinuxDesktop {
         *known = Some(new.clone());
         Ok(new)
     }
+}
+
+fn lock<T>(mutex: &Mutex<T>) -> MutexGuard<'_, T> {
+    mutex.lock().unwrap_or_else(PoisonError::into_inner)
 }

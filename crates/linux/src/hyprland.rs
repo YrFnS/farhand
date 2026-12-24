@@ -6,6 +6,7 @@ use std::os::unix::net::UnixStream;
 use std::path::{Path, PathBuf};
 use std::time::{Duration, Instant};
 
+use farhand_platform::{Error, Result};
 use serde_json::Value;
 
 const PATIENCE: Duration = Duration::from_millis(500);
@@ -27,14 +28,26 @@ pub struct MainKeyboard {
     pub active: String,
 }
 
-fn ask(socket: &Path, question: &str) -> Option<Value> {
-    let mut stream = UnixStream::connect(socket).ok()?;
-    stream.set_read_timeout(Some(PATIENCE)).ok()?;
-    stream.set_write_timeout(Some(PATIENCE)).ok()?;
-    stream.write_all(question.as_bytes()).ok()?;
+fn answer(socket: &Path, words: &str) -> std::io::Result<Vec<u8>> {
+    let mut stream = UnixStream::connect(socket)?;
+    stream.set_read_timeout(Some(PATIENCE))?;
+    stream.set_write_timeout(Some(PATIENCE))?;
+    stream.write_all(words.as_bytes())?;
     let mut answer = Vec::new();
-    stream.take(LARGEST).read_to_end(&mut answer).ok()?;
-    serde_json::from_slice(&answer).ok()
+    stream.take(LARGEST).read_to_end(&mut answer)?;
+    Ok(answer)
+}
+
+pub fn ask(socket: &Path, question: &str) -> Option<Value> {
+    serde_json::from_slice(&answer(socket, question).ok()?).ok()
+}
+
+/// Gives an order, and returns what Hyprland says to it. `Lost` means that it
+/// says nothing.
+pub fn tell(socket: &Path, order: &str) -> Result<String> {
+    let answer =
+        answer(socket, order).map_err(|e| Error::Lost(format!("Hyprland doesn't answer: {e}.")))?;
+    Ok(String::from_utf8_lossy(&answer).trim().to_owned())
 }
 
 fn text(value: &Value, name: &str) -> String {

@@ -1,0 +1,162 @@
+//! Hyprland's socket without Hyprland, which needs a graphics card. It does
+//! with screens and workspaces what the source of 0.52 and of 0.57 does, as
+//! far as farhand asks for it, and refuses what they refuse.
+
+mod state;
+
+use std::fs;
+use std::io::{Read, Write};
+use std::os::unix::net::{UnixListener, UnixStream};
+use std::path::{Path, PathBuf};
+use std::sync::atomic::{AtomicU32, Ordering};
+use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
+use std::thread;
+
+use state::{Monitor, State, Workspace};
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Version {
+    /// 0.52, set up in its own language.
+    Words,
+    /// 0.57, set up in Lua.
+    Lua,
+}
+
+pub struct FakeHyprland {
+    pub socket: PathBuf,
+    state: Arc<Mutex<State>>,
+}
+
+impl FakeHyprland {
+    /// `windows` are pairs of a workspace and a window on it, all on the
+    /// first of `monitors`. Each monitor begins with a workspace of its own.
+    pub fn start(folder: &Path, version: Version, monitors: &[&str]) -> Self {
+        let monitors: Vec<Monitor> = (1..)
+            .zip(monitors)
+            .map(|(number, name)| Monitor {
+                name: (*name).into(),
+                size: (1920, 1080),
+                scale: "1".into(),
+                shown: number.to_string(),
+            })
+            .collect();
+        let state = State {
+            version,
+            focused: monitors.first().unwrap().name.clone(),
+            workspaces: monitors
+                .iter()
+                .map(|monitor| Workspace {
+                    name: monitor.shown.clone(),
+                    monitor: monitor.name.clone(),
+                    windows: Vec::new(),
+                })
+                .collect(),
+            monitors,
+            rule: None,
+            orders: Vec::new(),
+            on_order: Box::new(|_| {}),
+        };
+        let state = Arc::new(Mutex::new(state));
+        fs::create_dir_all(folder).unwrap();
+        let socket = folder.join(".socket.sock");
+        let listener = UnixListener::bind(&socket).unwrap();
+        let shared = state.clone();
+        // It ends with the test.
+        thread::spawn(move || {
+            for stream in listener.incoming().flatten() {
+                serve(stream, &shared);
+            }
+        });
+        Self { socket, state }
+    }
+
+    /// In a folder of its own.
+    pub fn new(version: Version, monitors: &[&str]) -> Self {
+        static COUNT: AtomicU32 = AtomicU32::new(0);
+        let count = COUNT.fetch_add(1, Ordering::Relaxed);
+        let name = format!("fh-hyprland-{}-{count}", std::process::id());
+        Self::start(&std::env::temp_dir().join(name), version, monitors)
+    }
+
+    fn state(&self) -> MutexGuard<'_, State> {
+        self.state.lock().unwrap_or_else(PoisonError::into_inner)
+    }
+
+    /// Hears of every order that was taken, before the answer goes out.
+    pub fn on_order(&self, on_order: impl Fn(&str) + Send + 'static) {
+        self.state().on_order = Box::new(on_order);
+    }
+
+    /// Opens a window on a workspace of the screen with the focus, as the
+    /// person does.
+    pub fn open(&self, workspace: &str, window: &str) {
+        let mut state = self.state();
+        state.go_to(workspace);
+        state.of(workspace).unwrap().windows.push(window.into());
+    }
+
+    pub fn go_to(&self, workspace: &str) {
+        self.state().go_to(workspace);
+    }
+
+    pub fn go_to_monitor(&self, monitor: &str) {
+        self.state().focused = monitor.into();
+    }
+
+    /// Everything a person sees: each monitor, what it shows, and which has
+    /// the focus, then where each workspace is and what is on it.
+    pub fn picture(&self) -> String {
+        let state = self.state();
+        let mut lines: Vec<String> = Vec::new();
+        for monitor in &state.monitors {
+            let focused = ["", "*"][usize::from(monitor.name == state.focused)];
+            lines.push(format!("{}{focused} shows {}", monitor.name, monitor.shown));
+        }
+        let mut workspaces: Vec<_> = state.workspaces.iter().collect();
+        workspaces.sort_by_key(|workspace| workspace.name.clone());
+        for workspace in workspaces {
+            let windows = workspace.windows.join(" ");
+            let line = format!("{} on {}: {windows}", workspace.name, workspace.monitor);
+            lines.push(line.trim_end().to_owned());
+        }
+        lines.join("\n")
+    }
+
+    pub fn size_of(&self, monitor: &str) -> Option<((u64, u64), String)> {
+        let state = self.state();
+        let found = state.monitors.iter().find(|m| m.name == monitor)?;
+        Some((found.size, found.scale.clone()))
+    }
+
+    pub fn orders(&self) -> Vec<String> {
+        self.state().orders.clone()
+    }
+}
+
+impl Drop for FakeHyprland {
+    fn drop(&mut self) {
+        _ = fs::remove_file(&self.socket);
+    }
+}
+
+fn serve(mut stream: UnixStream, state: &Mutex<State>) {
+    let mut bytes = [0; 4096];
+    let count = stream.read(&mut bytes).unwrap_or(0);
+    let words = String::from_utf8_lossy(&bytes[..count]).into_owned();
+    let mut state = state.lock().unwrap_or_else(PoisonError::into_inner);
+    let answer = match words.as_str() {
+        "j/monitors" => state.monitors().to_string(),
+        "j/workspaces" => state.workspaces().to_string(),
+        "j/clients" => state.clients().to_string(),
+        order => match order.strip_prefix('/').map(|order| state.obey(order)) {
+            Some(Ok(())) => {
+                state.orders.push(order.to_owned());
+                (state.on_order)(order);
+                "ok".into()
+            }
+            Some(Err(why)) => why.into(),
+            None => "unknown request".into(),
+        },
+    };
+    _ = stream.write_all(answer.as_bytes());
+}
