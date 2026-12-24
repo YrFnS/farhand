@@ -48,6 +48,8 @@ struct Open {
     /// The format of pictures that are on a graphics card.
     on_card: Option<ff::AVPixelFormat>,
     order: Order,
+    /// Pictures come out. From then on each that goes in brings one.
+    flowing: bool,
 }
 
 /// Any size and codec, one after the other: each `configure` starts anew.
@@ -160,10 +162,16 @@ impl VideoDecoder {
             )?;
             let code = ff::avcodec_receive_frame(open.context.as_ptr(), frame.as_ptr());
             if code == ff::AVERROR(ff::EAGAIN) {
+                // Before the first it may only be collecting. After it, the
+                // decoder passed over a picture that later ones build on.
+                if open.flowing {
+                    return Err(Error::Failed("the decoder skipped a picture".into()));
+                }
                 return Ok(None);
             }
             check(code, "decode the picture")?;
         }
+        open.flowing = true;
         let raw = frame.get();
         if raw.decode_error_flags != 0 || raw.flags & ff::AV_FRAME_FLAG_CORRUPT as c_int != 0 {
             return Err(Error::Failed("the picture is damaged".into()));
@@ -251,6 +259,7 @@ impl Decoder for VideoDecoder {
         if self.lost {
             // SAFETY: the decoder is open. It forgets the broken stream.
             unsafe { ff::avcodec_flush_buffers(open.context.as_ptr()) };
+            open.flowing = false;
         }
         if !open.order.follows(picture) {
             return self.complain();
@@ -285,6 +294,9 @@ fn open(codec: Codec, card: Option<&(BufferRef, Card)>) -> Result<Open> {
     raw.max_pixels = MOST_PIXELS;
     // Damaged pictures come out marked, instead of not at all.
     raw.flags |= (ff::AV_CODEC_FLAG_LOW_DELAY | ff::AV_CODEC_FLAG_OUTPUT_CORRUPT) as c_int;
+    // Without this FFmpeg skips what it can't decode, or paints over it, and
+    // says that all is well.
+    raw.err_recognition |= ff::AV_EF_EXPLODE as c_int;
     // Threads that each take a picture would hold that many back.
     raw.thread_type = ff::FF_THREAD_SLICE as c_int;
     raw.thread_count = if card.is_some() { 1 } else { threads as c_int };
@@ -300,6 +312,7 @@ fn open(codec: Codec, card: Option<&(BufferRef, Card)>) -> Result<Open> {
         context,
         on_card: card.map(|(_, (_, format))| *format),
         order: Order::new(codec),
+        flowing: false,
     })
 }
 

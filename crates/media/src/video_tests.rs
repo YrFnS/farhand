@@ -248,6 +248,47 @@ fn a_missing_picture_is_noticed_and_a_key_frame_mends_it() {
 }
 
 #[test]
+fn a_picture_the_decoder_skips_counts_as_lost() {
+    for name in names() {
+        let mut encoder = encoder(name, &setup(), pattern(320, 240, 0));
+        let mut decoder = decoder(&encoder);
+        for time in 0..9 {
+            let mut packet = encode(&mut encoder, pattern(320, 240, time), time == 7);
+            if time == 4 {
+                spoil(name, &mut packet.bytes);
+            }
+            let shown = decoder.decode(&packet.bytes);
+            match time {
+                4 => assert!(matches!(shown, Err(Error::Lost(_))), "{name}"),
+                5..=6 => assert!(!matches!(shown, Ok(Some(_))), "{name} {time}"),
+                _ => {
+                    let like = likeness(&shown.unwrap().unwrap(), &pattern(320, 240, time));
+                    assert!(like > 22.0, "{name} {time}: {like} dB");
+                }
+            }
+        }
+    }
+}
+
+/// Makes the picture one that FFmpeg wouldn't decode. The HEVC one now claims
+/// to belong to a second layer, which FFmpeg skips without a word.
+fn spoil(name: &str, picture: &mut [u8]) {
+    let starts: Vec<usize> = picture
+        .windows(3)
+        .enumerate()
+        .filter(|(_, bytes)| bytes == &[0, 0, 1])
+        .map(|(at, _)| at + 3)
+        .collect();
+    for start in starts {
+        if name == "libx265" {
+            picture[start + 1] |= 0x08;
+        } else {
+            picture[start + 1..start + 9].fill(0x55);
+        }
+    }
+}
+
+#[test]
 fn garbage_doesnt_wedge_the_decoder() {
     for name in names() {
         let mut encoder = encoder(name, &setup(), pattern(320, 240, 0));
