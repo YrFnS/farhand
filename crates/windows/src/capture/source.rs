@@ -18,6 +18,7 @@ use super::pace::Pace;
 use crate::awake::Awake;
 use crate::clock;
 use crate::errors::{failed, lost};
+use crate::pointer_shown::PointerShown;
 use crate::screens::ScreenList;
 
 /// How long the screen may stay out of reach before that is an error. A mode
@@ -40,6 +41,7 @@ pub struct WindowsCapture {
     /// Since when there is no picture, and why.
     trouble: Option<(Instant, windows::core::Error)>,
     _awake: Awake,
+    _shown: Option<PointerShown>,
 }
 
 impl WindowsCapture {
@@ -66,6 +68,9 @@ impl WindowsCapture {
         })?;
         let duplication = Duplication::open(&gpu, &place.device).map_err(|e| explain(&e))?;
         let mut capture = Self::with(screens, options, memory_only, gpu, duplication, awake);
+        if options.pointer {
+            capture._shown = PointerShown::new();
+        }
         capture.size = (
             place.rect.width.unsigned_abs(),
             place.rect.height.unsigned_abs(),
@@ -93,6 +98,7 @@ impl WindowsCapture {
             begun: false,
             trouble: None,
             _awake: awake,
+            _shown: None,
         }
     }
 

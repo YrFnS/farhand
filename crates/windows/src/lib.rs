@@ -21,8 +21,11 @@ mod errors;
 mod geometry;
 mod input;
 mod keys;
+mod loan;
 #[cfg(windows)]
 mod monitor_names;
+#[cfg(windows)]
+mod pointer_shown;
 mod quiet;
 #[cfg(windows)]
 mod screens;
