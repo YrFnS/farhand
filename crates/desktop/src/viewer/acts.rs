@@ -1,7 +1,7 @@
 //! What a press on the overlay does. Each runs a moment later, when the
 //! event that caused it is over.
 
-use farhand_proto::{InputEvent, SystemKey};
+use farhand_proto::{InputEvent, PowerAct, SystemKey};
 use winit::window::WindowId;
 
 use super::screen::Screen;
@@ -38,10 +38,23 @@ pub fn connect(ui: &ViewerUi, id: WindowId) {
         };
         act(Box::new(move |viewer| viewer.send(InputEvent::System(key))));
     });
-    ui.on_send_file(move || {
-        files::pick_files(move |paths| {
-            app::post(move |app| app.viewer_sends(id, paths));
-        });
+    ui.on_files(move |what| {
+        let send = move |paths| app::post(move |app| app.viewer_sends(id, paths));
+        match what.as_str() {
+            "send" => files::pick_files(send),
+            "folder" => files::pick_folders(send),
+            _ => app::post(move |app| app.viewer_gets(id)),
+        }
+    });
+    ui.on_power(move |what| {
+        let power = if what == "sleep" {
+            PowerAct::Sleep
+        } else {
+            PowerAct::Restart
+        };
+        act(Box::new(move |viewer| {
+            viewer.with_peer(|peer| peer.power(power))
+        }));
     });
     ui.on_retry(move || app::post(move |app| app.viewer_connects(id)));
     ui.on_leave(move || app::post(move |app| app.viewers.close(id)));
@@ -53,6 +66,7 @@ fn system_key(name: &str) -> Option<SystemKey> {
         "home" => Some(SystemKey::Home),
         "recents" => Some(SystemKey::Recents),
         "power" => Some(SystemKey::Power),
+        "lock" => Some(SystemKey::Lock),
         "attention" => Some(SystemKey::SecureAttention),
         _ => None,
     }

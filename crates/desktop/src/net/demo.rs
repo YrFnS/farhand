@@ -319,6 +319,11 @@ impl Demo {
         Ok(vec![])
     }
 
+    /// The pretend network never breaks off.
+    pub fn send_again(&self, id: TransferId) -> Result<TransferId> {
+        Ok(id)
+    }
+
     pub fn cancel_transfer(&self, id: TransferId) {
         self.state().cancelled.push(id);
     }

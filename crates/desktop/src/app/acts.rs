@@ -2,15 +2,18 @@
 //! event that caused it is over.
 
 use std::path::{Path, PathBuf};
+use std::sync::Arc;
+use std::sync::atomic::{AtomicBool, Ordering};
 use std::time::{Duration, Instant};
 
-use farhand_core::{Files, TransferState};
+use farhand_core::{Files, TransferId, TransferState};
 use farhand_proto::DeviceId;
 use slint::ComponentHandle;
 use winit::window::WindowId;
 
 use super::{App, post, quit};
 use crate::sys::autostart;
+use crate::viewer::Wants;
 use crate::{Act, Data, files, options, shell, words};
 
 impl App {
@@ -45,6 +48,70 @@ impl App {
                 }
             });
         });
+    }
+
+    /// A device that controls this PC wants files from it. Whoever sits there
+    /// picks them in this PC's own window, and one such window is enough.
+    pub(super) fn files_wanted(&mut self, device: DeviceId) {
+        if self.picking.swap(true, Ordering::Relaxed) {
+            return;
+        }
+        let picking = Picking(Arc::clone(&self.picking));
+        files::pick_files_for(&self.name_of(device), move |paths| {
+            drop(picking);
+            post(move |app| app.send_files(device, paths));
+        });
+    }
+
+    /// Asks the device in that window for files.
+    pub fn viewer_gets(&mut self, id: WindowId) {
+        let Ok(net) = self.net().cloned() else { return };
+        self.viewers.with(id, |screen| {
+            let device = screen.device;
+            let devices = net.devices();
+            let may = devices
+                .iter()
+                .any(|one| one.id == device && one.rights.files);
+            if may {
+                screen.get_files();
+            } else {
+                screen.toast("Let that device send files here first, under its rights.");
+            }
+        });
+    }
+
+    fn send_again(&mut self, id: TransferId) {
+        let again = self
+            .net()
+            .and_then(|net| net.send_again(id).map_err(|error| error.to_string()));
+        if self.check(again).is_some() {
+            self.transfers.retain(|transfer| transfer.id != id);
+            self.show_transfers();
+        }
+    }
+
+    /// Keeps what was picked in a viewer for the next one.
+    pub fn remember(&mut self, wants: &Wants) {
+        let mut prefs = self.prefs.clone();
+        prefs.viewer_sound = wants.sound;
+        prefs.viewer_stats = wants.stats;
+        prefs.viewer_size = wants.quality.size;
+        if prefs != self.prefs {
+            let saved = self.store.save(&prefs);
+            self.check(saved.map_err(|error| format!("The settings can't be saved: {error}")));
+            self.prefs = prefs;
+        }
+        if let Ok(net) = self.net().cloned() {
+            let mut settings = net.settings();
+            settings.max_fps = wants.quality.fps;
+            settings.max_kbps = wants.quality.kbps;
+            // Less than the least that is set there. It counts for this
+            // session all the same.
+            if settings.max_kbps >= settings.min_kbps && settings != net.settings() {
+                self.check(net.set_settings(settings));
+            }
+        }
+        self.show_settings();
     }
 
     pub fn viewer_sends(&mut self, id: WindowId, paths: Vec<PathBuf>) {
@@ -96,10 +163,10 @@ impl App {
                 .map_err(|error| format!("The settings can't be saved: {error}"))?;
             self.prefs = prefs;
         }
-        if page.start_at_login != autostart::is_on()
-            && let Some(note) = autostart::set(page.start_at_login)?
-        {
-            self.say(note, false);
+        if page.start_at_login != autostart::is_on() {
+            if let Some(note) = autostart::set(page.start_at_login)? {
+                self.say(note, false);
+            }
         }
         if settings != net.settings() {
             let restart = net
@@ -160,6 +227,15 @@ impl App {
     }
 }
 
+/// While a window to pick files for another device is open.
+struct Picking(Arc<AtomicBool>);
+
+impl Drop for Picking {
+    fn drop(&mut self) {
+        self.0.store(false, Ordering::Relaxed);
+    }
+}
+
 /// Runs `act` when the text is a device's id, which it is on every button.
 fn for_device(id: &str, act: impl FnOnce(&mut App, DeviceId) + Send + 'static) {
     if let Ok(id) = id.parse() {
@@ -173,6 +249,11 @@ pub(super) fn connect_devices(act: &Act<'_>) {
     act.on_send_files(|id| {
         for_device(&id, |_, id| {
             files::pick_files(move |paths| post(move |app| app.send_files(id, paths)));
+        });
+    });
+    act.on_send_folder(|id| {
+        for_device(&id, |_, id| {
+            files::pick_folders(move |paths| post(move |app| app.send_files(id, paths)));
         });
     });
     act.on_set_right(|id, which, on| {
@@ -245,9 +326,12 @@ pub(super) fn connect_rest(act: &Act<'_>) {
     act.on_cancel_transfer(|id| {
         post(move |app| {
             if let Ok(net) = &app.net {
-                net.cancel_transfer(farhand_core::TransferId(id as u64));
+                net.cancel_transfer(TransferId(id as u64));
             }
         });
+    });
+    act.on_send_again(|id| {
+        post(move |app| app.send_again(TransferId(id as u64)));
     });
     act.on_clear_transfers(|| {
         post(|app| {
@@ -261,6 +345,17 @@ pub(super) fn connect_rest(act: &Act<'_>) {
             let shown = files::show(Path::new(path.as_str()))
                 .map_err(|error| format!("The folder can't be opened: {error}"));
             app.check(shown);
+        });
+    });
+    act.on_open_file(|path| {
+        post(move |app| {
+            let path = Path::new(path.as_str());
+            let opened = if files::may_open(path) {
+                files::open(path)
+            } else {
+                files::show(path)
+            };
+            app.check(opened.map_err(|error| format!("The file can't be opened: {error}")));
         });
     });
     act.on_end_session(|id| {

@@ -24,12 +24,14 @@ use crate::{app, words};
 /// How long a short message stays.
 const TOAST: Duration = Duration::from_secs(5);
 
+#[derive(Clone)]
 pub struct Quality {
     pub size: Size,
     pub fps: u16,
     pub kbps: u32,
 }
 
+#[derive(Clone)]
 pub struct Wants {
     pub quality: Quality,
     pub sound: bool,
@@ -271,8 +273,15 @@ impl Screen {
             Local::Stats => {
                 self.wants.stats = !self.wants.stats;
                 self.overlay.ui.set_stats(self.wants.stats);
+                self.remember();
             }
         }
+    }
+
+    /// The next viewer starts with what was picked in this one.
+    pub(super) fn remember(&self) {
+        let wants = self.wants.clone();
+        app::post(move |app| app.remember(&wants));
     }
 
     pub fn set_sound(&mut self) {
@@ -283,6 +292,7 @@ impl Screen {
         if !on && let Some(session) = &self.session {
             session.link.silence();
         }
+        self.remember();
     }
 
     /// Whether the system's shortcuts go to the host now.

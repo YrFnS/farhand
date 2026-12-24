@@ -46,6 +46,7 @@ component DeviceCard inherits Card {
                 if root.device.can-wake : Btn { text: "Wake"; clicked => { Act.wake(root.device.id); } }
                 Btn { text: "Connect"; kind: Kind.primary; clicked => { Act.connect(root.device.id); } }
                 Btn { icon: @image-url("icons/send.svg"); label: "Send files to " + root.device.name; clicked => { Act.send-files(root.device.id); } }
+                Btn { icon: @image-url("icons/folder.svg"); label: "Send a folder to " + root.device.name; clicked => { Act.send-folder(root.device.id); } }
                 Btn { icon: @image-url("icons/chevron.svg"); label: "Rights and name of " + root.device.name; kind: Kind.quiet; clicked => { root.details(); } }
             }
         }

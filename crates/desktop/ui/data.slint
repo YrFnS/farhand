@@ -23,7 +23,9 @@ export struct Transfer {
     progress: float,
     running: bool,
     failed: bool,
+    // Where it was saved, and whether it may be opened from the list.
     place: string,
+    opens: bool,
 }
 
 export struct Session { id: int, name: string, detail: string, hosting: bool }
@@ -89,6 +91,7 @@ export global Act {
     callback connect(string);
     callback wake(string);
     callback send-files(string);
+    callback send-folder(string);
     // Which: view, control, clipboard, files, unattended.
     callback set-right(string, int, bool);
     callback rename(string, string);
@@ -100,8 +103,10 @@ export global Act {
     callback pair-link(string);
     callback pair-code(string, string);
     callback cancel-transfer(int);
+    callback send-again(int);
     callback clear-transfers();
     callback show-folder(string);
+    callback open-file(string);
     callback end-session(int);
     callback apply();
     callback pick-folder();

@@ -2,6 +2,7 @@
 
 use std::fs::{self, File};
 use std::net::UdpSocket;
+use std::os::unix::fs::PermissionsExt;
 use std::path::{Path, PathBuf};
 use std::process::{Child, Command, Stdio};
 use std::sync::{Arc, mpsc};
@@ -90,6 +91,11 @@ impl Pc {
             .env_remove("DISPLAY")
             // Without sound of its own, a PC must not find the one outside.
             .env("PIPEWIRE_RUNTIME_DIR", self.sway.folder.join("no-sound"));
+        let own = self.home.join("bin");
+        if own.is_dir() {
+            let rest = std::env::var("PATH").unwrap();
+            command.env("PATH", format!("{}:{rest}", own.display()));
+        }
         if self.hyprland.is_some() {
             command.env("HYPRLAND_INSTANCE_SIGNATURE", HYPRLAND);
         }
@@ -115,6 +121,14 @@ impl Pc {
             .unwrap();
         self.farhand = Some(farhand);
         eventually("farhand answers", || self.ask(&["status"]).ok());
+    }
+
+    /// Puts a script in the place of a program that must not really run.
+    pub fn play_program(&self, name: &str, script: &str) {
+        let file = self.home.join("bin").join(name);
+        fs::create_dir_all(self.home.join("bin")).unwrap();
+        fs::write(&file, format!("#!/bin/sh\n{script}\n")).unwrap();
+        fs::set_permissions(file, fs::Permissions::from_mode(0o755)).unwrap();
     }
 
     /// Runs `farhand` a second time, as a person does in a terminal.

@@ -73,8 +73,7 @@ impl App {
                 self.stay_awake();
                 self.show_transfers();
             }
-            // The window for it comes with its buttons.
-            Event::FilesWanted(_) => {}
+            Event::FilesWanted(device) => self.files_wanted(device),
             Event::Notice(text) => self.say(text, true),
         }
     }

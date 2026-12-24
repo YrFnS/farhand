@@ -14,7 +14,13 @@ pub mod grab;
 #[cfg(target_os = "linux")]
 pub mod hyprland;
 #[cfg(windows)]
+#[path = "in_front_windows.rs"]
+pub mod in_front;
+#[cfg(windows)]
 pub mod keyboard;
+#[cfg(windows)]
+#[path = "kinds_windows.rs"]
+pub mod kinds;
 #[cfg(target_os = "linux")]
 #[path = "notify_linux.rs"]
 pub mod notify;

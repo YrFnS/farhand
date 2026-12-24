@@ -8,8 +8,8 @@ use std::time::{Duration, Instant};
 
 use farhand_core::{PairedDevice, Result, SessionId, Stats, ViewerEvents};
 use farhand_proto::{
-    AudioParams, Codec, DeviceInfo, EndReason, InputEvent, PacketHeader, Platform, Screen,
-    ScreenId, VideoParams, VideoRequest,
+    AudioParams, Codec, DeviceInfo, EndReason, InputEvent, PacketHeader, Platform, PowerAct,
+    Screen, ScreenId, VideoParams, VideoRequest,
 };
 
 use super::demo::Demo;
@@ -139,6 +139,10 @@ impl DemoViewer {
 
     /// The cross in its picture isn't a pointer.
     pub fn set_pointer_apart(&self, _apart: bool) {}
+
+    pub fn pick_files(&self) {}
+
+    pub fn power(&self, _act: PowerAct) {}
 
     pub fn input(&self, event: InputEvent) {
         if std::env::var_os("FARHAND_DEMO_INPUT").is_some() {

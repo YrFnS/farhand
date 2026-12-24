@@ -1,5 +1,6 @@
 //! The main window and the tray: what they show and what their buttons do.
 
+use std::path::Path;
 use std::rc::Rc;
 use std::time::Instant;
 
@@ -15,7 +16,9 @@ use winit::event::WindowEvent;
 use super::acts::{connect_devices, connect_rest};
 use super::{App, post, quit};
 use crate::sys::autostart;
-use crate::{Act, Data, Device, MainWindow, Near, Offer, Session, Transfer, Tray, options, words};
+use crate::{
+    Act, Data, Device, MainWindow, Near, Offer, Session, Transfer, Tray, files, options, words,
+};
 
 /// The rows behind the lists. They outlive the window, and change in place,
 /// so that a button isn't replaced while it is pressed.
@@ -221,6 +224,7 @@ impl App {
                 }
             };
             Transfer {
+                opens: !place.is_empty() && files::may_open(Path::new(&place)),
                 id: transfer.id.0 as i32,
                 name: transfer.name.as_str().into(),
                 detail: words::transfer(transfer, &self.name_of(transfer.device)).into(),

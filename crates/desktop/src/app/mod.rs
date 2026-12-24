@@ -17,6 +17,7 @@ use std::path::PathBuf;
 use std::sync::Arc;
 #[cfg(windows)]
 use std::sync::Weak;
+use std::sync::atomic::AtomicBool;
 use std::time::{Duration, Instant};
 
 use farhand_core::{Events, NodeConfig, PairingOffer, SessionStatus, Settings, TransferStatus};
@@ -47,6 +48,8 @@ pub struct App {
     sessions: Vec<SessionStatus>,
     transfers: Vec<TransferStatus>,
     dropped: Vec<PathBuf>,
+    /// A window to pick files for another device is open.
+    picking: Arc<AtomicBool>,
     /// What to say once there is a window.
     notice: Option<(String, bool)>,
     news: news::News,
@@ -195,6 +198,7 @@ pub fn run(instance: Instance, background: bool, demo: bool) -> Result<(), Strin
         sessions: Vec::new(),
         transfers: Vec::new(),
         dropped: Vec::new(),
+        picking: Arc::default(),
         notice: None,
         news: news::News::default(),
         ticker: Timer::default(),

@@ -34,13 +34,13 @@ fn the_other_monitor_can_be_looked_at_and_controlled() {
     let mut pick = |row: f32| {
         hands.click(500.0, 7.0);
         std::thread::sleep(Duration::from_millis(300));
-        hands.click(373.0, 22.0);
+        hands.click(355.0, 22.0);
         std::thread::sleep(Duration::from_millis(300));
         keep("screens", &look(&session.viewer, 0));
         hands.click(500.0, 44.0 + 36.0 * row);
         std::thread::sleep(Duration::from_millis(300));
         // "Hide this bar".
-        hands.click(671.0, 22.0);
+        hands.click(689.0, 22.0);
     };
     eventually("a picture", || {
         let seen = pixel(&look(&session.viewer, 0), 200, 400);

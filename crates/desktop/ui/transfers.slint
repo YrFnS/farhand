@@ -42,9 +42,12 @@ export component TransfersPage inherits Rectangle {
                         if item.running : Bar { value: item.progress; }
                         Hint { text: item.detail; color: item.failed ? Theme.danger : Theme.muted; }
                     }
-                    VerticalLayout {
-                        alignment: center;
+                    if item.running || item.place != "" || (item.failed && item.sending) : HorizontalLayout {
+                        alignment: end;
+                        spacing: 8px;
                         if item.running : Btn { text: "Cancel"; clicked => { Act.cancel-transfer(item.id); } }
+                        if item.failed && item.sending : Btn { text: "Send again"; clicked => { Act.send-again(item.id); } }
+                        if item.opens : Btn { text: "Open"; clicked => { Act.open-file(item.place); } }
                         if item.place != "" : Btn { icon: @image-url("icons/folder.svg"); label: "Show in its folder"; clicked => { Act.show-folder(item.place); } }
                     }
                 }

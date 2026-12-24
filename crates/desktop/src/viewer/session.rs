@@ -175,6 +175,12 @@ impl Screen {
             kbps: u32::try_from(mbps).unwrap_or(20).saturating_mul(1000),
         };
         self.start_video();
+        self.remember();
+    }
+
+    pub fn get_files(&mut self) {
+        self.with_peer(Peer::pick_files);
+        self.toast("Pick the files in the window that opens there.");
     }
 
     fn start_video(&mut self) {

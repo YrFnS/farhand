@@ -28,14 +28,18 @@ export component ViewerUi inherits Window {
     in property <bool> can-retry;
 
     in-out property <bool> open;
-    // 0 is none, 1 the screens, 2 the quality.
+    // 0 is none, 1 the screens, 2 the quality, 3 files, 4 sleep and restart.
     in-out property <int> panel;
+    // What was pressed once and needs a second press.
+    private property <string> sure;
+    changed panel => { root.sure = ""; }
 
     callback pick-screen(int);
     callback quality();
     callback toggle(string);
     callback system(string);
-    callback send-file();
+    callback files(string);
+    callback power(string);
     callback retry();
     callback leave();
 
@@ -84,7 +88,7 @@ export component ViewerUi inherits Window {
             if root.screens.length > 1 : ViewBtn { icon: @image-url("icons/screens.svg"); tip: "Screens"; on: root.panel == 1; clicked => { root.panel = root.panel == 1 ? 0 : 1; } }
             ViewBtn { icon: @image-url("icons/settings.svg"); tip: "Quality"; on: root.panel == 2; clicked => { root.panel = root.panel == 2 ? 0 : 2; } }
             ViewBtn { icon: root.sound ? @image-url("icons/sound.svg") : @image-url("icons/mute.svg"); tip: root.sound ? "Sound is on" : "Sound is off"; clicked => { root.toggle("sound"); } }
-            if root.can-send : ViewBtn { icon: @image-url("icons/send.svg"); tip: "Send files"; clicked => { root.send-file(); } }
+            if root.can-send || root.can-control : ViewBtn { icon: @image-url("icons/transfers.svg"); tip: "Files"; on: root.panel == 3; clicked => { root.panel = root.panel == 3 ? 0 : 3; } }
             if root.can-control : ViewBtn { icon: @image-url("icons/keyboard.svg"); tip: "System shortcuts go there"; on: root.grabbed; clicked => { root.toggle("grab"); } }
             if root.can-control && root.platform != "android" : ViewBtn { icon: @image-url("icons/mouse.svg"); tip: "Game mouse"; on: root.pointer-locked; clicked => { root.toggle("pointer"); } }
             ViewBtn { icon: @image-url("icons/stats.svg"); tip: "Speed and delay"; on: root.stats; clicked => { root.toggle("stats"); } }
@@ -95,6 +99,7 @@ export component ViewerUi inherits Window {
             if root.can-control && root.platform == "android" : ViewBtn { icon: @image-url("icons/recents.svg"); tip: "Recent apps"; clicked => { root.system("recents"); } }
             if root.can-control && root.platform == "android" : ViewBtn { icon: @image-url("icons/power.svg"); tip: "Power"; clicked => { root.system("power"); } }
             if root.can-control && root.platform == "windows" : ViewBtn { word: "Ctrl+Alt+Del"; tip: "Send Ctrl+Alt+Del"; clicked => { root.system("attention"); } }
+            if root.can-control && root.platform != "android" : ViewBtn { icon: @image-url("icons/power.svg"); tip: "Lock, sleep or restart"; on: root.panel == 4; clicked => { root.panel = root.panel == 4 ? 0 : 4; } }
             Rectangle { width: 8px; }
             ViewBtn { icon: @image-url("icons/up.svg"); tip: "Hide this bar"; clicked => { root.open = false; root.panel = 0; } }
             ViewBtn { icon: @image-url("icons/close.svg"); tip: "Disconnect"; clicked => { root.leave(); } }
@@ -146,6 +151,23 @@ export component ViewerUi inherits Window {
                     spacing: 4px;
                     for n in root.mbps-choices : Choice { text: n; on: root.mbps == n; clicked => { root.mbps = n; root.quality(); } }
                 }
+            }
+            if root.panel == 3 : VerticalLayout {
+                spacing: 4px;
+                if root.can-send : Choice { text: "Send files"; clicked => { root.panel = 0; root.files("send"); } }
+                if root.can-send : Choice { text: "Send a folder"; clicked => { root.panel = 0; root.files("folder"); } }
+                if root.can-control : Choice { text: "Get files from there"; clicked => { root.panel = 0; root.files("get"); } }
+            }
+            if root.panel == 4 : VerticalLayout {
+                spacing: 4px;
+                Choice { text: "Lock"; clicked => { root.panel = 0; root.system("lock"); } }
+                Choice { text: root.sure == "sleep" ? "Press again to put it to sleep" : "Sleep"; on: root.sure == "sleep"; clicked => {
+                    if (root.sure == "sleep") { root.panel = 0; root.power("sleep"); } else { root.sure = "sleep"; }
+                } }
+                Choice { text: root.sure == "restart" ? "Press again to restart it" : "Restart"; on: root.sure == "restart"; clicked => {
+                    if (root.sure == "restart") { root.panel = 0; root.power("restart"); } else { root.sure = "restart"; }
+                } }
+                Text { text: "After a restart it can be reached once someone has signed in there."; color: #b9c4c8; font-size: 12px; wrap: word-wrap; }
             }
         }
     }

@@ -6,6 +6,7 @@
 #![cfg(target_os = "linux")]
 #![allow(clippy::unwrap_used, reason = "tests")]
 
+mod buttons;
 mod endings;
 mod eyes;
 mod input;
@@ -13,6 +14,7 @@ mod notes;
 mod own_screen;
 mod pc;
 mod phone;
+mod picker;
 mod picture;
 mod pointer;
 mod screens;

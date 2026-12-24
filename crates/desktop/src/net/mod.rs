@@ -7,7 +7,7 @@ use farhand_core::{
     ApprovalId, Files, NearbyDevice, Node, NodeConfig, PairedDevice, PairingOffer, Result,
     SessionId, Settings, TransferId, Viewer, ViewerEvents,
 };
-use farhand_proto::{DeviceId, InputEvent, Rights, VideoRequest};
+use farhand_proto::{DeviceId, InputEvent, PowerAct, Rights, VideoRequest};
 
 #[cfg(feature = "demo")]
 pub mod demo;
@@ -125,6 +125,10 @@ impl Net {
         pass!(self, Node, send(device, files))
     }
 
+    pub fn send_again(&self, transfer: TransferId) -> Result<TransferId> {
+        pass!(self, Node, send_again(transfer))
+    }
+
     pub fn cancel_transfer(&self, transfer: TransferId) {
         pass!(self, Node, cancel_transfer(transfer));
     }
@@ -153,6 +157,14 @@ impl Peer {
 
     pub fn set_pointer_apart(&self, apart: bool) {
         pass!(self, Viewer, set_pointer_apart(apart));
+    }
+
+    pub fn pick_files(&self) {
+        pass!(self, Viewer, pick_files());
+    }
+
+    pub fn power(&self, act: PowerAct) {
+        pass!(self, Viewer, power(act));
     }
 
     pub fn input(&self, event: InputEvent) {
