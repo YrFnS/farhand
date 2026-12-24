@@ -15,7 +15,7 @@ interface HostStarter {
     fun startHost()
 }
 
-/** Starting when the phone starts. */
+/** Starting when the phone starts, and after an update. */
 object HostStart {
     private const val AT_BOOT = "startAtBoot"
 
@@ -37,6 +37,11 @@ object HostStart {
 
 class HostBootReceiver : BroadcastReceiver() {
     override fun onReceive(context: Context, intent: Intent) {
-        if (intent.action == Intent.ACTION_BOOT_COMPLETED) HostStart.phoneIsUp(context)
+        // An update ends the app, and Android starts nothing of it again by itself.
+        if (intent.action in STARTS) HostStart.phoneIsUp(context)
+    }
+
+    private companion object {
+        val STARTS = setOf(Intent.ACTION_BOOT_COMPLETED, Intent.ACTION_MY_PACKAGE_REPLACED)
     }
 }
