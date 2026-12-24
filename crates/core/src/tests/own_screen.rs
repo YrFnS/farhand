@@ -2,10 +2,11 @@ use std::sync::Arc;
 use std::sync::atomic::Ordering;
 use std::time::Duration;
 
-use farhand_proto::{Rights, ScreenId, ScreenShape};
+use farhand_proto::{HostMessage, PROTOCOL, Rights, ScreenId, ScreenShape, ViewerMessage};
 
 use super::fake::Done;
 use super::log::eventually;
+use super::raw::{Caller, Control, hello};
 use super::setup::{Device, Seen, View, join, pair};
 use crate::Viewer;
 
@@ -180,4 +181,30 @@ fn a_host_that_cannot_doesnt_offer_it() {
     let (_looking, view) = viewer.look_at(&host);
     std::thread::sleep(Duration::from_millis(200));
     assert!(told(&view).is_empty());
+}
+
+#[test]
+fn who_may_not_look_isnt_told_of_the_screens() {
+    let host = Device::new("host");
+    host.system.makes_screens.store(true, Ordering::Relaxed);
+    let caller = Caller::paired(&host);
+    let blind = Rights {
+        view: false,
+        ..Rights::ALL
+    };
+    host.node.set_rights(caller.id(), blind).unwrap();
+    caller.block_on(async {
+        let conn = caller.call(farhand_proto::ALPN_SESSION).await;
+        let (send, recv) = conn.open_bi().await.unwrap();
+        let mut control = Control { conn, send, recv };
+        control.tell(&hello(PROTOCOL)).await;
+        control.tell(&ViewerMessage::OwnScreen(Some(TALL))).await;
+        loop {
+            match control.hear().await {
+                HostMessage::Screens(screens) => panic!("it was told of {screens:?}"),
+                HostMessage::Refused { reason } => break assert!(reason.contains("let this one")),
+                _ => {}
+            }
+        }
+    });
 }

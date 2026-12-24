@@ -53,8 +53,9 @@ impl ScreenThread {
             };
             self.desk.clear(version);
             // The viewer has to know the screen before it hears that it is
-            // its own.
-            if let Ok(screens) = self.shared.backend.screens() {
+            // its own. Which ones there are is for those who may see them.
+            let view = self.session.rights.borrow().view;
+            if view && let Ok(screens) = self.shared.backend.screens() {
                 self.tell(HostMessage::Screens(screens));
             }
             match made {
