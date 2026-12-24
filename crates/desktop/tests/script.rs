@@ -1,0 +1,47 @@
+//! What `scripts/linux.sh` tells people. Apart from the other tests, because a
+//! program that starts holds their open files for a moment.
+#![cfg(target_os = "linux")]
+#![allow(clippy::unwrap_used, reason = "a test may stop at what is wrong")]
+
+use std::path::Path;
+use std::process::Command;
+
+/// What a function of `scripts/linux.sh` says, with a stand-in for `ffmpeg`.
+fn script(settings: &Path, ffmpeg: &str, function: &str) -> String {
+    let script = include_str!("../../../scripts/linux.sh");
+    let (functions, _) = script.split_once("# --- Here it begins").unwrap();
+    let done = Command::new("bash")
+        .arg("-c")
+        .arg(format!(
+            "{functions}\nprogram=farhand\nffmpeg() {{ {ffmpeg}; }}\n{function}"
+        ))
+        .env("XDG_CONFIG_HOME", settings)
+        .output()
+        .unwrap();
+    assert!(done.status.success(), "{done:?}");
+    String::from_utf8(done.stdout).unwrap()
+}
+
+#[test]
+fn the_script_and_the_help_have_the_same_lines_for_hyprland() {
+    let settings = std::env::temp_dir().join(format!("farhand-script-{}", std::process::id()));
+    let folder = settings.join("hypr");
+    std::fs::create_dir_all(&folder).unwrap();
+    let help = Command::new(env!("CARGO_BIN_EXE_farhand"))
+        .arg("--help")
+        .output()
+        .unwrap();
+    let help = String::from_utf8(help.stdout).unwrap();
+    let key = || {
+        let said = script(&settings, "true", "name_hyprland_lines");
+        let (file, line) = (said.lines().next().unwrap(), said.lines().nth(1).unwrap());
+        assert!(help.contains(line), "{line}");
+        (file.contains("hyprland.lua"), line.contains("hl.bind"))
+    };
+    assert_eq!(key(), (true, true));
+    std::fs::write(folder.join("hyprland.conf"), "").unwrap();
+    assert_eq!(key(), (false, false));
+    std::fs::write(folder.join("hyprland.lua"), "").unwrap();
+    assert_eq!(key(), (true, true));
+    std::fs::remove_dir_all(settings).unwrap();
+}

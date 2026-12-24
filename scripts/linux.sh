@@ -96,6 +96,23 @@ name_drivers() {
 
 have_file() { compgen -G "/usr/lib*/dri/$1" >/dev/null || compgen -G "/usr/lib/*/dri/$1" >/dev/null; }
 
+# New versions of Hyprland read hyprland.lua, those before it hyprland.conf.
+# The first line is the one that `farhand --help` has.
+name_hyprland_lines() {
+    local folder=${XDG_CONFIG_HOME:-$HOME/.config}/hypr file=hyprland.lua
+    local stop="hl.bind(\"CTRL + ALT + SHIFT + Escape\", hl.dsp.exec_cmd(\"$program stop\"), { dont_inhibit = true, locked = true })"
+    local see="hl.permission(\"$program\", \"screencopy\", \"allow\")"
+    if [ -f "$folder/hyprland.conf" ] && [ ! -f "$folder/hyprland.lua" ]; then
+        file=hyprland.conf
+        stop="bindpl = CTRL ALT SHIFT, Escape, exec, $program stop"
+        see="permission = $program, screencopy, allow"
+    fi
+    say "Add to $folder/$file, for a key that ends every session that controls this PC:"
+    say "  $stop"
+    say "Only if your Hyprland asks before a program may see the screen:"
+    say "  $see"
+}
+
 name_firewall() {
     if command -v systemctl >/dev/null && systemctl --quiet is-active ufw 2>/dev/null; then
         say
@@ -160,7 +177,7 @@ uninstall() {
     for file in "$wants" "$unit" "$entry" "$icon" "$program"; do
         if [ -e "$file" ] || [ -L "$file" ]; then rm -- "$file"; fi
     done
-    say "farhand is gone from this PC. If you added lines to hyprland.conf, take them out."
+    say "farhand is gone from this PC. If you added lines to Hyprland's settings, take them out."
     if [ -d "$share/farhand" ]; then
         say "Its key, paired devices and settings are still there, for the next time. To delete them too:"
         say "  rm -r '$share/farhand'"
@@ -236,10 +253,7 @@ case ":$PATH:" in *":$bin:"*) ;; *) say "$bin isn't on your PATH, so type the wh
 name_drivers
 name_firewall
 say
-say "Add to ~/.config/hypr/hyprland.conf, for a key that ends every session that controls this PC:"
-say "  bindp = CTRL ALT SHIFT, Escape, exec, $program stop"
-say "Only if your Hyprland asks before a program may see the screen:"
-say "  permission = $program, screencopy, allow"
+name_hyprland_lines
 say "Starting with the desktop is a switch in farhand's settings."
 if [ $with_check = yes ]; then
     check

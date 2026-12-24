@@ -27,8 +27,8 @@ scripts/linux.sh --check
 ```
 
 - Made for Arch with Hyprland. Send back `target/farhand-check-linux.txt`.
-- It ends with the lines for `hyprland.conf`, and with one for the firewall if
-  there is one.
+- It ends with the lines for Hyprland's settings, and with one for the firewall
+  if there is one.
 
 ## 3. The phone
 
