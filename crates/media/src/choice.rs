@@ -63,6 +63,17 @@ const AMF: &[(&str, &str)] = &[
     ("preencode", "0"),
     ("filler_data", "0"),
     ("forced_idr", "1"),
+];
+// Only the HEVC one has a name for this.
+const AMF_HEVC: &[(&str, &str)] = &[
+    ("usage", "ultralowlatency"),
+    ("quality", "speed"),
+    ("rc", "cbr"),
+    ("latency", "1"),
+    ("async_depth", "1"),
+    ("preencode", "0"),
+    ("filler_data", "0"),
+    ("forced_idr", "1"),
     ("header_insertion_mode", "idr"),
 ];
 const QSV: &[(&str, &str)] = &[
@@ -129,11 +140,11 @@ fn nvenc(codec: Codec, feed: Feed) -> Choice {
 }
 
 fn amf(codec: Codec, feed: Feed) -> Choice {
-    let name = match codec {
-        Codec::H264 => "h264_amf",
-        Codec::Hevc => "hevc_amf",
+    let (name, options) = match codec {
+        Codec::H264 => ("h264_amf", AMF),
+        Codec::Hevc => ("hevc_amf", AMF_HEVC),
     };
-    choice(name, codec, feed, AMF)
+    choice(name, codec, feed, options)
 }
 
 fn qsv(codec: Codec, feed: Feed) -> Choice {
