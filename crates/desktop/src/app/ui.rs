@@ -62,6 +62,7 @@ impl App {
             self.connect_main();
             self.show_all();
         }
+        self.show_trouble();
         let shown = self.main.as_ref().map(|main| {
             main.window().set_minimized(false);
             main.show()?;
@@ -127,12 +128,20 @@ impl App {
         data.set_nearby(ModelRc::from(Rc::clone(&self.rows.nearby)));
         data.set_sessions(ModelRc::from(Rc::clone(&self.rows.sessions)));
         data.set_transfers(ModelRc::from(Rc::clone(&self.rows.transfers)));
-        match &self.net {
-            Ok(net) => data.set_this_id(words::id(net.id()).into()),
-            Err(why) => data.set_broken(why.as_str().into()),
+        if let Ok(net) = &self.net {
+            data.set_this_id(words::id(net.id()).into());
         }
         connect_devices(&main.global::<Act>());
         connect_rest(&main.global::<Act>());
+    }
+
+    /// Says at the top of the window why something can't work at all.
+    pub(super) fn show_trouble(&self) {
+        let Some(main) = &self.main else { return };
+        let net = self.net.as_ref().err().cloned();
+        let pc = || Some(words::uncontrollable(&self.pc.trouble()?));
+        let trouble = net.or_else(pc).unwrap_or_default();
+        main.global::<Data>().set_broken(trouble.into());
     }
 
     fn show_all(&mut self) {

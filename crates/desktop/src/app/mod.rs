@@ -19,19 +19,22 @@ use std::sync::Weak;
 use std::time::{Duration, Instant};
 
 use farhand_core::{Events, NodeConfig, PairingOffer, SessionStatus, Settings, TransferStatus};
+use farhand_platform::HostBackend;
 use farhand_proto::{Codec, Platform};
 use slint::{Timer, TimerMode};
 use winit::window::WindowId;
 
+use crate::backend::Pc;
 use crate::control::Instance;
 use crate::net::Net;
 use crate::prefs::{Prefs, Store};
 use crate::viewer::{Quality, Viewers, Wants, make_window};
-use crate::{MainWindow, Tray, backend, shell};
+use crate::{MainWindow, Tray, shell};
 
 pub struct App {
     /// Nothing when the network part didn't start, and why.
     net: Result<Arc<Net>, String>,
+    pc: Arc<Pc>,
     prefs: Prefs,
     store: Store,
     main: Option<MainWindow>,
@@ -143,6 +146,9 @@ pub fn run(instance: Instance, background: bool, demo: bool) -> Result<(), Strin
     shell::install()?;
     let folder = folder(demo)?;
     let store = Store::new(&folder);
+    let pc = Arc::new(Pc::new(LARGEST_COPY));
+    // The first look also tidies up after a farhand that crashed.
+    _ = pc.trouble();
     let (prefs, trouble) = store.load();
     let config = NodeConfig {
         data_dir: folder,
@@ -153,7 +159,7 @@ pub fn run(instance: Instance, background: bool, demo: bool) -> Result<(), Strin
         },
         app_version: env!("CARGO_PKG_VERSION").into(),
         first_settings: first_settings(),
-        backend: backend::host(LARGEST_COPY),
+        backend: Arc::clone(&pc) as Arc<dyn HostBackend>,
         events: Arc::new(ToApp),
     };
     let net = Net::start(config, demo)
@@ -175,6 +181,7 @@ pub fn run(instance: Instance, background: bool, demo: bool) -> Result<(), Strin
     crate::sys::signals::listen(quit);
     let mut app = App {
         net,
+        pc,
         prefs,
         store,
         main: None,

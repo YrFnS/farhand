@@ -100,6 +100,7 @@ impl App {
         let shown = self.hosting.controlled(&text);
         self.check(shown);
         self.show_sessions();
+        self.show_trouble();
         // One that is connected needs no waking.
         self.show_devices();
     }

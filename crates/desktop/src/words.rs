@@ -201,6 +201,12 @@ pub fn id(id: DeviceId) -> String {
     groups.join(" ")
 }
 
+/// Why nobody can look at this PC, for the person who sits at it.
+pub fn uncontrollable(error: &farhand_platform::Error) -> String {
+    let error = sentence(&error.to_string());
+    format!("Other devices can't control this PC. {error}")
+}
+
 /// What a system says about itself often starts small, because it can follow
 /// other words. Here it stands alone.
 pub fn sentence(text: &str) -> String {

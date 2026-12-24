@@ -1,11 +1,11 @@
 //! This PC as a device that can be controlled: its desktop, joined to the
 //! encoders. The only file that knows the two system crates.
 
-use std::sync::Arc;
+use std::sync::{Arc, Mutex, PoisonError};
 
 use farhand_media::{Memory, OpusSource, PipelineSource};
 use farhand_platform::{
-    AudioSource, CaptureOptions, Clipboard, HostBackend, InputSink, Result, ScreenCapture,
+    AudioSource, CaptureOptions, Clipboard, Error, HostBackend, InputSink, Result, ScreenCapture,
     SoundCapture, VideoSource,
 };
 use farhand_proto::{PointerLook, Screen, VideoRequest, WakeTarget};
@@ -123,12 +123,34 @@ mod system {
 }
 
 /// Without a desktop farhand still runs, to look at others. The reason is
-/// told to whoever tries to look at this one.
-struct Pc(Result<Arc<system::Desktop>>);
+/// told to whoever tries to look at this one, and in the main window. It is
+/// looked for again whenever it is needed, as it may only be late.
+pub struct Pc {
+    max_clipboard_bytes: usize,
+    desktop: Mutex<Option<Arc<system::Desktop>>>,
+}
 
 impl Pc {
-    fn desktop(&self) -> Result<&Arc<system::Desktop>> {
-        self.0.as_ref().map_err(Clone::clone)
+    pub fn new(max_clipboard_bytes: usize) -> Self {
+        Self {
+            max_clipboard_bytes,
+            desktop: Mutex::new(None),
+        }
+    }
+
+    fn desktop(&self) -> Result<Arc<system::Desktop>> {
+        let mut known = self.desktop.lock().unwrap_or_else(PoisonError::into_inner);
+        if let Some(desktop) = known.as_ref() {
+            return Ok(Arc::clone(desktop));
+        }
+        let new = Arc::new(system::Desktop::new(self.max_clipboard_bytes)?);
+        *known = Some(Arc::clone(&new));
+        Ok(new)
+    }
+
+    /// Why this PC can't be controlled.
+    pub fn trouble(&self) -> Option<Error> {
+        self.desktop().err()
     }
 }
 
@@ -138,7 +160,7 @@ impl HostBackend for Pc {
     }
 
     fn open_video(&self, request: &VideoRequest) -> Result<Box<dyn VideoSource>> {
-        let desktop = Arc::clone(self.desktop()?);
+        let desktop = self.desktop()?;
         let options = CaptureOptions {
             screen: request.screen,
             max_fps: request.max_fps,
@@ -190,10 +212,6 @@ impl HostBackend for Pc {
     fn wake_targets(&self) -> Vec<WakeTarget> {
         system::wake_targets()
     }
-}
-
-pub fn host(max_clipboard_bytes: usize) -> Arc<dyn HostBackend> {
-    Arc::new(Pc(system::Desktop::new(max_clipboard_bytes).map(Arc::new)))
 }
 
 /// The strip above all windows, where the desktop has a place for one.
