@@ -1,19 +1,16 @@
 # AGENTS.md
 
-Rules for every agent and contributor in this repository. [`PLAN.md`](PLAN.md)
-holds what to build, in what order, and how far each part has been checked.
+Rules for everyone who changes this repository, people and AI agents.
 
 farhand lets a person's own devices control each other: screen, touch, mouse,
 keyboard, clipboard, files and sound, in every direction between Android 13+,
-Windows and Hyprland. It is made for one person first. Speed comes before
-features, and safety before speed.
+Windows and Hyprland. Speed comes before features, and safety before speed.
 
 ## Scope
 
-- Build what `PLAN.md` lists. A new idea becomes a `PLAN.md` entry first and
-  code second.
-- What a device test could change is listed in `PLAN.md` under "Waiting for a
-  device". Keep both ways open there until the test has run.
+- A new idea becomes an issue first and code second.
+- Issue 43 lists what waits for a test on a real device. Keep both ways in the
+  code until that test has run.
 
 ## Safety
 
@@ -78,13 +75,9 @@ Input Leap and Weylus are not: write your own from the system's documentation.
 
 ## Claims
 
-`PLAN.md` says for each part and system one of:
-
-- **runs**: someone ran it there and saw it work.
-- **stand-in**: it ran, but not on the real thing (Sway for Hyprland, Wine for
-  Windows, a JVM for Android).
-- **compiles**: a compiler accepted it, and it has never run.
-- **unbuilt**: no compiler has seen it.
+[`docs/status.md`](docs/status.md) says how far each part has been checked on
+each system, and what its words mean. A change that moves one updates it. Say
+"runs" only for what someone saw work on the real thing.
 
 ## Gates
 

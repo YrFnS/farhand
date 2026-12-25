@@ -1,0 +1,42 @@
+name: Something doesn't work
+description: Tell what went wrong, and on which devices.
+labels: [bug]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        **A security hole?** Don't report it here. Use "Report a vulnerability" under the Security tab.
+        Look through what you paste: leave out names, addresses and device ids.
+  - type: textarea
+    id: what
+    attributes:
+      label: What happened, and what did you expect?
+      description: With the steps that lead there.
+    validations:
+      required: true
+  - type: input
+    id: controlled
+    attributes:
+      label: The device that is controlled
+      placeholder: Windows 11, NVIDIA RTX 2080 Ti
+    validations:
+      required: true
+  - type: input
+    id: viewer
+    attributes:
+      label: The device that controls it
+      placeholder: Pixel 8, Android 16
+    validations:
+      required: true
+  - type: input
+    id: version
+    attributes:
+      label: farhand's version
+      description: The commit you built, from `git rev-parse --short HEAD`.
+    validations:
+      required: true
+  - type: textarea
+    id: report
+    attributes:
+      label: Report
+      description: On a phone, "Share a report" at the bottom of farhand's first screen. On a PC, what `farhand status` says.

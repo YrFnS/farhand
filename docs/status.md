@@ -1,0 +1,117 @@
+# What works
+
+As of December 25, 2026. The app has run between one Windows 11 PC with an
+NVIDIA card and one Android 13 phone. On one Hyprland PC only the screen and
+media checks ran, not the app itself. What still waits for a real device is in
+[issue 43](https://github.com/YrFnS/farhand/issues/43).
+
+- **runs**: someone ran it there and saw it work.
+- **stand-in**: it ran, but not on the real thing: Sway for Hyprland, Wine for
+  Windows, an emulator for Android.
+- **compiles**: a compiler accepted it, and it has never run.
+- **unbuilt**: no compiler has seen it.
+- **none**: it isn't there.
+
+| Part | Linux | Windows | Android |
+| --- | --- | --- | --- |
+| Pairing, sessions, rights | runs | runs | runs |
+| Screen capture | runs (Hyprland) | runs | runs |
+| Capture kept on the graphics card | runs, on NVIDIA | runs, on NVIDIA | runs |
+| Encoding and decoding on the processor | runs | encoding runs, decoding stand-in (Wine) | none |
+| Encoding on the graphics card | compiles | runs, on NVIDIA | runs |
+| Decoding on the graphics card | runs, on NVIDIA | runs, on NVIDIA | runs |
+| Mouse and keyboard | stand-in (Sway) | mouse runs, keyboard stand-in (Wine) | stand-in (emulator) |
+| Touch | as the mouse | compiles | runs |
+| Clipboard | stand-in (Sway) | stand-in (Wine) | stand-in (emulator) |
+| Files | runs | runs | runs |
+| A screen in the viewer's shape | stand-in (played Hyprland) | none | none |
+| Sound | runs | capture runs, playing compiles | stand-in (emulator), never listened to |
+| App windows, viewer | stand-in (Sway) | runs | runs |
+| Sign and stop while controlled | stand-in (Sway) | stand-in (Wine) | stand-in (emulator) |
+| Start by itself | compiles | stand-in (Wine) | compiles |
+| Own relay | runs | compiles | compiles |
+| Wake on LAN | runs, packet only | stand-in (Wine) | compiles |
+| Lock screen and admin prompts | none | none | through its helper: stand-in (emulator) |
+| Install script | runs, on Ubuntu | unbuilt | stand-in |
+| Sleep and restart from a viewer | stand-in (a played systemctl) | compiles | none |
+| Back after a crash | compiles | stand-in (Wine) | none |
+
+## Speed
+
+Measured on a Windows PC with a GeForce RTX 2080 Ti whose card was busy with
+other programs: a 1440p picture took about 13 ms from the screen to encoded, and
+6 ms to decode. Only 31 pictures a second came. On a PC that does nothing else
+it isn't measured yet.
+
+From a key at the viewer to the changed picture there took 47 ms, and 54 ms for
+the slowest tenth. That was at 1080p between two programs on one Linux machine
+without a graphics card.
+
+## Known gaps
+
+- Over a Linux PC the viewer's pointer is always an arrow: `wlr-screencopy`
+  leaves it out and doesn't say what it looks like. The newer
+  `ext-image-copy-capture` can; whether Hyprland's does is not known yet.
+- While the viewer draws the pointer, it doesn't show what the PC's own mouse
+  does. A viewer that may only look sees it in the picture.
+- On a screen in the phone's shape, floating windows keep their size and place,
+  so a large one can stick out. A reload of Hyprland's settings gives that
+  screen its ordinary shape back until the phone is turned.
+- Only Hyprland is asked for such a screen. Windows needs a display driver for
+  one, and Sway can't give it a name.
+- The small FFmpeg for Windows encodes on NVIDIA cards and on the processor.
+  An AMD or Intel card needs the full one.
+- Keys held when a viewer dies are let go of after 5 seconds.
+- On NVIDIA cards under Linux pictures go through main memory: FFmpeg has no
+  direct way from the desktop to the card.
+- The phone's helper ends at each restart, and `scripts/android.sh helper`
+  starts it again. Without it the clipboard is read only while farhand is open
+  or after Copy is pressed.
+- A direct connection that breaks while a relay is in use can freeze the
+  picture for up to 10 seconds: a bug in noq-proto 1.7.0, shortened here.
+- On NVIDIA and AMD cards a still screen on a slow line takes longer to get
+  sharp than from other encoders: a higher bitrate costs a key frame there. At
+  1440p and 1 Mbit/s text stays unreadable from an NVIDIA card. From 3 Mbit/s
+  on it gets readable.
+- A laptop whose lid is closed still sleeps.
+- Thin coloured edges on small text, as from Windows' ClearType, stay a little
+  blurred: phones' decoders take colours at half the size only.
+- A screen that never rests, such as one with a moving wallpaper, is never sent
+  again to get sharp.
+- A farhand that is to run as administrator asks at each start, also at login.
+  Until someone at the PC says yes it runs without those rights, and while the
+  question is open devices get no picture.
+- Two devices on different routers at home don't see each other under "Nearby".
+  A phone behind the inner router has to scan the other's picture, and a PC
+  takes its link. Two that are each behind an inner router of their own need a relay.
+- A phone behind a second router that sleeps on its battery may stop knocking,
+  and can't be called until it wakes. Not tried yet: a charging one goes on.
+- The Hyprland PC froze during the first run of the screen check. Later runs
+  went through, and the cause is not known. The check now has each step on the
+  disk before it takes it, and `--check-locked` repeats the first run's way.
+- After a restart a PC can be reached once someone has signed in.
+- A Linux PC without systemd can't be put to sleep or restarted from a viewer.
+- Some tests of `core` failed now and then on one PC. Each cause that was found
+  is fixed, and 23 runs in a row went through elsewhere, 8 of them on a busy
+  PC.
+- HDR screens on Windows are shown with ordinary brightness.
+- `spake2`, which pairing uses, has had no public audit.
+- On Windows, finding nearby devices and the notice that a relay is out of
+  reach are untested: Wine can't list network adapters.
+- English only.
+
+## Choices
+
+- Files from the other device are picked in that device's own window, and need
+  the right to control it. farhand shows no list of its folders.
+- Programs and scripts that arrive aren't opened from farhand. Their folder is.
+- Nothing outside the home network is contacted until a relay is set.
+- A phone behind a second router knocks at its paired devices every 20 seconds,
+  so that they can call it.
+- A Windows PC shows each of its screens to one device at a time. The same
+  device's newer session takes it over, another one is told and waits.
+- farhand asks to run as administrator only where its settings say so, which
+  they don't at first. Without it no device controls a program that does. A
+  device that controls the PC can't turn that on.
+- A screen in the phone's shape is off until it is picked under "Screens". All
+  workspaces go to it, and each real screen shows an empty one meanwhile.
