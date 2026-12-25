@@ -1,5 +1,8 @@
 //! What only one system has or does its own way.
 
+#[cfg(windows)]
+#[path = "admin_windows.rs"]
+pub mod admin;
 pub mod autostart;
 #[cfg(windows)]
 pub mod awake;

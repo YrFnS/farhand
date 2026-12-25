@@ -95,7 +95,9 @@ impl Node {
         });
     }
 
-    fn may_give(&self) -> Result<()> {
+    /// For what gives a device more than it had. It is an error while one may
+    /// be pressing the button itself.
+    pub fn may_give(&self) -> Result<()> {
         self.shared.guard.may_give(&self.shared.sessions)
     }
 

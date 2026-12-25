@@ -31,7 +31,11 @@ pub fn help() -> String {
     format!("{HELP}{more}")
 }
 
-/// Not for people, so the help doesn't name it.
+/// Ends the farhand that runs and takes its place. Not for people, so the help
+/// doesn't name it.
+pub const INSTEAD: &str = "--instead";
+
+/// Not for people either.
 #[cfg(target_os = "linux")]
 pub const MIND_SCREEN: &str = "mind-screen";
 
@@ -42,6 +46,8 @@ pub enum Command {
         background: bool,
         /// Pretend devices, in a `demo` build.
         demo: bool,
+        /// In place of the one that runs.
+        instead: bool,
     },
     /// For the app that already runs.
     Ask(Request),
@@ -94,9 +100,11 @@ pub fn parse(args: &[OsString], folder: &Path) -> Result<Command, String> {
         flags => {
             let mut background = false;
             let mut demo = false;
+            let mut instead = false;
             for flag in flags {
                 match flag {
                     Some("--background") => background = true,
+                    Some(INSTEAD) => instead = true,
                     Some("--demo") if cfg!(feature = "demo") => demo = true,
                     Some(other) => {
                         return Err(format!("farhand doesn't know {other}. Try farhand --help."));
@@ -104,7 +112,11 @@ pub fn parse(args: &[OsString], folder: &Path) -> Result<Command, String> {
                     None => return Err("That isn't text. Try farhand --help.".into()),
                 }
             }
-            Ok(Command::Open { background, demo })
+            Ok(Command::Open {
+                background,
+                demo,
+                instead,
+            })
         }
     }
 }

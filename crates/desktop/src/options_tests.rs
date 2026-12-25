@@ -14,6 +14,7 @@ fn a_page_that_nobody_touched_changes_nothing() {
     };
     let prefs = Prefs {
         theme: Theme::Dark,
+        as_administrator: true,
         viewer_size: Size::Up720,
         viewer_fps: Some(30),
         viewer_kbps: Some(5_000),
@@ -38,6 +39,7 @@ fn own_relays_count_once_there_is_one() {
 fn what_is_changed_on_the_page_arrives() {
     let (settings, prefs) = (Settings::default(), Prefs::default());
     let mut page = to_page(&settings, &prefs, false);
+    assert!(!page.as_administrator);
     page.max_mbps = 80;
     page.codec = 1;
     page.unattended = false;

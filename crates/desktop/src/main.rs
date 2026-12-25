@@ -42,6 +42,8 @@ use windows_made::*;
 
 use std::io::Write;
 use std::process::ExitCode;
+use std::thread;
+use std::time::Duration;
 
 use cli::Command;
 use control::{Answer, Instance, Request};
@@ -86,7 +88,14 @@ fn run(command: Command) -> Result<String, String> {
             }
             None => Err("farhand isn't running. Start it with: farhand --background".into()),
         },
-        Command::Open { background, demo } => match Instance::claim()? {
+        Command::Open {
+            background,
+            demo,
+            instead: true,
+        } => open(replace()?, background, demo).map(|()| String::new()),
+        Command::Open {
+            background, demo, ..
+        } => match Instance::claim()? {
             Some(instance) => open(instance, background, demo).map(|()| String::new()),
             None if background => Ok("farhand runs already.".into()),
             None => control::ask(&Request::Show)?.map_or_else(
@@ -95,6 +104,19 @@ fn run(command: Command) -> Result<String, String> {
             ),
         },
     }
+}
+
+/// Ends the farhand that runs. It says goodbye to its sessions first.
+fn replace() -> Result<Instance, String> {
+    control::ask(&Request::Quit)?;
+    for _ in 0..100 {
+        // An error, too, while it is closing.
+        if let Ok(Some(instance)) = Instance::claim() {
+            return Ok(instance);
+        }
+        thread::sleep(Duration::from_millis(100));
+    }
+    Err("The farhand that runs doesn't end. Quit it, and start farhand again.".into())
 }
 
 #[cfg(windows)]

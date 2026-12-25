@@ -69,7 +69,8 @@ impl Blocked {
         if self.front.1 {
             return Err(Error::NotAllowed(
                 "the window in front runs as administrator, and Windows keeps others from \
-                 controlling it. Click another window there"
+                 controlling it. Click another window there, or let farhand run as \
+                 administrator in its settings there"
                     .into(),
             ));
         }
@@ -95,7 +96,8 @@ impl Blocked {
         if self.under.1 {
             return Err(Error::NotAllowed(
                 "the window there runs as administrator, and Windows keeps others from \
-                 controlling it. Answer or close it at that PC"
+                 controlling it. Close it at that PC, or let farhand run as \
+                 administrator in its settings there"
                     .into(),
             ));
         }

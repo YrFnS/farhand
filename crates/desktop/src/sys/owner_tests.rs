@@ -22,6 +22,10 @@ fn found(name: &str, rights: &U16CStr) -> Option<bool> {
 #[test]
 fn a_pipe_is_told_by_the_account_that_made_it() {
     assert_eq!(found("ours", u16cstr!("D:P(A;;GA;;;OW)")), Some(true));
+    // As farhand makes it, so that one with more rights is found, too.
+    let named = format!("O:{}D:P(A;;GA;;;OW)", super::account().unwrap());
+    let named = widestring::U16CString::from_str(named).unwrap();
+    assert_eq!(found("named", &named), Some(true));
     // Windows lets nobody but the system do this, Wine lets anybody.
     let system = found("system", u16cstr!("O:SYD:(A;;GA;;;WD)"));
     assert_ne!(system, Some(true));

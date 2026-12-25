@@ -148,12 +148,18 @@ impl App {
     fn apply_page(&mut self, page: &crate::Options) -> Result<(), String> {
         let net = self.net()?.clone();
         let (settings, prefs) = options::from_page(page, &net.settings(), &self.prefs);
+        #[cfg(windows)]
+        self.may_become_administrator(&prefs)?;
+        #[cfg(windows)]
+        let was = self.prefs.as_administrator;
         if prefs != self.prefs {
             self.store
                 .save(&prefs)
                 .map_err(|error| format!("The settings can't be saved: {error}"))?;
             self.prefs = prefs;
         }
+        #[cfg(windows)]
+        self.administrator_set(was);
         if page.start_at_login != autostart::is_on() {
             if let Some(note) = autostart::set(page.start_at_login)? {
                 self.say(note, false);

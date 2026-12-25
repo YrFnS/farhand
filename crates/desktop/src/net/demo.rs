@@ -249,6 +249,11 @@ impl Demo {
         self.one(id, |device| device.rights = rights)
     }
 
+    #[cfg(windows)]
+    pub fn may_give(&self) -> Result<()> {
+        Ok(())
+    }
+
     pub fn rename(&self, id: DeviceId, name: &str) -> Result<()> {
         self.one(id, |device| device.name = name.into())
     }

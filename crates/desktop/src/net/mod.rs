@@ -89,6 +89,12 @@ impl Net {
         pass!(self, Node, set_rights(device, rights))
     }
 
+    /// An error while another device has its hands on this one.
+    #[cfg(windows)]
+    pub fn may_give(&self) -> Result<()> {
+        pass!(self, Node, may_give())
+    }
+
     pub fn rename(&self, device: DeviceId, name: &str) -> Result<()> {
         pass!(self, Node, rename(device, name))
     }

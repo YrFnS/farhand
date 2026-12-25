@@ -4,6 +4,8 @@
 #[cfg(target_os = "linux")]
 mod above;
 mod acts;
+#[cfg(windows)]
+mod admin;
 mod events;
 mod hosting;
 mod news;
@@ -216,6 +218,8 @@ pub fn run(instance: Instance, background: bool, demo: bool) -> Result<(), Strin
         app.show_main();
     }
     APP.set(Some(app));
+    #[cfg(windows)]
+    with(|app| app.become_administrator(background));
     let result = slint::run_event_loop_until_quit();
     let_go();
     result.map_err(|error| format!("The windows stopped: {error}"))

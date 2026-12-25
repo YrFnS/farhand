@@ -11,7 +11,7 @@ use interprocess::os::windows::named_pipe::{
     DuplexPipeStream, PipeListener, PipeListenerOptions, pipe_mode,
 };
 use interprocess::os::windows::security_descriptor::SecurityDescriptor;
-use widestring::u16cstr;
+use widestring::U16CString;
 
 use super::{Answer, Handler, Request, serve, talk};
 use crate::sys::owner;
@@ -81,8 +81,13 @@ impl Instance {
             }
             // Full access for the account that made it, and an entry for
             // nobody else. Callers over the network are refused by default.
-            let owner_only =
-                SecurityDescriptor::deserialize(u16cstr!("D:P(A;;GA;;;OW)")).map_err(odd)?;
+            // What an administrator's program makes would belong to all
+            // administrators, and this account's other programs couldn't
+            // call it.
+            let account = owner::account().ok_or("Windows doesn't say whose account this is.")?;
+            let owner_only = U16CString::from_str(format!("O:{account}D:P(A;;GA;;;OW)"))
+                .map_err(|error| error.to_string())
+                .and_then(|text| SecurityDescriptor::deserialize(&text).map_err(odd))?;
             let made = PipeListenerOptions::new()
                 .path(path())
                 .security_descriptor(Some(owner_only))

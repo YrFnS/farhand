@@ -7,12 +7,15 @@ fn say(line: &[&str]) -> Result<Command, String> {
 
 #[test]
 fn nothing_opens_the_window() {
-    let open = |background| Command::Open {
+    let open = |background, instead| Command::Open {
         background,
         demo: false,
+        instead,
     };
-    assert_eq!(say(&[]), Ok(open(false)));
-    assert_eq!(say(&["--background"]), Ok(open(true)));
+    assert_eq!(say(&[]), Ok(open(false, false)));
+    assert_eq!(say(&["--background"]), Ok(open(true, false)));
+    assert_eq!(say(&[INSTEAD]), Ok(open(false, true)));
+    assert!(!help().contains(INSTEAD));
 }
 
 #[test]
