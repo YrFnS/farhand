@@ -33,6 +33,10 @@ object Decoders {
         all.getValue(codec).filter { it.fits(codec, width, height) }
             .sortedByDescending { (if (it.isHardwareAccelerated) 2 else 0) + (if (it.lowLatency(codec)) 1 else 0) }
 
+    /** Whether a picture of this size decodes without keeping the processor busy. */
+    fun inHardware(width: Int, height: Int) =
+        Codec.entries.any { ranked(it, width, height).firstOrNull()?.isHardwareAccelerated == true }
+
     /** What to ask a host for, the best first. */
     fun order(preferred: List<Codec>, width: Int, height: Int): List<Codec> {
         val picks = Codec.entries.associateWith { ranked(it, width, height).firstOrNull() }

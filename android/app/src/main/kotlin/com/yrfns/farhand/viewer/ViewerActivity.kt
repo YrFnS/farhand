@@ -90,6 +90,7 @@ class ViewerActivity : FarhandActivity(), ViewerLink.Listener {
         )
         pointer = PointerInput(stage, sizes, hands, ::captureMouse)
         stage.pointer = pointer
+        stage.settled = ::sharpen
         keyboard.setOnCapturedPointerListener { _, event -> pointer.captured(event) }
         toolbar = Toolbar(this) { keyboard.releasePointerCapture() }
         buttons = ViewerButtons(toolbar, Actions())
@@ -314,6 +315,12 @@ class ViewerActivity : FarhandActivity(), ViewerLink.Listener {
 
     override fun request(failed: Set<Codec>): VideoRequest? =
         hands.screen?.let { quality?.request(it, app.prefs.fitToPhone, failed) }
+
+    /** Zoomed in, a picture of this phone's size would be stretched. */
+    private fun sharpen() {
+        val screen = hands.screen ?: return
+        if (quality?.looksAt(stage.view.shownWidth, screen) == true && app.prefs.fitToPhone) link.show()
+    }
 
     override val sound get() = app.prefs.sound
 

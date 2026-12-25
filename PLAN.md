@@ -187,6 +187,10 @@ Decided on December 24, 2026, from issues 45 to 48. Say so if any is wrong.
   `docs/windows-service.md` is the safer way, and a much larger job. A device
   that controls the PC can't turn the setting on.
   With it on, a phone controlled a game that runs as administrator.
+- **Sharp when zoomed in on the phone: built, not tried yet.** Added on
+  December 25. The phone asks for a picture of its own screen's size, which is
+  quicker. Zoomed in, that one was stretched. Now it asks for all of the other
+  screen as long as it is zoomed in, if its hardware decodes that size.
 - **A ready-made Windows build: not now.** It was turned down on December 22.
 - **The Windows service: not now.** Its design waits for a yes, as phase 4 says.
 
@@ -217,6 +221,10 @@ Decided on December 24, 2026, from issues 45 to 48. Say so if any is wrong.
   1440p and 1 Mbit/s text stays unreadable from an NVIDIA card. From 3 Mbit/s
   on it gets readable.
 - A laptop whose lid is closed still sleeps.
+- Thin coloured edges on small text, as from Windows' ClearType, stay a little
+  blurred: phones' decoders take colours at half the size only.
+- A screen that never rests, such as one with a moving wallpaper, is never sent
+  again to get sharp.
 - A farhand that is to run as administrator asks at each start, also at login.
   Until someone at the PC says yes it runs without those rights, and while the
   question is open devices get no picture.

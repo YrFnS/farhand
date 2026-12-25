@@ -17,6 +17,7 @@ import com.yrfns.farhand.viewer.codecOrder
 import com.yrfns.farhand.viewer.fitBox
 import com.yrfns.farhand.viewer.fitted
 import com.yrfns.farhand.viewer.isQuiet
+import com.yrfns.farhand.viewer.needsAll
 import com.yrfns.farhand.viewer.opusDelay
 import com.yrfns.farhand.viewer.opusHead
 import com.yrfns.farhand.viewer.panelRate
@@ -282,6 +283,14 @@ private fun videoChecks() {
         same(1920 to 1080, fitted(3840, 2160, 2400, 1080))
         same(1280 to 720, fitted(1280, 720, 2400, 1080))
         same(3840 to 2160, fitted(3840, 2160, 0, 0))
+        // Of a 2560 wide screen this phone gets 1920. Held upright it shows 1080 of them.
+        same(false, needsAll(false, 1080f, 1920, 2560))
+        same(false, needsAll(false, 1920f, 1920, 2560))
+        same(true, needsAll(false, 2400f, 1920, 2560))
+        same(true, needsAll(true, 2000f, 1920, 2560))
+        same(false, needsAll(false, 2000f, 1920, 2560))
+        same(false, needsAll(true, 1920f, 1920, 2560))
+        same(false, needsAll(false, 9000f, 1280, 1280))
     }
     check("panel: the fastest rate that shows each picture equally long") {
         same(120f, panelRate(60, listOf(60f, 90f, 120f)))

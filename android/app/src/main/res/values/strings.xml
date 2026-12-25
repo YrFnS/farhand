@@ -207,7 +207,7 @@
     <string name="reverse_scroll">Turn scrolling around</string>
     <string name="reverse_scroll_why">When off, the page follows your fingers.</string>
     <string name="fit_to_phone">Picture no larger than this phone</string>
-    <string name="fit_to_phone_why">Quicker. Turn it off for sharper text when you zoom in.</string>
+    <string name="fit_to_phone_why">Quicker. When you zoom in, farhand asks for all of it.</string>
     <string name="play_sound">Play the other device\'s sound here</string>
     <string name="show_stats">Show speed and delay</string>
     <string name="show_stats_why">Small numbers in a corner of the picture.</string>

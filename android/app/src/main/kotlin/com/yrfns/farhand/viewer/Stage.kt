@@ -24,6 +24,9 @@ class Stage(context: Context, private val surface: (SurfaceHolder?) -> Unit) : F
     private var spot: Spot? = null
     private var ownPointer = true
     var pointer: PointerInput? = null
+    /** The picture has stayed where it is for a moment. */
+    var settled: () -> Unit = {}
+    private val settle = Runnable { if (view.ready) settled() }
 
     init {
         // Everything is placed by hand, from the left in every language, like the remote screen.
@@ -69,6 +72,8 @@ class Stage(context: Context, private val surface: (SurfaceHolder?) -> Unit) : F
         picture.scaleX = view.zoom
         picture.scaleY = view.zoom
         point()
+        removeCallbacks(settle)
+        postDelayed(settle, SETTLE_MILLIS)
     }
 
     /** `here` says that the other PC's pointer is drawn here and not in the picture. */
@@ -115,5 +120,6 @@ class Stage(context: Context, private val surface: (SurfaceHolder?) -> Unit) : F
     private companion object {
         /** How far from the edge the place being typed at stays, as a part of the height. */
         const val NEAR = 0.12f
+        const val SETTLE_MILLIS = 250L
     }
 }

@@ -19,11 +19,22 @@ class Quality(settings: Settings, private val longSide: Int, private val shortSi
     var maxFps = settings.maxFps
     var maxKbps = settings.maxKbps
 
+    /** The owner looks closer than a picture of this phone's size goes. */
+    private var closeUp = false
+
     /** More than the phone's own screen shows would only be work. */
     val fps get() = min(maxFps, ceil(fastest).toInt())
 
+    /** Whether another size is to be asked for, now that the picture is `shown` pixels wide here. */
+    fun looksAt(shown: Float, screen: Screen): Boolean {
+        val (boxWidth, boxHeight) = fitBox(longSide, shortSide, screen.width, screen.height)
+        val small = fitted(screen.width, screen.height, boxWidth, boxHeight).first
+        val now = needsAll(closeUp, shown, small, screen.width) && Decoders.inHardware(screen.width, screen.height)
+        return (now != closeUp).also { closeUp = now }
+    }
+
     fun request(screen: Screen, fit: Boolean, failed: Set<Codec>): VideoRequest {
-        val (width, height) = if (fit) fitBox(longSide, shortSide, screen.width, screen.height) else 0 to 0
+        val (width, height) = if (fit && !closeUp) fitBox(longSide, shortSide, screen.width, screen.height) else 0 to 0
         val (seenWidth, seenHeight) = fitted(screen.width, screen.height, width, height)
         val codecs = Decoders.order(preferred, seenWidth, seenHeight)
         return VideoRequest(
@@ -96,6 +107,14 @@ private fun textName(size: TextSize) = when (size) {
 /** The phone's screen held the way that shows the most of a picture of this shape. */
 fun fitBox(longSide: Int, shortSide: Int, width: Int, height: Int): Pair<Int, Int> =
     if (width >= height) longSide to shortSide else shortSide to longSide
+
+/**
+ * Whether a picture that is `shown` pixels wide needs the `whole` screen's own, because one of the
+ * `small` width would be stretched. It takes less to stay than to begin, so that a finger on the
+ * edge between the two doesn't start the picture over and over.
+ */
+fun needsAll(already: Boolean, shown: Float, small: Int, whole: Int): Boolean =
+    small < whole && shown > small * if (already) 1.02f else 1.1f
 
 /** The size a picture gets in a box, which never makes it larger. No box has a side of 0. */
 fun fitted(width: Int, height: Int, boxWidth: Int, boxHeight: Int): Pair<Int, Int> {
