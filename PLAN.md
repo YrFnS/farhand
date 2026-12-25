@@ -21,7 +21,7 @@ of the last ones. Late pictures are never encoded, so none queue up.
 
 ## State
 
-As of December 24, 2026. Nothing here has run on a real phone or a real Windows
+As of December 25, 2026. Nothing here has run on a real phone or a real Windows
 PC. On one Hyprland PC with an NVIDIA card the screen and media checks ran, not
 the app itself. "Sway" is a headless desktop with the same
 protocols as Hyprland, "JVM" is the phone's Kotlin on a PC, and "emulator" is
@@ -194,10 +194,9 @@ Decided on December 24, 2026, from issues 45 to 48. Say so if any is wrong.
   disk before it takes it, and `--check-locked` repeats the first run's way.
 - After a restart a PC can be reached once someone has signed in.
 - A Linux PC without systemd can't be put to sleep or restarted from a viewer.
-- Some tests of `core` fail now and then, on a quiet PC too:
-  `knocking_without_end_is_ignored` and
-  `the_next_session_starts_with_the_rate_that_the_last_one_reached`.
-  `the_address_of_the_last_session_is_enough` did once.
+- Some tests of `core` failed now and then on one PC. Each cause that was found
+  is fixed, and 23 runs in a row went through elsewhere, 8 of them on a busy
+  PC. Whether they are gone shows on that PC.
 - HDR screens on Windows are shown with ordinary brightness.
 - `spake2`, which pairing uses, has had no public audit.
 - On Windows, finding nearby devices and the notice that a relay is out of
