@@ -21,26 +21,26 @@ of the last ones. Late pictures are never encoded, so none queue up.
 
 ## State
 
-As of December 25, 2026. Nothing here has run on a real phone or a real Windows
-PC. On one Hyprland PC with an NVIDIA card the screen and media checks ran, not
-the app itself. "Sway" is a headless desktop with the same
+As of December 25, 2026. Nothing here has run on a real phone. On one Hyprland
+PC and one Windows 11 PC, both with an NVIDIA card, the screen and media checks
+ran, not the app itself. "Sway" is a headless desktop with the same
 protocols as Hyprland, "JVM" is the phone's Kotlin on a PC, and "emulator" is
 Android 13 on a PC, without a graphics card or a video chip.
 
 | Part | Linux | Windows | Android |
 | --- | --- | --- | --- |
 | Pairing, sessions, rights | runs | stand-in (Wine) | stand-in (emulator) |
-| Screen capture | runs (Hyprland) | compiles | stand-in (emulator) |
-| Capture kept on the graphics card | runs, on NVIDIA | compiles | compiles |
-| Encoding and decoding on the processor | runs | stand-in (Wine) | none |
-| Encoding on the graphics card | compiles | compiles | compiles |
-| Decoding on the graphics card | runs, on NVIDIA | compiles | compiles |
+| Screen capture | runs (Hyprland) | runs | stand-in (emulator) |
+| Capture kept on the graphics card | runs, on NVIDIA | runs, on NVIDIA | compiles |
+| Encoding and decoding on the processor | runs | encoding runs, decoding stand-in (Wine) | none |
+| Encoding on the graphics card | compiles | runs, on NVIDIA | compiles |
+| Decoding on the graphics card | runs, on NVIDIA | runs, on NVIDIA | compiles |
 | Mouse and keyboard | stand-in (Sway) | stand-in (Wine) | stand-in (emulator) |
 | Touch | as the mouse | compiles | stand-in (emulator) |
 | Clipboard | stand-in (Sway) | stand-in (Wine) | stand-in (emulator) |
 | Files | runs | stand-in (Wine) | stand-in (emulator) |
 | A screen in the viewer's shape | stand-in (played Hyprland) | none | none |
-| Sound | runs | compiles | stand-in (emulator), never listened to |
+| Sound | runs | capture runs, playing compiles | stand-in (emulator), never listened to |
 | App windows, viewer | stand-in (Sway) | stand-in (Wine) | stand-in (emulator) |
 | Sign and stop while controlled | stand-in (Sway) | stand-in (Wine) | stand-in (emulator) |
 | Start by itself | compiles | stand-in (Wine) | compiles |
@@ -75,6 +75,13 @@ On the Hyprland PC, whose driver is too old for FFmpeg 9.1's NVENC, a 1080p
 picture took about 15 to 21 ms from the screen to encoded with libx264, at close
 to 60 a second, and 2.5 ms to decode on the card.
 
+On the Windows PC, with a GeForce RTX 2080 Ti and driver 610.88, a 1440p picture
+took about 13 ms from the screen to encoded with NVENC, and 6 ms to decode on
+the card. Only 31 a second came, and NVENC by itself took 160 to 190 ms for a
+picture. A game and Unreal Editor kept the card at 98% meanwhile, so none of
+these say how quick farhand is there. The test that listens to a tone needs
+silence and didn't get it.
+
 The viewer draws a PC's pointer itself. From a movement of the hand to the
 pointer on the screen takes 0.3 ms typical and 17 ms for the slowest tenth, the
 screen's own refresh; the host's pointer, in the picture, takes 18 and 34 ms on
@@ -93,7 +100,7 @@ What each test decides. Both ways stay in the code until it has run.
 | `phase0` 1: capture after a restart | the phone can be reached unattended | the owner taps a notification first |
 | `phase0` 2: accessibility against helper | whichever is quicker is the default | the other one |
 | `scripts/linux.sh --check` | pictures stay on the graphics card | main memory, about 3 ms slower |
-| `scripts/windows.ps1 -Check` | Desktop Duplication into NVENC | find out which step, from its file |
+| `scripts/windows.ps1 -Check` on a PC that does nothing else | its checks went through on a busy one, so Desktop Duplication into NVENC stays; at 1440p it reaches 60 a second | find out which step is slow, from its file |
 | Look at a Hyprland laptop that went dark | it comes on, and stays on while it is looked at | ask Hyprland itself, over its socket |
 | Switch the laptop's keyboard language while connected | the next letter is in that language | read what `activelayout` says there |
 | The phone's shape under "Screens", on the Hyprland laptop | all windows come to the phone and go back after | read what Hyprland answers, in `linux/src/own_screen` |
@@ -133,8 +140,8 @@ in the phone's viewer.
    **Built.**
 4. Anywhere, any time. **Built:** own relay, start at login, wake on LAN.
    **Not built:** the Windows service for the lock screen and admin prompts.
-   It runs with system rights on top of a capture that hasn't run once, so it
-   waits for the capture test.
+   It waited for the capture test, which went through on December 25. It runs
+   with system rights, so it needs a design first.
 
 ## Everyday gaps
 
@@ -162,7 +169,7 @@ Decided on December 24, 2026, from issues 45 to 48. Say so if any is wrong.
 - **Back after a crash on Windows: built,** where farhand starts at login, as on
   Linux, and only when it ran for a minute.
 - **A ready-made Windows build: not now.** It was turned down on December 22.
-- **The Windows service: not now.** It waits for the capture test, as phase 4 says.
+- **The Windows service: not now.** It needs a design first, as phase 4 says.
 
 ## Known gaps
 
