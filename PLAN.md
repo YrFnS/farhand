@@ -139,7 +139,8 @@ in the phone's viewer.
 3. Every direction, sound, pictures in the clipboard, folders and resume.
    **Built.**
 4. Anywhere, any time. **Built:** own relay, start at login, wake on LAN.
-   **Not built:** the Windows service for the lock screen and admin prompts.
+   **Not built:** the Windows service for the sign-in, the lock screen and
+   admin prompts.
    It waited for the capture test, which went through on December 25. Its
    design is in [`docs/windows-service.md`](docs/windows-service.md) and waits
    for a yes and a trial on a real PC.
