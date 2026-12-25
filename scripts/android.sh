@@ -73,7 +73,7 @@ check_tools() {
         say "Android's NDK, which links the Rust part:"
         if [ -n "$manager" ]; then
             say "  \"$manager/sdkmanager\" --licenses"
-            say "  \"$manager/sdkmanager\" \"platform-tools\" \"ndk;$ndk\""
+            say "  \"$manager/sdkmanager\" \"platform-tools\" \"ndk/$ndk\""
         else
             say "  In Android Studio: Settings, Android SDK, SDK Tools. Tick \"Show Package Details\","
             say "  then NDK (Side by side) $ndk and Android SDK Command-line Tools."

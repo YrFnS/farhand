@@ -15,7 +15,7 @@ Once, on Linux or Windows:
 
    ```
    sdkmanager --licenses
-   sdkmanager "platform-tools" "ndk;29.0.14206865"
+   sdkmanager "platform-tools" "ndk/30.0.16248370"
    rustup target add aarch64-linux-android
    ```
 

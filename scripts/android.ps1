@@ -74,7 +74,7 @@ function Assert-Tools([string]$Sdk) {
         $manager = Join-Path $Sdk 'cmdline-tools\latest\bin\sdkmanager.bat'
         $missing += 'Android''s NDK, which links the Rust part:'
         if (Test-Path -LiteralPath $manager) {
-            $missing += "  & '$manager' --licenses", "  & '$manager' 'platform-tools' 'ndk;$ndk'"
+            $missing += "  & '$manager' --licenses", "  & '$manager' 'platform-tools' 'ndk/$ndk'"
         } else {
             $missing += '  In Android Studio: Settings, Android SDK, SDK Tools. Tick "Show Package Details",', "  then NDK (Side by side) $ndk and Android SDK Command-line Tools."
         }

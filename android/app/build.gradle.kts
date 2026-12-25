@@ -10,7 +10,7 @@ plugins {
 val oldestAndroid = 33
 
 /** The newest stable NDK, which the core is linked with. */
-val newestNdk = "29.0.14206865"
+val newestNdk = "30.0.16248370"
 
 android {
     namespace = "com.yrfns.farhand"
@@ -25,12 +25,20 @@ android {
         versionName = "0.1.0"
     }
 
+    providers.environmentVariable("FARHAND_KEYSTORE").orNull?.let { path ->
+        signingConfigs.create("kept") {
+            storeFile = file(path)
+            storePassword = providers.environmentVariable("FARHAND_KEYSTORE_PASSWORD").get()
+            keyAlias = "farhand"
+            keyPassword = storePassword
+        }
+    }
+
     buildTypes {
         release {
-            // This computer's own debug key, so that a release build can go
-            // straight onto the owner's phone. An app for others needs a key
-            // that is kept.
-            signingConfig = signingConfigs.getByName("debug")
+            // The kept key for the app that others download, and without one
+            // this computer's own debug key, for the owner's phone.
+            signingConfig = signingConfigs.findByName("kept") ?: signingConfigs.getByName("debug")
         }
     }
 
@@ -88,7 +96,7 @@ abstract class BuildRust @Inject constructor(private val exec: ExecOperations) :
             ?.resolve("bin")
             ?: throw GradleException(
                 "The Android NDK is missing from $sdkDir. Run:\n" +
-                    "  sdkmanager \"ndk;${ndkVersion.get()}\"",
+                    "  sdkmanager \"ndk/${ndkVersion.get()}\"",
             )
         val targetDir = repo.get().asFile.resolve("target")
         val out = libraries.get().asFile

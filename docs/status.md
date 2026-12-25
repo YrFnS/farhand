@@ -34,6 +34,7 @@ has shown yet is listed in
 | Wake on LAN | runs, packet only | stand-in (Wine) | compiles |
 | Lock screen and admin prompts | none | none | through its helper: stand-in (emulator) |
 | Install script | runs, on Ubuntu | unbuilt | stand-in |
+| Installer | none | runs | compiles |
 | Sleep and restart from a viewer | stand-in (a played systemctl) | compiles | none |
 | Back after a crash | compiles | stand-in (Wine) | none |
 
@@ -61,7 +62,10 @@ without a graphics card.
 - Only Hyprland is asked for such a screen. Windows needs a display driver for
   one, and Sway can't give it a name.
 - The small FFmpeg for Windows encodes on NVIDIA cards and on the processor.
-  An AMD or Intel card needs the full one.
+  An AMD or Intel card needs the full one. The Windows installer has the small
+  one.
+- Once a key kept repeating on the Windows PC around the time a phone was
+  connected, until a restart. Whether farhand did it is not known.
 - Keys held when a viewer dies are let go of after 5 seconds.
 - On NVIDIA cards under Linux pictures go through main memory: FFmpeg has no
   direct way from the desktop to the card.
