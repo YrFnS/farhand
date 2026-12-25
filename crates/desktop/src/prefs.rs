@@ -5,7 +5,10 @@ use std::fs;
 use std::io::{self, Write};
 use std::path::{Path, PathBuf};
 
+use farhand_core::Settings;
 use serde::{Deserialize, Serialize};
+
+use crate::viewer::{Quality, Wants};
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
@@ -61,6 +64,10 @@ pub struct Prefs {
     /// This PC draws the pointer over another PC's picture.
     pub viewer_pointer: bool,
     pub viewer_size: Size,
+    /// Picked in a viewer. Without it the core's limit counts, which also
+    /// holds for what this PC sends and so isn't changed from there.
+    pub viewer_fps: Option<u16>,
+    pub viewer_kbps: Option<u32>,
 }
 
 impl Default for Prefs {
@@ -75,7 +82,31 @@ impl Default for Prefs {
             viewer_grab: true,
             viewer_pointer: true,
             viewer_size: Size::Full,
+            viewer_fps: None,
+            viewer_kbps: None,
         }
+    }
+}
+
+impl Prefs {
+    /// What a new viewer asks for.
+    pub fn quality(&self, settings: &Settings) -> Quality {
+        Quality {
+            size: self.viewer_size,
+            fps: self.viewer_fps.unwrap_or(settings.max_fps),
+            kbps: self.viewer_kbps.unwrap_or(settings.max_kbps),
+        }
+    }
+
+    /// Keeps what was picked in a viewer for the next one. What is the same
+    /// as in the settings goes on following them.
+    pub fn remember(&mut self, wants: &Wants, settings: &Settings) {
+        let Quality { size, fps, kbps } = wants.quality;
+        self.viewer_sound = wants.sound;
+        self.viewer_stats = wants.stats;
+        self.viewer_size = size;
+        self.viewer_fps = (fps != settings.max_fps).then_some(fps);
+        self.viewer_kbps = (kbps != settings.max_kbps).then_some(kbps);
     }
 }
 

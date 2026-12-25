@@ -92,24 +92,15 @@ impl App {
 
     /// Keeps what was picked in a viewer for the next one.
     pub fn remember(&mut self, wants: &Wants) {
+        let Ok(settings) = self.net().map(|net| net.settings()) else {
+            return;
+        };
         let mut prefs = self.prefs.clone();
-        prefs.viewer_sound = wants.sound;
-        prefs.viewer_stats = wants.stats;
-        prefs.viewer_size = wants.quality.size;
+        prefs.remember(wants, &settings);
         if prefs != self.prefs {
             let saved = self.store.save(&prefs);
             self.check(saved.map_err(|error| format!("The settings can't be saved: {error}")));
             self.prefs = prefs;
-        }
-        if let Ok(net) = self.net().cloned() {
-            let mut settings = net.settings();
-            settings.max_fps = wants.quality.fps;
-            settings.max_kbps = wants.quality.kbps;
-            // Less than the least that is set there. It counts for this
-            // session all the same.
-            if settings.max_kbps >= settings.min_kbps && settings != net.settings() {
-                self.check(net.set_settings(settings));
-            }
         }
         self.show_settings();
     }

@@ -30,7 +30,7 @@ use crate::backend::Pc;
 use crate::control::Instance;
 use crate::net::Net;
 use crate::prefs::{Prefs, Store};
-use crate::viewer::{Quality, Viewers, Wants, make_window};
+use crate::viewer::{Viewers, Wants, make_window};
 use crate::{MainWindow, Tray, shell};
 
 pub struct App {
@@ -279,13 +279,8 @@ impl App {
         let Some(net) = self.check(self.net().cloned()) else {
             return;
         };
-        let settings = net.settings();
         let wants = Wants {
-            quality: Quality {
-                size: self.prefs.viewer_size,
-                fps: settings.max_fps,
-                kbps: settings.max_kbps,
-            },
+            quality: self.prefs.quality(&net.settings()),
             sound: self.prefs.viewer_sound,
             stats: self.prefs.viewer_stats,
             grab: self.prefs.viewer_grab,

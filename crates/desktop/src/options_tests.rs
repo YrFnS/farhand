@@ -15,6 +15,8 @@ fn a_page_that_nobody_touched_changes_nothing() {
     let prefs = Prefs {
         theme: Theme::Dark,
         viewer_size: Size::Up720,
+        viewer_fps: Some(30),
+        viewer_kbps: Some(5_000),
         ..Prefs::default()
     };
     let page = to_page(&settings, &prefs, true);

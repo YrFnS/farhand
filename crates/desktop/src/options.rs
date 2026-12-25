@@ -140,6 +140,8 @@ pub fn from_page(page: &Options, old: &Settings, old_prefs: &Prefs) -> (Settings
         viewer_grab: page.viewer_grab,
         viewer_pointer: page.viewer_pointer,
         viewer_size: at(&Size::ALL, page.viewer_size),
+        viewer_fps: old_prefs.viewer_fps,
+        viewer_kbps: old_prefs.viewer_kbps,
     };
     (settings, prefs)
 }

@@ -23,7 +23,7 @@ pub struct Settings {
     /// How long to wait for a yes to a device without unattended access.
     pub approval_seconds: u32,
 
-    /// Most frames a second, sent and asked for.
+    /// Most frames a second, sent, and asked for unless a viewer picks others.
     pub max_fps: u16,
     /// The ceiling. The rate below it follows the network.
     pub max_kbps: u32,
