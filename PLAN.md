@@ -260,4 +260,4 @@ Say so if any of these is wrong.
 - A screen in the phone's shape is off until it is picked under "Screens". All
   workspaces go to it, and each real screen shows an empty one meanwhile.
 - No AndroidX and no Compose in the phone app.
-- No licence yet. It is needed before the repository goes public.
+- farhand is under the Apache License 2.0, as is the code it takes from scrcpy.
