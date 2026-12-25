@@ -120,7 +120,6 @@ What each test decides. Both ways stay in the code until it has run.
 | Hyprland started after farhand, and a restart of Hyprland | the PC can be controlled without a restart of farhand | read how it is found, in `linux/src/place.rs` |
 | `scripts/linux.sh --check-locked`, with all work saved | no freeze: the first one had another cause | the last line of its file names the step |
 | A phone behind a second router at home, on its battery, left alone for an hour with its screen off | the PC reaches it | knock from an alarm, or keep the processor awake, in `core/src/knock.rs` |
-| "Run as administrator" on, then a game that runs as administrator | a phone controls it | the game keeps such input out itself; say so in the settings |
 | The phone's screen off during a session or a file | both go on | read what Android stopped, with the report in the settings |
 | A second app that plays sound on the phone | farhand's sound gets out of its way | `SoundFocus.kt` |
 | The first connection to a Windows PC | it goes through, or the script named what is in the way | read the firewall's rules there |
@@ -187,6 +186,7 @@ Decided on December 24, 2026, from issues 45 to 48. Say so if any is wrong.
   same account that gets at farhand's files or its memory. The service in
   `docs/windows-service.md` is the safer way, and a much larger job. A device
   that controls the PC can't turn the setting on.
+  With it on, a phone controlled a game that runs as administrator.
 - **A ready-made Windows build: not now.** It was turned down on December 22.
 - **The Windows service: not now.** Its design waits for a yes, as phase 4 says.
 
@@ -212,8 +212,10 @@ Decided on December 24, 2026, from issues 45 to 48. Say so if any is wrong.
   or after Copy is pressed.
 - A direct connection that breaks while a relay is in use can freeze the
   picture for up to 10 seconds: a bug in noq-proto 1.7.0, shortened here.
-- On NVIDIA and AMD cards a still screen on a slow line ends up a little less
-  sharp than from other encoders: a higher bitrate costs a key frame there.
+- On NVIDIA and AMD cards a still screen on a slow line takes longer to get
+  sharp than from other encoders: a higher bitrate costs a key frame there. At
+  1440p and 1 Mbit/s text stays unreadable from an NVIDIA card. From 3 Mbit/s
+  on it gets readable.
 - A laptop whose lid is closed still sleeps.
 - A farhand that is to run as administrator asks at each start, also at login.
   Until someone at the PC says yes it runs without those rights, and while the

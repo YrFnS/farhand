@@ -40,6 +40,12 @@ const LARGEST: Duration = Duration::from_millis(134);
 /// So many small pictures in a row had room for more and nothing left to say.
 /// One alone can be the encoder's delay in following a new bitrate.
 const DONE: u32 = 3;
+/// NVIDIA's encoder goes quiet after a rough picture, with much left to say:
+/// for 9 pictures at 1440p and 8 Mbit/s. So this is for all whose bitrate has
+/// a price.
+/// shortcut: at 1 Mbit/s it is quiet for longer, and 1440p stays rough. Count
+/// what the key frame took too much if somebody has such a network.
+const DONE_SLOWLY: u32 = 20;
 /// To get sharp may take a byte for so many pixels.
 const PIXELS_A_BYTE: usize = 2;
 
@@ -150,20 +156,19 @@ impl PipelineSource {
         self.key_wanted &= !picture.key;
         self.sent_at = Instant::now();
         self.repeats = if fresh { 0 } else { self.repeats + 1 };
+        let free = self.encoder.free_bitrate();
         let small = picture.bytes.len() < self.share() * self.grown as usize / 4;
         self.small = if small && !fresh { self.small + 1 } else { 0 };
         self.to_sharpen = if fresh {
             self.most_to_sharpen()
-        } else if self.small >= DONE
-            // Larger ones need another bitrate, and here that costs a key frame
-            // as rough as the first.
-            || (self.repeats >= SMALL_REPEATS && !self.encoder.free_bitrate())
-        {
+        } else if self.small >= if free { DONE } else { DONE_SLOWLY } {
             0
         } else {
             self.to_sharpen.saturating_sub(picture.bytes.len())
         };
-        self.grow(if self.repeats < SMALL_REPEATS {
+        // Larger ones need another bitrate, and a key frame for it would be as
+        // rough as the first.
+        self.grow(if self.repeats < SMALL_REPEATS || !free {
             1
         } else {
             self.large()
