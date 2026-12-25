@@ -39,5 +39,10 @@ pub const ALPN_SESSION: &[u8] = b"farhand/session/1";
 /// has pairing open.
 pub const ALPN_PAIR: &[u8] = b"farhand/pair/1";
 
+/// The name a knock is asked for by, which only shows where a device can be
+/// called back. A device answers it only to a key it is paired with. An older
+/// farhand doesn't know it and hangs up.
+pub const ALPN_KNOCK: &[u8] = b"farhand/knock/1";
+
 #[cfg(test)]
 mod hostile_tests;

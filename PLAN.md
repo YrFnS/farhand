@@ -119,6 +119,7 @@ What each test decides. Both ways stay in the code until it has run.
 | "Get files" from a phone | the picker opens there | the notification that asks for them is tapped |
 | Hyprland started after farhand, and a restart of Hyprland | the PC can be controlled without a restart of farhand | read how it is found, in `linux/src/place.rs` |
 | `scripts/linux.sh --check-locked`, with all work saved | no freeze: the first one had another cause | the last line of its file names the step |
+| A phone behind a second router at home, left alone for minutes with its screen on and off | the PC reaches it | knock from an alarm, or keep the processor awake, in `core/src/knock.rs` |
 | The phone's screen off during a session or a file | both go on | read what Android stopped, with the report in the settings |
 | A second app that plays sound on the phone | farhand's sound gets out of its way | `SoundFocus.kt` |
 | The first connection to a Windows PC | it goes through, or the script named what is in the way | read the firewall's rules there |
@@ -170,6 +171,13 @@ Decided on December 24, 2026, from issues 45 to 48. Say so if any is wrong.
   and restart want a second press.
 - **Back after a crash on Windows: built,** where farhand starts at login, as on
   Linux, and only when it ran for a minute.
+- **A device behind a second router at home: built.** Added on December 25. A
+  phone whose Wi-Fi hangs on a router of its own can call the PC, but not the
+  other way round. It now knocks at its paired devices every 20 seconds, and
+  they call back where the knock came from. Where no router is in between it
+  asks again only every 5 minutes. With a relay in the settings the two meet
+  there instead. No server is needed. A phone and a Windows PC on two such
+  routers paired and controlled each other. A long quiet wait first is untried.
 - **A ready-made Windows build: not now.** It was turned down on December 22.
 - **The Windows service: not now.** Its design waits for a yes, as phase 4 says.
 
@@ -198,6 +206,11 @@ Decided on December 24, 2026, from issues 45 to 48. Say so if any is wrong.
 - On NVIDIA and AMD cards a still screen on a slow line ends up a little less
   sharp than from other encoders: a higher bitrate costs a key frame there.
 - A laptop whose lid is closed still sleeps.
+- Two devices on different routers at home don't see each other under "Nearby".
+  A phone behind the inner router has to scan the other's picture, and a PC
+  takes its link. Two that are each behind an inner router of their own need a relay.
+- A phone behind a second router that sleeps with its screen off may stop
+  knocking, and can't be called until it wakes. Not tried yet.
 - That Hyprland PC froze during the first run of the screen check. Later runs
   went through, and the cause is not known. The check now has each step on the
   disk before it takes it, and `--check-locked` repeats the first run's way.

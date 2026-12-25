@@ -12,6 +12,7 @@ mod fake;
 mod guard;
 mod hostile;
 mod input;
+mod knock;
 mod log;
 mod looks;
 mod network;

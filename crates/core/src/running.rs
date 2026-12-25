@@ -12,6 +12,7 @@ use tokio_util::task::TaskTracker;
 use crate::clock::Clock;
 use crate::events::EventThread;
 use crate::guard::Guard;
+use crate::knock::Knocks;
 use crate::nearby::Nearby;
 use crate::own_screen::OwnScreens;
 use crate::pairing::Offers;
@@ -21,7 +22,7 @@ use crate::shared::Shared;
 use crate::store::Store;
 use crate::sync::Clipboards;
 use crate::transfers::Transfers;
-use crate::{Error, NodeConfig, Result, accept, disk, endpoint, identity, relays};
+use crate::{Error, NodeConfig, Result, accept, disk, endpoint, identity, knock, relays};
 
 pub(crate) struct Running {
     pub shared: Arc<Shared>,
@@ -75,6 +76,7 @@ impl Running {
             backend: config.backend,
             events: events.sender(),
             nearby,
+            knocks: Knocks::default(),
             offers: Offers::default(),
             approvals: Approvals::default(),
             sessions: Sessions::default(),
@@ -92,6 +94,7 @@ impl Running {
         }
         shared.spawn(accept::run(Arc::clone(&shared)));
         shared.spawn(relays::run(Arc::clone(&shared)));
+        shared.spawn(knock::run(Arc::clone(&shared)));
         Ok(Self {
             shared,
             events,

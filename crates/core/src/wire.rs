@@ -25,6 +25,8 @@ pub(crate) enum Close {
     Busy,
     /// Pairing is done.
     Paired,
+    /// A knock, and where it came from is the text beside this.
+    Heard,
 }
 
 impl Close {
@@ -40,6 +42,7 @@ impl Close {
             Self::WrongCode => 21,
             Self::Busy => 22,
             Self::Paired => 23,
+            Self::Heard => 24,
         }
     }
 
@@ -55,6 +58,7 @@ impl Close {
             21 => Self::WrongCode,
             22 => Self::Busy,
             23 => Self::Paired,
+            24 => Self::Heard,
             _ => return None,
         })
     }
@@ -77,9 +81,8 @@ impl Close {
 pub(crate) fn end_reason(error: &ConnectionError) -> EndReason {
     match Close::of(error) {
         Some(Close::End(reason)) => reason,
-        Some(Close::NotPairing | Close::WrongCode | Close::Busy | Close::Paired) | None => {
-            EndReason::Failed
-        }
+        Some(Close::NotPairing | Close::WrongCode | Close::Busy | Close::Paired | Close::Heard)
+        | None => EndReason::Failed,
     }
 }
 

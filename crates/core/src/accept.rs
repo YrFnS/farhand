@@ -5,7 +5,7 @@ use std::net::IpAddr;
 use std::sync::{Arc, Mutex};
 use std::time::{Duration, Instant};
 
-use farhand_proto::{ALPN_PAIR, DeviceId, EndReason};
+use farhand_proto::{ALPN_KNOCK, ALPN_PAIR, DeviceId, EndReason};
 use iroh::endpoint::{Connection, Incoming, IncomingAddr};
 use tokio::sync::Semaphore;
 
@@ -13,7 +13,7 @@ use crate::gate::Strikes;
 use crate::shared::Shared;
 use crate::util::lock;
 use crate::wire::Close;
-use crate::{pairing, session};
+use crate::{knock, pairing, session};
 
 /// Handshakes at a time. Each costs this device some work before anyone has
 /// proven anything.
@@ -101,6 +101,10 @@ async fn admit(shared: &Arc<Shared>, conn: Connection) -> bool {
         return pairing::answer(shared, conn, id).await;
     }
     if let Some(device) = shared.store.device(id) {
+        if conn.alpn() == ALPN_KNOCK {
+            knock::answer(shared, &conn, id);
+            return true;
+        }
         session::host::run(Arc::clone(shared), conn, device).await;
         true
     } else {

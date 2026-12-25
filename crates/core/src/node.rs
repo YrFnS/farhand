@@ -88,9 +88,11 @@ impl Node {
     /// to call this: elsewhere farhand notices by itself. It does no harm
     /// when nothing changed.
     pub fn network_changed(&self) {
-        let endpoint = self.shared.endpoint.clone();
-        self.shared
-            .spawn(async move { endpoint.network_change().await });
+        let shared = Arc::clone(&self.shared);
+        self.shared.spawn(async move {
+            shared.endpoint.network_change().await;
+            shared.knocks.again();
+        });
     }
 
     fn may_give(&self) -> Result<()> {

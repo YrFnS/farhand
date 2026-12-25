@@ -13,6 +13,7 @@ fn close_codes_are_the_wire() {
         (21, Close::WrongCode),
         (22, Close::Busy),
         (23, Close::Paired),
+        (24, Close::Heard),
     ];
     for (code, close) in pinned {
         assert_eq!(close.code(), code);

@@ -24,6 +24,7 @@ mod gate;
 mod guard;
 mod identity;
 mod input;
+mod knock;
 mod line;
 mod nearby;
 mod node;

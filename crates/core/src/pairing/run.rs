@@ -206,6 +206,7 @@ fn paired(shared: &Shared, device: PairedDevice) {
     shared.events.send(Event::DevicesChanged);
     // It may be on the list of nearby devices, now with a mark.
     shared.events.send(Event::NearbyChanged);
+    shared.knocks.again();
 }
 
 /// Bytes that only the two ends of this TLS session know.
@@ -238,7 +239,8 @@ fn explain(close: Option<Close>) -> &'static str {
                 | EndReason::Unpaired
                 | EndReason::Failed,
             )
-            | Close::Paired,
+            | Close::Paired
+            | Close::Heard,
         ) => HALFWAY,
         None => {
             "The other device can't be reached. Check that both are on the same network or VPN \

@@ -4,7 +4,7 @@ use std::net::{Ipv4Addr, Ipv6Addr, SocketAddr};
 use std::sync::Arc;
 use std::time::Duration;
 
-use farhand_proto::{ALPN_PAIR, ALPN_SESSION, DeviceId};
+use farhand_proto::{ALPN_KNOCK, ALPN_PAIR, ALPN_SESSION, DeviceId};
 use iroh::address_lookup::{DnsAddressLookup, PkarrPublisher, PkarrResolver};
 use iroh::endpoint::{
     AckFrequencyConfig, BindOpts, Builder, Connection, PortmapperConfig, QuicTransportConfig,
@@ -65,7 +65,11 @@ async fn try_bind(
     let failed = |error: &dyn std::fmt::Display| Error::Network(error.to_string());
     let builder = Endpoint::builder(presets::Minimal)
         .secret_key(key)
-        .alpns(vec![ALPN_SESSION.to_vec(), ALPN_PAIR.to_vec()])
+        .alpns(
+            [ALPN_SESSION, ALPN_PAIR, ALPN_KNOCK]
+                .map(<[u8]>::to_vec)
+                .into(),
+        )
         .transport_config(transport())
         // Nothing here is worth a second connection's secrets lying around.
         .max_tls_tickets(0)
@@ -183,6 +187,15 @@ pub(crate) fn own_addresses(endpoint: &Endpoint) -> Vec<SocketAddr> {
             .collect();
     }
     addresses
+}
+
+/// Whether this device itself is at that address, and no router that it is
+/// behind.
+pub(crate) fn is_own(endpoint: &Endpoint, address: SocketAddr) -> bool {
+    let sockets = endpoint.bound_sockets();
+    let ips = if_addrs::get_if_addrs().unwrap_or_default();
+    sockets.iter().any(|socket| socket.port() == address.port())
+        && ips.iter().any(|interface| interface.ip() == address.ip())
 }
 
 /// Everything there is to try for reaching a device. `theirs` are the relays

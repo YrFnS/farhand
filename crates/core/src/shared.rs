@@ -12,6 +12,7 @@ use crate::RelayMode;
 use crate::clock::Clock;
 use crate::events::EventSender;
 use crate::guard::Guard;
+use crate::knock::Knocks;
 use crate::nearby::Nearby;
 use crate::own_screen::OwnScreens;
 use crate::pairing::Offers;
@@ -37,6 +38,7 @@ pub(crate) struct Shared {
     pub backend: Arc<dyn HostBackend>,
     pub events: EventSender,
     pub nearby: Nearby,
+    pub knocks: Knocks,
     pub offers: Offers,
     pub approvals: Approvals,
     pub sessions: Sessions,
