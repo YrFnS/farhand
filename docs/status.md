@@ -2,7 +2,8 @@
 
 As of December 25, 2026. The app has run between one Windows 11 PC with an
 NVIDIA card and one Android 13 phone. On one Hyprland PC only the screen and
-media checks ran, not the app itself. What still waits for a real device is in
+media checks ran, not the app itself. What no real device
+has shown yet is listed in
 [issue 43](https://github.com/YrFnS/farhand/issues/43).
 
 - **runs**: someone ran it there and saw it work.

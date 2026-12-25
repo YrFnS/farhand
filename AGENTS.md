@@ -9,8 +9,8 @@ Windows and Hyprland. Speed comes before features, and safety before speed.
 ## Scope
 
 - A new idea becomes an issue first and code second.
-- Issue 43 lists what waits for a test on a real device. Keep both ways in the
-  code until that test has run.
+- What only a real device can settle keeps both ways in the code until someone
+  has tried it. Issue 43 has the list. What fails there gets an issue of its own.
 
 ## Safety
 
@@ -89,6 +89,4 @@ Before every commit: `cargo fmt --all --check`,
 
 - Conventional commits, one focused change each. Branches are `feat/<slug>`,
   `fix/<slug>` or `chore/<slug>`. `main` moves only on the owner's word.
-- Commits and pull requests carry no AI attribution.
-- No keys, tokens, addresses or real device names in the repository, in tests
-  either.
+- No keys, tokens or addresses in the repository, in tests either.
