@@ -1,7 +1,7 @@
 # The Windows service: a design
 
-Issue 45. **Nothing here is built.** It waits for the owner's yes and for the
-trial in step 1. What is marked *to try* isn't known yet.
+Issue 45. **Nothing here is built.** It waits for the trial in step 1. What is
+marked *to try* isn't known yet.
 
 ## What it is for
 
@@ -176,7 +176,8 @@ folder can be written by any program of theirs.
 
 ## Steps
 
-1. **A trial, thrown away after.** One small program, installed by hand as
+1. **A trial, thrown away after,** in `phase0/windows-service`: written, not run.
+   One small program, installed by hand as
    administrator on a real PC, that writes what it finds to a file. It answers
    what the design rests on:
    - Does copying the sign-in and the lock screen work, as plain pixels?

@@ -7,6 +7,7 @@ Throwaway tests that decide how the remote control app gets built. Nothing here 
 | 1. Capture | Does capture work without a prompt, through the lock screen and after a reboot? | Phone, USB once |
 | 2. Touch | How far behind are accessibility touches, compared with a helper that has ADB's rights? | Phone, USB |
 | 3. Speed | How long from a tap on the phone to the changed picture from the PC? | Phone, PC, same Wi-Fi |
+| 4. Windows service | Can a service show and use the sign-in and the lock screen? | Windows PC, an administrator's yes |
 
 ## Before you start
 
@@ -101,3 +102,45 @@ It removes the app, its accessibility entry and the helper.
   ffmpeg, so Windows capture and NVENC have never run.
 - Phone side: compiled against Android's API list, and its network and timing code ran against the PC program.
   Built with Gradle, its capture and touch tests ran on emulated Android 13 and 17. It has never run on a phone.
+
+## 4. Windows service
+
+For [`docs/windows-service.md`](../docs/windows-service.md). It needs what building farhand on Windows needs.
+
+**What it does to the PC.** It puts in a service with all rights that starts with Windows. On the sign-in and
+the lock screen that service takes pictures, shows a red-violet sign, moves the pointer, and presses Space and one
+digit, which it wipes. It never presses Enter, and presses nothing on an administrator's prompt. It takes nothing
+from the network and sends nothing out of the home network. Use it on your own PC, and remove it on the same day.
+
+```powershell
+powershell -ExecutionPolicy Bypass -File phase0\windows-service\trial.ps1 -Install
+```
+
+Save your work, then:
+
+1. Close games and other heavy programs, then wait two minutes: the encoders are tried first.
+2. **Lock** the PC with Win+L and touch nothing for 20 seconds, until the sign says that it is done. Press
+   Ctrl+Alt+Shift+Esc: the sign goes away. Sign in.
+3. **Restart** the PC. At the sign-in touch nothing for a minute, then sign in.
+4. **The plug:** shut every program, wait a minute, then turn the PC off hard: hold its power button, or pull the
+   plug. An unsaved file is lost, and a disk that is being written to can be harmed, so leave this out if you'd
+   rather not. Turn it on and do as in 3.
+5. On a PC with Wi-Fi, do 3 once more without the cable.
+6. If the PC asks for an administrator's yes on a darkened screen, open such a prompt once, wait 5 seconds and say no.
+
+Then take it away. That first gathers what it found into `target\farhand-trial`:
+
+```powershell
+powershell -ExecutionPolicy Bypass -File phase0\windows-service\trial.ps1 -Remove
+```
+
+| In `report.txt` | Means |
+| --- | --- |
+| `picture before: ..., 80% not black` | the screen can be copied there. `NONE` or 0% is a no |
+| `sign above everything: YES` | the person at the PC can see that it is controlled |
+| `mouse: the pointer moved: YES`, `Space: ... pixels changed` | the mouse and the keyboard arrive. The pictures show it best |
+| `digit: ...` | a digit arrived at the PIN. The clock and the cursor change pixels too, so look at the picture |
+| `stop key: arrived` | how it did. "Not pressed" is no answer |
+| `network: the router answers ... 20 s after Windows started` | from when on the PC can be reached |
+
+`encoders.txt` says which encoders a service account can use, `libx264` being the one that matters.

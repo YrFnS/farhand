@@ -143,7 +143,7 @@ in the phone's viewer.
    admin prompts.
    It waited for the capture test, which went through on December 25. Its
    design is in [`docs/windows-service.md`](docs/windows-service.md) and waits
-   for a yes and a trial on a real PC.
+   for its trial on a real PC, in `phase0/windows-service`.
 
 ## Everyday gaps
 
@@ -171,7 +171,7 @@ Decided on December 24, 2026, from issues 45 to 48. Say so if any is wrong.
 - **Back after a crash on Windows: built,** where farhand starts at login, as on
   Linux, and only when it ran for a minute.
 - **A ready-made Windows build: not now.** It was turned down on December 22.
-- **The Windows service: not now.** Its design waits for a yes, as phase 4 says.
+- **The Windows service: not now.** Its design waits for a trial, as phase 4 says.
 
 ## Known gaps
 
