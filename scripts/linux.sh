@@ -270,7 +270,7 @@ check() {
         noted "Encoders and decoders" "$repo/target/release/examples/check_media"
     } | kept "$file"
     say
-    say "Done. Send back this file:"
+    say "Done. If a check failed, open an issue with this file:"
     say "  $file"
 }
 

@@ -16,7 +16,7 @@ powershell -ExecutionPolicy Bypass -File scripts\windows.ps1 -Check
 - It needs Rust, Microsoft's C++ build tools, FFmpeg and LLVM, all from
   `winget`. Open a new terminal after installing them.
 - `-Check` tries the graphics card, the screen and the sound for two minutes.
-  Send back `target\farhand-check-windows.txt`.
+  What it finds is in `target\farhand-check-windows.txt`.
 - Start farhand from the Start menu. When Windows asks about the firewall,
   allow private networks.
 - If your devices can't reach this PC, run the script again. It says whether
@@ -34,7 +34,8 @@ scripts/linux.sh --check
 - `scripts/linux.sh --check-locked` does the same from a locked, dark screen.
   One PC froze that way once, and the file then ends with the step it froze in.
   Save your work first.
-- Made for Arch with Hyprland. Send back `target/farhand-check-linux.txt`.
+- Made for Arch with Hyprland. What the check finds is in
+  `target/farhand-check-linux.txt`.
 - It ends with the lines for Hyprland's settings, and with one for the firewall
   if there is one.
 

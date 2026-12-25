@@ -1,7 +1,7 @@
 # The Windows service: a design
 
-Issue 45. **Nothing here is built.** It waits for the owner's yes and for the
-trial in step 1. What is marked *to try* isn't known yet.
+**Nothing here is built.** It waits for the trial in step 1, whose program is on
+the branch `chore/windows-service-trial`. What is marked *to try* isn't known yet.
 
 ## What it is for
 
@@ -198,7 +198,7 @@ folder can be written by any program of theirs.
 A review of the door and the helper by someone who didn't write them comes
 before step 5.
 
-## For the owner to decide
+## Still to decide
 
 What is in bold is what will be built if nothing else is said. That the PC is to
 be reachable before anyone has signed in was decided on December 25, 2026.

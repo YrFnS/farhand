@@ -306,7 +306,7 @@ function Invoke-Checks {
     $file = Join-Path $repo 'target\farhand-check-windows.txt'
     [IO.File]::WriteAllLines($file, $notes)
     Write-Host ''
-    Write-Host 'Done. Send back this file:' -ForegroundColor Green
+    Write-Host 'Done. If a check failed, open an issue with this file:' -ForegroundColor Green
     Write-Host "  $file"
 }
 

@@ -20,27 +20,27 @@ of the last ones. Late pictures are never encoded, so none queue up.
 
 ## State
 
-As of December 25, 2026. Nothing here has run on a real phone. On one Hyprland
-PC and one Windows 11 PC, both with an NVIDIA card, the screen and media checks
-ran, not the app itself. "Sway" is a headless desktop with the same
+As of December 25, 2026. The app has run between one Windows 11 PC with an
+NVIDIA card and one Android 13 phone. On one Hyprland PC, with an NVIDIA card
+too, only the screen and media checks ran, not the app itself. "Sway" is a headless desktop with the same
 protocols as Hyprland, "JVM" is the phone's Kotlin on a PC, and "emulator" is
 Android 13 on a PC, without a graphics card or a video chip.
 
 | Part | Linux | Windows | Android |
 | --- | --- | --- | --- |
-| Pairing, sessions, rights | runs | stand-in (Wine) | stand-in (emulator) |
-| Screen capture | runs (Hyprland) | runs | stand-in (emulator) |
-| Capture kept on the graphics card | runs, on NVIDIA | runs, on NVIDIA | compiles |
+| Pairing, sessions, rights | runs | runs | runs |
+| Screen capture | runs (Hyprland) | runs | runs |
+| Capture kept on the graphics card | runs, on NVIDIA | runs, on NVIDIA | runs |
 | Encoding and decoding on the processor | runs | encoding runs, decoding stand-in (Wine) | none |
-| Encoding on the graphics card | compiles | runs, on NVIDIA | compiles |
-| Decoding on the graphics card | runs, on NVIDIA | runs, on NVIDIA | compiles |
-| Mouse and keyboard | stand-in (Sway) | stand-in (Wine) | stand-in (emulator) |
-| Touch | as the mouse | compiles | stand-in (emulator) |
+| Encoding on the graphics card | compiles | runs, on NVIDIA | runs |
+| Decoding on the graphics card | runs, on NVIDIA | runs, on NVIDIA | runs |
+| Mouse and keyboard | stand-in (Sway) | mouse runs, keyboard stand-in (Wine) | stand-in (emulator) |
+| Touch | as the mouse | compiles | runs |
 | Clipboard | stand-in (Sway) | stand-in (Wine) | stand-in (emulator) |
-| Files | runs | stand-in (Wine) | stand-in (emulator) |
+| Files | runs | runs | runs |
 | A screen in the viewer's shape | stand-in (played Hyprland) | none | none |
 | Sound | runs | capture runs, playing compiles | stand-in (emulator), never listened to |
-| App windows, viewer | stand-in (Sway) | stand-in (Wine) | stand-in (emulator) |
+| App windows, viewer | stand-in (Sway) | runs | runs |
 | Sign and stop while controlled | stand-in (Sway) | stand-in (Wine) | stand-in (emulator) |
 | Start by itself | compiles | stand-in (Wine) | compiles |
 | Own relay | runs | compiles | compiles |
@@ -49,6 +49,10 @@ Android 13 on a PC, without a graphics card or a video chip.
 | Install script | runs, on Ubuntu | unbuilt | stand-in |
 | Sleep and restart from a viewer | stand-in (a played systemctl) | compiles | none |
 | Back after a crash | compiles | stand-in (Wine) | none |
+
+Between that phone and that PC, over Wi-Fi: 150 MB, a folder and a file with an
+Arabic name went from the PC to the phone with its screen off, and every
+checksum was right. Two pictures came the other way.
 
 Gradle builds the Android app on Linux, and lint finds no
 errors. On an emulated Android 13 farhand paired by its QR code and showed its
@@ -139,14 +143,13 @@ in the phone's viewer.
    **Built.**
 4. Anywhere, any time. **Built:** own relay, start at login, wake on LAN.
    **Not built:** the Windows service for the sign-in, the lock screen and
-   admin prompts.
-   It waited for the capture test, which went through on December 25. Its
-   design is in [`docs/windows-service.md`](docs/windows-service.md) and waits
-   for a yes and a trial on a real PC.
+   admin prompts. Its design is in
+   [`docs/windows-service.md`](docs/windows-service.md) and waits for a trial on
+   a real PC.
 
 ## Everyday gaps
 
-Decided on December 24, 2026, from issues 45 to 48. Say so if any is wrong.
+What daily use asked for, and how each was settled.
 
 - **Files from the other device: built.** The viewer has "Get files". The other
   device then opens its own window to pick files in. Whoever sits at either end
@@ -169,7 +172,7 @@ Decided on December 24, 2026, from issues 45 to 48. Say so if any is wrong.
   and restart want a second press.
 - **Back after a crash on Windows: built,** where farhand starts at login, as on
   Linux, and only when it ran for a minute.
-- **A device behind a second router at home: built.** Added on December 25. A
+- **A device behind a second router at home: built.** A
   phone whose Wi-Fi hangs on a router of its own can call the PC, but not the
   other way round. It now knocks at its paired devices every 20 seconds, and
   they call back where the knock came from. Where no router is in between it
@@ -178,19 +181,18 @@ Decided on December 24, 2026, from issues 45 to 48. Say so if any is wrong.
   routers paired and controlled each other. After a minute without a session, the
   phone charging with its screen off, the PC still reached it.
 - **Running as administrator on Windows: built, as a setting that is off.**
-  Added on December 25, for games that run as administrator. farhand starts
+  For games that run as administrator. farhand starts
   itself again with those rights, after Windows has asked. The price: whoever
   controls the PC can change all of Windows, and so can a bad program of the
   same account that gets at farhand's files or its memory. The service in
   `docs/windows-service.md` is the safer way, and a much larger job. A device
   that controls the PC can't turn the setting on.
   With it on, a phone controlled a game that runs as administrator.
-- **Sharp when zoomed in on the phone: built.** Added on December 25, and seen
-  to be sharp on a phone that looked at a 1440p PC. The phone asks for a picture of its own screen's size, which is
-  quicker. Zoomed in, that one was stretched. Now it asks for all of the other
-  screen as long as it is zoomed in, if its hardware decodes that size.
-- **A ready-made Windows build: not now.** It was turned down on December 22.
-- **The Windows service: not now.** Its design waits for a yes, as phase 4 says.
+- **Sharp when zoomed in on the phone: built,** and seen to be sharp on
+  a phone that looked at a 1440p PC. The phone asks for a picture of its own
+  screen's size, which is quicker. Zoomed in it asks for all of the other screen,
+  if its hardware decodes that size.
+- **A ready-made Windows build: not now.** Each PC builds its own.
 
 ## Known gaps
 
@@ -246,8 +248,6 @@ Decided on December 24, 2026, from issues 45 to 48. Say so if any is wrong.
 - English only.
 
 ## Decided by default
-
-Say so if any of these is wrong.
 
 - A newly paired device gets every right, unattended access included. It is
   one setting, and one switch for each device.
