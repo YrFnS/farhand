@@ -11,7 +11,8 @@ Raise `version` in `Cargo.toml`, and `versionCode` and `versionName` in
    from `target/ffmpeg-build` too.
 2. **The licences.** `python scripts/notices.py THIRD-PARTY.txt` with a
    `Title=file` for FFmpeg, x264, Opus, NVIDIA's headers and Skia.
-3. **farhand.exe.** With `FFMPEG_DIR` on that small FFmpeg:
+3. **farhand.exe.** With `FFMPEG_DIR` on that small FFmpeg, and `RUSTFLAGS` on
+   `--remap-path-prefix=C:\Users\<you>=home`, or your name is in the program:
    `cargo build --release --locked -p farhand-desktop`.
 4. **The installer.** Put `farhand.exe`, the FFmpeg DLLs, Microsoft's
    `vcruntime140.dll`, `LICENSE`, `NOTICE` and `THIRD-PARTY.txt` into one empty

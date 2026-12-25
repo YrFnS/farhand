@@ -135,6 +135,8 @@ abstract class BuildRust @Inject constructor(private val exec: ExecOperations) :
                     "-Clink-arg=$clangTarget",
                     // Phones with 16 KB pages load nothing that is packed tighter.
                     "-Clink-arg=-Wl,-z,max-page-size=16384",
+                    // Rust keeps the paths of its sources, and they name whoever built it.
+                    "--remap-path-prefix=${home.get()}=home",
                 ).joinToString("\u001f"),
             )
             val command = mutableListOf(
