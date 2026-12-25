@@ -352,7 +352,7 @@ impl Clipboard for FakeClipboard {
     fn watch(&self, on_change: OnClipboard) -> Result<()> {
         let left = self
             .fails
-            .fetch_update(Ordering::Relaxed, Ordering::Relaxed, |left| {
+            .try_update(Ordering::Relaxed, Ordering::Relaxed, |left| {
                 left.checked_sub(1)
             });
         if left.is_ok() {
