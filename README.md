@@ -18,8 +18,10 @@ farhand is young. You build it yourself: there is no ready-made download.
 
 ## What it needs
 
-- **Phone**: Android 13 or newer, and a USB cable once for the setup.
-- **Windows**: Windows 11, with Rust, FFmpeg and Microsoft's C++ build tools.
+- **Phone**: Android 13 or newer, and a USB cable for the setup. After each
+  restart of the phone the cable starts the quicker helper again.
+- **Windows**: 10 (21H2) or 11, with Rust, LLVM, FFmpeg and Microsoft's C++
+  build tools. Only 11 has been tried.
 - **Linux**: Arch with Hyprland.
 
 [`docs/install.md`](docs/install.md) has one command for each device.
