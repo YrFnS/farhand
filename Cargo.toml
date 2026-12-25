@@ -10,8 +10,6 @@ members = [
     "crates/proto",
     "crates/windows",
 ]
-# Throwaway tests with their own lock file.
-exclude = ["phase0"]
 
 [workspace.package]
 version = "0.1.0"

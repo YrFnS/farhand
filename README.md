@@ -12,4 +12,3 @@ phones. It has not run on a real phone, a real Windows PC or Hyprland yet.
 - [`AGENTS.md`](AGENTS.md): the rules for working on it
 - [`docs/relay.md`](docs/relay.md): reach your devices away from home
 - [`docs/wake.md`](docs/wake.md): wake a sleeping PC
-- [`phase0/`](phase0/README.md): small tests that tell what your phone allows

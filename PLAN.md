@@ -9,7 +9,6 @@ What farhand does, how it is built and how far each part is.
 proto <- platform <- core <- desktop, android
             ^------- media, linux, windows <- desktop
 android/   the Kotlin app, over crates/android
-phase0/    throwaway tests for real devices
 ```
 
 A session has one QUIC connection with a stream for each job, sent in this
@@ -51,10 +50,10 @@ Android 13 on a PC, without a graphics card or a video chip.
 | Sleep and restart from a viewer | stand-in (a played systemctl) | compiles | none |
 | Back after a crash | compiles | stand-in (Wine) | none |
 
-Gradle builds the Android app and the phase 0 app on Linux, and lint finds no
+Gradle builds the Android app on Linux, and lint finds no
 errors. On an emulated Android 13 farhand paired by its QR code and showed its
 screen with the helper and without. On an emulated Android 17, which had no
-network, it started and took its setup, and phase 0 captured and touched.
+network, it started and took its setup.
 
 Two emulated phones and the PC app on Sway found each other on a network of
 their own. A phone controlled the PC, and one phone the other: pairing by code,
@@ -95,10 +94,10 @@ What each test decides. Both ways stay in the code until it has run.
 
 | Test | If it works | If not |
 | --- | --- | --- |
-| `phase0` 1: capture with the ADB setup, no prompt | the app shares its screen by itself | each session needs a yes on the phone |
-| `phase0` 1: capture goes on when locked | the app's own capture is enough | the helper captures |
-| `phase0` 1: capture after a restart | the phone can be reached unattended | the owner taps a notification first |
-| `phase0` 2: accessibility against helper | whichever is quicker is the default | the other one |
+| The phone after its setup, without the helper | it shares its screen with no question | each session needs a yes on the phone |
+| The same, while the phone is locked | the app's own capture is enough | the helper captures |
+| The same, after a restart of the phone | the phone can be reached unattended | the owner taps a notification first |
+| Touch with the helper and without | whichever is quicker is the default | the other one |
 | `scripts/linux.sh --check` | pictures stay on the graphics card | main memory, about 3 ms slower |
 | `scripts/windows.ps1 -Check` on a PC that does nothing else | its checks went through on a busy one, so Desktop Duplication into NVENC stays; at 1440p it reaches 60 a second | find out which step is slow, from its file |
 | Look at a Hyprland laptop that went dark | it comes on, and stays on while it is looked at | ask Hyprland itself, over its socket |
@@ -134,7 +133,6 @@ in the phone's viewer.
 
 ## Phases
 
-0. Prove it: tests on real devices, in `phase0/`. **Written, not run.**
 1. PC from phone. **Built.**
 2. Phone from PC. **Built.**
 3. Every direction, sound, pictures in the clipboard, folders and resume.
