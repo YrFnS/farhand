@@ -230,6 +230,7 @@ pub fn let_go() {
     // Out of its place first: what is dropped may still ask for the app.
     let app = APP.take();
     drop(app);
+    crate::viewer::close_decoders();
 }
 
 pub fn quit() {

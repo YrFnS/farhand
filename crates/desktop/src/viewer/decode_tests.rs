@@ -60,3 +60,27 @@ fn a_new_stream_leaves_the_old_one_behind() {
     queue.params(PARAMS);
     assert_eq!(queue.items, [Item::Params(PARAMS)]);
 }
+
+/// Takes a moment to go, as a graphics card's decoder does.
+struct SlowToGo(Arc<std::sync::atomic::AtomicBool>);
+
+impl Drop for SlowToGo {
+    fn drop(&mut self) {
+        thread::sleep(std::time::Duration::from_millis(200));
+        self.0.store(true, Ordering::Release);
+    }
+}
+
+impl Sink for SlowToGo {
+    fn frame(&self, _: Frame, _: u64) {}
+    fn need_key(&self) {}
+    fn failed(&self, _: String) {}
+}
+
+#[test]
+fn nothing_of_a_decoder_is_left_after_closing_all() {
+    let gone = Arc::new(false.into());
+    drop(Feed::start(SlowToGo(Arc::clone(&gone))));
+    close_all();
+    assert!(gone.load(Ordering::Acquire));
+}

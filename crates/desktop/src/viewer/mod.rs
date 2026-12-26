@@ -17,5 +17,6 @@ mod soft;
 mod twins;
 mod window;
 
+pub use decode::close_all as close_decoders;
 pub use screen::{Quality, Wants};
 pub use window::{Viewers, make_window};

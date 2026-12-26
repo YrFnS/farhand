@@ -4,7 +4,7 @@
 use std::collections::VecDeque;
 use std::sync::atomic::{AtomicU32, Ordering};
 use std::sync::{Arc, Condvar, Mutex, MutexGuard, PoisonError};
-use std::thread;
+use std::thread::{self, JoinHandle};
 use std::time::Instant;
 
 use farhand_platform::{Decoder, Frame};
@@ -75,6 +75,13 @@ impl Shared {
     fn queue(&self) -> MutexGuard<'_, Queue> {
         self.queue.lock().unwrap_or_else(PoisonError::into_inner)
     }
+
+    fn stop(&self) {
+        self.over.store(true, Ordering::Release);
+        // Under the lock, so that it isn't missed between check and wait.
+        drop(self.queue());
+        self.wake.notify_one();
+    }
 }
 
 /// What the decoder's thread tells the session.
@@ -85,7 +92,22 @@ pub trait Sink: Send + 'static {
     fn failed(&self, why: String);
 }
 
-/// Stops the thread when it is dropped.
+/// Threads that may still have a decoder.
+static THREADS: Mutex<Vec<(Arc<Shared>, JoinHandle<()>)>> = Mutex::new(Vec::new());
+
+/// Waits until every decoder is closed. Call it before the process ends:
+/// NVIDIA's library locks up when that happens while it closes one.
+pub fn close_all() {
+    let threads = std::mem::take(&mut *THREADS.lock().unwrap_or_else(PoisonError::into_inner));
+    for (shared, thread) in threads {
+        shared.stop();
+        // A panic there has already been printed.
+        let _ = thread.join();
+    }
+}
+
+/// Stops the thread when it is dropped, and doesn't wait for it: the windows
+/// would stand still meanwhile.
 pub struct Feed(Arc<Shared>);
 
 impl Feed {
@@ -105,7 +127,11 @@ impl Feed {
             });
         // Without the thread nothing is shown and the queue stays at its
         // limit. The system is out of memory then, and says so elsewhere.
-        drop(started);
+        if let Ok(thread) = started {
+            let mut threads = THREADS.lock().unwrap_or_else(PoisonError::into_inner);
+            threads.retain(|(_, thread)| !thread.is_finished());
+            threads.push((Arc::clone(&shared), thread));
+        }
         Self(shared)
     }
 
@@ -128,10 +154,7 @@ impl Feed {
 
 impl Drop for Feed {
     fn drop(&mut self) {
-        self.0.over.store(true, Ordering::Release);
-        // Under the lock, so that it isn't missed between check and wait.
-        drop(self.0.queue());
-        self.0.wake.notify_one();
+        self.0.stop();
     }
 }
 
