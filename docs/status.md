@@ -56,14 +56,15 @@ without a graphics card.
 ## Known gaps
 
 - Over a Linux PC the viewer's pointer is always an arrow: `wlr-screencopy`
-  leaves it out and doesn't say what it looks like. The newer
-  `ext-image-copy-capture` can; whether Hyprland's does is not known yet.
-- Only Hyprland is asked for such a screen. Windows needs a display driver for
-  one, and Sway can't give it a name.
+  leaves it out and doesn't say what it looks like. By its source, Hyprland
+  0.57 gives a picture of it over `ext-image-copy-capture`, but not its name,
+  so the picture would have to travel. Nothing of that is built.
 - The FFmpeg in the Windows installer has the encoders of NVIDIA, AMD and Intel
   cards. Only NVIDIA's has run on a real card.
 - Once a key kept repeating on the Windows PC around the time a phone was
-  connected, until a restart. Whether farhand did it is not known.
+  connected, until a restart. Nothing in farhand was found that does this:
+  Windows doesn't repeat a key that a program presses, and the presses that
+  repeat one come from the viewer and end with its session.
 - On NVIDIA cards under Linux pictures go through main memory: FFmpeg has no
   direct way from the desktop to the card.
 - The phone's helper ends at each restart, and `scripts/android.sh helper`
@@ -73,10 +74,9 @@ without a graphics card.
   picture for up to 10 seconds: a bug in noq-proto 1.7.0, shortened here.
 - On NVIDIA and AMD cards a still screen on a slow line takes longer to get
   sharp than from other encoders: a higher bitrate costs a key frame there. At
-  1440p and 1 Mbit/s text stays unreadable from an NVIDIA card. From 3 Mbit/s
-  on it gets readable.
-- Thin coloured edges on small text, as from Windows' ClearType, stay a little
-  blurred: phones' decoders take colours at half the size only.
+  1440p and 1 Mbit/s text stayed unreadable from an NVIDIA card. Most
+  likely farhand gave up while the encoder still made up for its first
+  picture. It now waits for that, but no such card has shown it yet.
 - A farhand that is to run as administrator asks at each start, also at login.
   Until someone at the PC says yes it runs without those rights, and while the
   question is open devices get no picture.
@@ -94,7 +94,9 @@ without a graphics card.
   is fixed, and 23 runs in a row went through elsewhere, 8 of them on a busy
   PC.
 - HDR screens on Windows are shown with ordinary brightness.
-- `spake2`, which pairing uses, has had no public audit.
+- `spake2`, which pairing uses, has had no public audit, and no other library
+  for it in Rust was found that has. What limits the harm: a code works once,
+  for two minutes unless the settings say more and for three tries, and only while someone has it open.
 - On Windows, finding nearby devices and the notice that a relay is out of
   reach are untested: Wine can't list network adapters.
 - English only.
@@ -108,6 +110,11 @@ without a graphics card.
   through "Send files". Both rights are needed, for the clipboard and for
   files. They lie in farhand's own folder until two newer copies or its next
   start.
+- Files dropped on farhand's window are sent on Windows only. The library that
+  draws the windows doesn't hear of a drop under Wayland, and the window
+  doesn't offer it there.
+- Thin coloured edges on small text, as from Windows' ClearType, stay a little
+  blurred. Phones' decoders take colours at half the size only.
 - What is copied on a phone goes as text or a picture and never as a file:
   Android's apps share files through their own menu, which has farhand in it.
 - Programs and scripts that arrive aren't opened from farhand. Their folder is.
@@ -129,4 +136,6 @@ without a graphics card.
   until that is turned off. On Windows no program can hold that back: it is set
   in Windows' own power settings.
 - A screen in the phone's shape is off until it is picked under "Screens". All
-  workspaces go to it, and each real screen shows an empty one meanwhile.
+  workspaces go to it, and each real screen shows an empty one meanwhile. Only
+  Hyprland is asked for one. Windows lets only a signed display driver add a
+  screen, which farhand has none of, and Sway doesn't let a program name it.
