@@ -9,8 +9,9 @@
 #
 # The service has all rights on this PC. It takes nothing from the network, and
 # asks only the router for its card's address. On the sign-in and the lock screen
-# it takes pictures, shows a sign, moves the pointer, and presses Space and one
-# digit, which it wipes. It never presses Enter. The pictures stay on this PC.
+# it takes pictures, shows a sign, moves the pointer, clicks once on an empty
+# spot, and presses Space and one digit, which it wipes. It never presses Enter.
+# The pictures stay on this PC.
 param(
     [switch]$Install,
     [switch]$Report,
@@ -68,7 +69,18 @@ if ($Elevated) {
             New-Item -ItemType Directory -Path $place | Out-Null
             Copy-Item -Path (Join-Path $From '*') -Destination $place
             $line = '"' + (Join-Path $place "$name.exe") + '" service'
-            New-Service -Name $name -BinaryPathName $line -StartupType Automatic -DisplayName 'farhand trial' -Description 'Throwaway test of farhand on the sign-in and the lock screen. trial.ps1 -Remove takes it away.' | Out-Null
+            # An older one goes for good only once nobody holds it any more.
+            foreach ($try in 1..10) {
+                try {
+                    New-Service -Name $name -BinaryPathName $line -StartupType Automatic -DisplayName 'farhand trial' -Description 'Throwaway test of farhand on the sign-in and the lock screen. trial.ps1 -Remove takes it away.' | Out-Null
+                    break
+                } catch {
+                    if ($try -eq 10) { throw }
+                    [GC]::Collect()
+                    [GC]::WaitForPendingFinalizers()
+                    Start-Sleep -Seconds 1
+                }
+            }
             Start-Service -Name $name
         }
         exit 0
@@ -119,9 +131,48 @@ function Save-Report {
     New-Item -ItemType Directory -Path $result -Force | Out-Null
     Get-ChildItem -LiteralPath $place | Where-Object { $_.Extension -in '.txt', '.bmp' } |
         Copy-Item -Destination $result -Force
-    Write-Host 'What it found is here:' -ForegroundColor Green
-    Write-Host "  $result"
-    Write-Host 'report.txt and encoders.txt hold no names. The pictures show your sign-in screen.'
+    $file = Join-Path $result 'farhand-trial.txt'
+    # Taking the trial away must not hang on this.
+    $about = try { @(Get-About) } catch { "About this PC: $_" }
+    [IO.File]::WriteAllLines($file, [string[]]@($about; Get-Found 'report.txt'; Get-Found 'encoders.txt'))
+    Write-Host 'Send back this file. It holds no names:' -ForegroundColor Green
+    Write-Host "  $file"
+    Write-Host 'Look at the pictures beside it and keep them: they show your sign-in screen.'
+}
+
+function Get-Found([string]$Name) {
+    ''
+    "== $Name"
+    Get-Content -LiteralPath (Join-Path $result $Name) -Encoding UTF8 -ErrorAction SilentlyContinue
+}
+
+# What the answers may hang on.
+function Get-About {
+    $windows = Get-CimInstance Win32_OperatingSystem
+    "farhand trial on $($windows.Caption) $($windows.Version)"
+    foreach ($card in Get-CimInstance Win32_VideoController) {
+        "$($card.Name), driver $($card.DriverVersion), $($card.CurrentHorizontalResolution)x$($card.CurrentVerticalResolution)"
+    }
+    $rules = Get-ItemProperty -Path 'HKLM:\SOFTWARE\Microsoft\Windows\CurrentVersion\Policies\System' -ErrorAction SilentlyContinue
+    foreach ($rule in 'EnableLUA', 'ConsentPromptBehaviorAdmin', 'PromptOnSecureDesktop', 'SoftwareSASGeneration') {
+        "$rule`: $($rules.$rule)"
+    }
+}
+
+# Waits for the encoders, and sees to it that the helper is there: without it the
+# steps that follow would find nothing.
+function Wait-Ready {
+    Write-Host 'Trying the encoders, which takes some minutes. Leave the PC alone meanwhile.'
+    $file = Join-Path $place 'report.txt'
+    $until = (Get-Date).AddMinutes(11)
+    do {
+        Start-Sleep -Seconds 2
+        $said = "$(Get-Content -LiteralPath $file -Raw -Encoding UTF8 -ErrorAction SilentlyContinue)"
+    } until ($said -match 'encoders: (done|ended|their check)' -or (Get-Date) -gt $until)
+    if ($said -notmatch 'helper: runs in session') {
+        Save-Report
+        Stop-Here 'Its helper didn''t start, so the lock screen would show nothing. Run -Remove and send back the file above.'
+    }
 }
 
 if ($Install) {
@@ -130,7 +181,15 @@ if ($Install) {
     if (Test-Path -LiteralPath (Join-Path $place 'report.txt')) { Save-Report }
     if ((Invoke-Elevated "-Install -From `"$ready`"") -ne 0) { Stop-Here 'The trial isn''t installed. Its other window said why.' }
     Write-Host ''
-    Write-Host 'The trial runs. phase0\README.md says what to do now.' -ForegroundColor Green
+    Wait-Ready
+    Write-Host 'The trial is ready. Save your work, then:' -ForegroundColor Green
+    Write-Host '  1. Press Win+L and touch nothing until the red-violet sign says that it is done.'
+    Write-Host '     Press Ctrl+Alt+Shift+Esc, which takes the sign away. Sign in.'
+    Write-Host '  2. Restart the PC. At the sign-in do the same.'
+    Write-Host '  3. Open something as administrator, wait 5 seconds, say no.'
+    Write-Host '  4. Run this script with -Remove.'
+    Write-Host 'No sign within half a minute? That is an answer too: just sign in.'
+    Write-Host 'phase0\README.md has two more that you can leave out.'
 } elseif ($Report) {
     Save-Report
 } elseif ($Remove) {
