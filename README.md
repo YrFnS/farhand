@@ -1,8 +1,12 @@
 # farhand
 
-Control any of your own devices from any other: Android phones, Windows PCs
-and Linux PCs running Hyprland. Screen, touch, mouse, keyboard, clipboard,
-files and sound. No account, no ads, no server.
+Control your phone from your PC, your PC from your phone, or one PC from
+another. For Android, Windows and Linux with Hyprland. Direct and encrypted,
+with no account, no ads and no server.
+
+![The list of paired devices in farhand on Windows, each with a button to connect and to send files](docs/images/devices.png)
+
+[Download](#download) · [What it does](#what-it-does) · [Start](#start) · [How far it is](#how-far-it-is) · [Safety](#safety)
 
 ## Download
 
@@ -17,6 +21,46 @@ files and sound. No account, no ads, no server.
 Windows warns about the installer, because it isn't signed with a paid
 certificate: **More info**, then **Run anyway**. Android asks whether your
 browser may install apps.
+
+## What it does
+
+Not all of this has run on real devices yet: see [how far it is](#how-far-it-is).
+
+**Control**
+
+- See and control a device from any other, in every direction, phones included.
+- From a phone: tap, use it as a trackpad, or pass every finger through. Pinch
+  to zoom.
+- From a PC: send shortcuts such as Alt+Tab over too, and lock the mouse for
+  games.
+- A PC with several screens: pick which one to see, and change it at any time.
+  One shows at a time.
+- On Hyprland, a PC can make a screen in your phone's shape.
+- Choose the size, the pictures a second and the data rate, and see the speed
+  and the delay.
+
+**Share**
+
+- One clipboard for both devices, and the other device's sound.
+- Send files and folders, or fetch files from the other device. On Android also
+  from the share menu.
+
+**Reach**
+
+- Wake a PC that sleeps, and lock it, put it to sleep or restart it from afar.
+- Away from home through [a relay of your own](docs/relay.md).
+
+**Stay in charge**
+
+- Each device has its own rights: see, control, clipboard, files, and whether it
+  may connect without asking.
+- The controlled device always shows it. A stop key ends every session on a PC.
+
+| What a device may do | Files on their way |
+| --- | --- |
+| ![The rights of a paired phone, each with a switch](docs/images/rights.png) | ![A file arriving and one that has arrived](docs/images/transfers.png) |
+
+The pictures show made-up devices.
 
 ## Start
 
