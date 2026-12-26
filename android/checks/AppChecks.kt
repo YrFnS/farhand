@@ -1,7 +1,10 @@
 package com.yrfns.farhand.checks.viewer
 
+import com.yrfns.farhand.files.Entry
+import com.yrfns.farhand.files.TooLarge
 import com.yrfns.farhand.files.freeName
 import com.yrfns.farhand.files.moving
+import com.yrfns.farhand.files.plan
 import com.yrfns.farhand.files.publicFolder
 import com.yrfns.farhand.files.safeName
 import com.yrfns.farhand.lock.LockPolicy
@@ -57,6 +60,29 @@ fun main() {
         same("a (2).txt", freeName("a.txt") { it == "a.txt" })
         same("a (3)", freeName("a") { it in setOf("a", "a (2)") })
         same(".bashrc (2)", freeName(".bashrc") { it == ".bashrc" })
+    }
+    check("files: a folder comes with all below it, and nothing leads out of it") {
+        val folders = mapOf(
+            "top" to listOf(
+                Entry("1", "a.txt", false, 5),
+                Entry("2", "A.txt", false, null),
+                Entry("sub", "../../data", true, null),
+                Entry("empty", "empty", true, null),
+            ),
+            "sub" to listOf(Entry("3", "..", false, 1), Entry("4", "b/c", false, 1)),
+            "empty" to emptyList(),
+        )
+        val files = plan("My: folder", "top", folders::getValue)
+        same("My_ folder/a.txt 5, My_ folder/A (2).txt null, My_ folder/.._.._data/file 1, My_ folder/.._.._data/b_c 1",
+            files.joinToString { "${it.path} ${it.size}" })
+        same("1234", files.joinToString("") { it.id })
+        // A folder that says it holds itself.
+        val endless = try {
+            plan("x", "x") { listOf(Entry("x", "x", true, null)) }
+        } catch (_: TooLarge) {
+            null
+        }
+        same(null, endless)
     }
     check("files: whatever goes wrong in a move is undone and becomes one kind of error") {
         for (wrong in listOf(IOException("full"), IllegalStateException("no unique name"), SecurityException())) {

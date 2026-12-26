@@ -34,6 +34,7 @@ internal external fun nodeSessions(node: Long): Array<SessionStatus>
 internal external fun nodeEnd(node: Long, session: Long)
 internal external fun nodeStopAll(node: Long)
 internal external fun nodeSendFiles(node: Long, device: String, paths: Array<String>): LongArray
+internal external fun nodeSendAgain(node: Long, transfer: Long): Long
 internal external fun nodeCancelTransfer(node: Long, transfer: Long)
 internal external fun nodeSendClipboard(node: Long, device: String, content: ClipboardContent)
 internal external fun nodeConnect(node: Long, device: String, events: ViewerEvents): Long

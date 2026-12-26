@@ -32,6 +32,7 @@ import kotlin.concurrent.thread
 class SendActivity : FarhandActivity() {
     private var files: List<Uri> = emptyList()
     private var text: String? = null
+    private var folder: Uri? = null
     private var copying: CancellationSignal? = null
     private var picked = false
 
@@ -41,6 +42,8 @@ class SendActivity : FarhandActivity() {
      */
     private val device
         get() = intent.takeIf { componentName.className == SendActivity::class.java.name }?.getStringExtra(DEVICE)
+
+    private val wantsFolder get() = intent.getBooleanExtra(FOLDER, false)
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -90,14 +93,16 @@ class SendActivity : FarhandActivity() {
         }
     }
 
-    private fun what() = if (text != null) getString(R.string.shared_text) else {
-        resources.getQuantityString(R.plurals.files_to_send, files.size, files.size)
+    private fun what() = when {
+        text != null -> getString(R.string.shared_text)
+        folder != null -> getString(R.string.reading_folder)
+        else -> resources.getQuantityString(R.plurals.files_to_send, files.size, files.size)
     }
 
     private fun pick() {
         if (picked) return
         picked = true
-        val intent = Intent(Intent.ACTION_OPEN_DOCUMENT)
+        val intent = if (wantsFolder) Intent(Intent.ACTION_OPEN_DOCUMENT_TREE) else Intent(Intent.ACTION_OPEN_DOCUMENT)
             .addCategory(Intent.CATEGORY_OPENABLE)
             .setType("*/*")
             .putExtra(Intent.EXTRA_ALLOW_MULTIPLE, true)
@@ -112,6 +117,7 @@ class SendActivity : FarhandActivity() {
     override fun onActivityResult(requestCode: Int, resultCode: Int, data: Intent?) {
         val to = device
         if (requestCode != PICK || to == null) return
+        if (wantsFolder) folder = data?.data
         val clip = data?.clipData
         files = if (clip != null) (0 until clip.itemCount).mapNotNull { clip.getItemAt(it).uri } else listOfNotNull(data?.data)
         if (resultCode != Activity.RESULT_OK || files.isEmpty()) finish() else send(to)
@@ -132,15 +138,18 @@ class SendActivity : FarhandActivity() {
         }
         val sources = files
         val note = text
+        val tree = folder
         thread(name = "copying") {
             try {
-                val copies = app.transfers.outbox.copy(sources, note, cancel) { now ->
+                val show = { now: Outbox.Progress ->
                     runOnUiThread {
                         line.text = if (now.count > 1) getString(R.string.copying_of, now.name, now.index + 1, now.count) else now.name
                         bar.isIndeterminate = now.size == null
                         now.size?.takeIf { it > 0 }?.let { bar.progress = (now.done * 1_000 / it).toInt() }
                     }
                 }
+                val outbox = app.transfers.outbox
+                val copies = if (tree != null) listOf(outbox.copyFolder(tree, cancel, show)) else outbox.copy(sources, note, cancel, show)
                 runOnUiThread { copied(to, copies) }
             } catch (_: OperationCanceledException) {
                 // The owner left, and the copies are gone.
@@ -151,12 +160,12 @@ class SendActivity : FarhandActivity() {
     }
 
     private fun copied(to: String, copies: List<java.io.File>) {
-        if (isDestroyed) return copies.forEach { it.delete() }
+        if (isDestroyed) return copies.forEach { it.deleteRecursively() }
         if (app.transfers.send(to, copies)) {
             startActivity(Intent(this, TransfersActivity::class.java))
             finish()
         } else {
-            copies.forEach { it.delete() }
+            copies.forEach { it.deleteRecursively() }
             failed(getString(R.string.send_refused))
         }
     }
@@ -173,6 +182,7 @@ class SendActivity : FarhandActivity() {
     companion object {
         private const val PICK = 1
         private const val DEVICE = "device"
+        private const val FOLDER = "folder"
         private var picking = 0
 
         /** One of these that the owner's own screens or another device opened is there now. */
@@ -181,5 +191,8 @@ class SendActivity : FarhandActivity() {
         /** Lets the owner pick files for a device. */
         fun intent(context: Context, device: String): Intent =
             Intent(context, SendActivity::class.java).putExtra(DEVICE, device)
+
+        /** The same for one folder with all that is in it. */
+        fun folderIntent(context: Context, device: String): Intent = intent(context, device).putExtra(FOLDER, true)
     }
 }

@@ -90,6 +90,7 @@
     <string name="wake">Wake</string>
     <string name="waking">%1$s was asked to wake up. It can take a minute.</string>
     <string name="send_files">Send files</string>
+    <string name="send_folder">Send a folder</string>
     <string name="may_do_here">What %1$s may do on this phone</string>
     <string name="right_view">See the screen</string>
     <string name="right_view_why">And hear what plays.</string>
@@ -123,8 +124,8 @@
     <string name="pair_show_help">This phone shows a code that works once and for a short time.</string>
     <string name="pair_show">Show a code</string>
     <string name="pair_type_title">Type a code</string>
-    <string name="pair_type_help">Tap the device that shows the code. It must be on the same network.</string>
-    <string name="pair_type_none">Devices that wait for pairing on the same network appear here.</string>
+    <string name="pair_type_help">Tap the device that shows the code. It must be on the same network. One behind another router isn\'t seen here: use the picture instead, and scan it with the phone behind the inner router.</string>
+    <string name="pair_type_none">Devices that wait for pairing on the same network appear here. One behind another router doesn\'t: use the picture instead, and scan it with the phone behind the inner router.</string>
     <string name="pair_offer_help">Scan this with the other device. Whoever has the code can pair with this phone, so show it to nobody else.</string>
     <string name="pair_qr">Pairing code as a picture, to scan with the other device</string>
     <string name="pair_or_type">Or type this on the other device:</string>
@@ -148,6 +149,9 @@
     <string name="copying_of">%1$s (%2$d of %3$d)</string>
     <string name="copy_failed">%1$s couldn\'t be read. Open it on this phone first, then send it again.</string>
     <string name="copy_no_space">There isn\'t enough free space to prepare %1$s.</string>
+    <string name="reading_folder">Reading the folder</string>
+    <string name="folder_empty">There are no files in %1$s.</string>
+    <string name="folder_too_large">%1$s holds too many files, or folders too deep inside each other. Send it in parts.</string>
     <string name="copy_no_folder">This phone\'s storage couldn\'t be written to.</string>
     <string name="copy_not_shared">farhand can only send what another app shares or what you pick.</string>
     <string name="send_refused">The files couldn\'t be sent. Check that the device is still paired.</string>

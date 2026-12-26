@@ -33,6 +33,8 @@ class TransferBook(private val context: Context, private val holder: NodeHolder,
     private val disk = Executors.newSingleThreadExecutor { Thread(it, "files") }
     private val items = LinkedHashMap<Long, Item>()
     private val watchers = LinkedHashSet<() -> Unit>()
+    /** Our copy of a folder, for each of its files that the core hasn't spoken of yet. */
+    private val folders = HashMap<Long, File>()
     /** Received since the owner last looked at the list, for one notification about all. */
     private var unseen = 0
 
@@ -62,6 +64,13 @@ class TransferBook(private val context: Context, private val holder: NodeHolder,
     /** Sends our own copies, which are deleted once they arrived. False when the core refused. */
     fun send(device: String, files: List<File>): Boolean {
         val ids = holder.ask { it.sendFiles(device, files.map(File::getPath)) } ?: return false
+        val folder = files.singleOrNull()?.takeIf { it.isDirectory }
+        if (folder != null) {
+            // Which number is which file comes with the core's first word on each.
+            ids.forEach { folders[it] = folder.parentFile!! }
+            changed()
+            return true
+        }
         ids.zip(files).forEach { (id, file) ->
             // A name and a size until the core's first word on it.
             val status = TransferStatus(id, device, Direction.Sending, file.name, file.length(), 0, TransferPhase.Running, null)
@@ -79,7 +88,12 @@ class TransferBook(private val context: Context, private val holder: NodeHolder,
     fun again(id: Long) {
         val item = items[id] ?: return
         val file = item.source ?: return
-        if (send(item.status.device, listOf(file))) items.remove(id)
+        if ('/' in item.status.name) {
+            // Only the core knows which folder this file belongs to.
+            val new = holder.ask { it.sendAgain(id) } ?: return
+            items[new] = Item(items[new]?.status ?: item.status.copy(id = new, phase = TransferPhase.Running, detail = null), null, file)
+            items.remove(id)
+        } else if (send(item.status.device, listOf(file))) items.remove(id)
         changed()
     }
 
@@ -96,7 +110,7 @@ class TransferBook(private val context: Context, private val holder: NodeHolder,
     }
 
     private fun update(status: TransferStatus) {
-        val source = items[status.id]?.source
+        val source = items[status.id]?.source ?: folders.remove(status.id)?.let { File(it, status.name) }?.takeIf(File::exists)
         val received = status.phase == TransferPhase.Done && status.direction == Direction.Receiving
         items[status.id] = Item(status, null, source, moving = received && status.detail != null)
         if (status.phase == TransferPhase.Done && source != null) disk.execute { discard(source) }
@@ -106,6 +120,7 @@ class TransferBook(private val context: Context, private val holder: NodeHolder,
 
     /** With the node gone, no last word comes for what was running. */
     private fun interrupted() {
+        folders.clear()
         val reason = context.getString(R.string.transfer_interrupted)
         for ((id, item) in items.filterValues { it.status.phase == TransferPhase.Running }) {
             items[id] = Item(item.status.copy(phase = TransferPhase.Failed, detail = reason), null, item.source)
@@ -182,12 +197,13 @@ class TransferBook(private val context: Context, private val holder: NodeHolder,
 
     private fun discard(copy: File) {
         copy.delete()
-        // Each batch has a folder of its own. This does nothing while others are in it.
-        copy.parentFile?.delete()
+        // Each batch has a folder of its own, and so has each folder in one. This stops where
+        // others are still in it.
+        generateSequence(copy.parentFile) { it.parentFile }.takeWhile { outbox.owns(it) && it.delete() }.count()
     }
 
     private fun changed() {
-        holder.transfers(items.values.count { it.running })
+        holder.transfers(items.values.count { it.running } + folders.size)
         watchers.toList().forEach { it() }
     }
 }
