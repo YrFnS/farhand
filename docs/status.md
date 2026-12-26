@@ -37,7 +37,8 @@ is listed in
 | Lock screen and admin prompts | none | none | through its helper: stand-in (emulator) |
 | Install script | runs, on Ubuntu | unbuilt | stand-in |
 | Installer | none | runs | compiles |
-| Sleep and restart from a viewer | stand-in (a played systemctl) | compiles | none |
+| Sleep and restart from a viewer | stand-in (a played systemctl or elogind) | compiles | none |
+| Awake with the lid closed | stand-in (a played login service) | none | none |
 | Back after a crash | compiles | stand-in (Wine) | none |
 
 ## Speed
@@ -58,16 +59,12 @@ without a graphics card.
   `ext-image-copy-capture` can; whether Hyprland's does is not known yet.
 - While the viewer draws the pointer, it doesn't show what the PC's own mouse
   does. A viewer that may only look sees it in the picture.
-- On a screen in the phone's shape, floating windows keep their size and place,
-  so a large one can stick out. A reload of Hyprland's settings gives that
-  screen its ordinary shape back until the phone is turned.
 - Only Hyprland is asked for such a screen. Windows needs a display driver for
   one, and Sway can't give it a name.
 - The FFmpeg in the Windows installer has the encoders of NVIDIA, AMD and Intel
   cards. Only NVIDIA's has run on a real card.
 - Once a key kept repeating on the Windows PC around the time a phone was
   connected, until a restart. Whether farhand did it is not known.
-- Keys held when a viewer dies are let go of after 5 seconds.
 - On NVIDIA cards under Linux pictures go through main memory: FFmpeg has no
   direct way from the desktop to the card.
 - The phone's helper ends at each restart, and `scripts/android.sh helper`
@@ -79,7 +76,6 @@ without a graphics card.
   sharp than from other encoders: a higher bitrate costs a key frame there. At
   1440p and 1 Mbit/s text stays unreadable from an NVIDIA card. From 3 Mbit/s
   on it gets readable.
-- A laptop whose lid is closed still sleeps.
 - Thin coloured edges on small text, as from Windows' ClearType, stay a little
   blurred: phones' decoders take colours at half the size only.
 - A screen that never rests, such as one with a moving wallpaper, is never sent
@@ -96,7 +92,6 @@ without a graphics card.
   went through, and the cause is not known. The check now has each step on the
   disk before it takes it, and `--check-locked` repeats the first run's way.
 - After a restart a PC can be reached once someone has signed in.
-- A Linux PC without systemd can't be put to sleep or restarted from a viewer.
 - Some tests of `core` failed now and then on one PC. Each cause that was found
   is fixed, and 23 runs in a row went through elsewhere, 8 of them on a busy
   PC.
@@ -119,5 +114,11 @@ without a graphics card.
 - farhand asks to run as administrator only where its settings say so, which
   they don't at first. Without it no device controls a program that does. A
   device that controls the PC can't turn that on.
+- What a viewer that vanished held down is let go of after 1.5 seconds. Three
+  signs of life are missing then. Its session ends after 5, so a short gap in
+  the line loses a held key and not the session.
+- A laptop on Linux stays on with its lid closed while a device is connected,
+  until that is turned off. On Windows no program can hold that back: it is set
+  in Windows' own power settings.
 - A screen in the phone's shape is off until it is picked under "Screens". All
   workspaces go to it, and each real screen shows an empty one meanwhile.
