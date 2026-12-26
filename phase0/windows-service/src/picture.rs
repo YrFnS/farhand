@@ -3,6 +3,7 @@
 
 use std::io::Write;
 use std::path::Path;
+use std::thread::sleep;
 use std::time::{Duration, Instant};
 
 use windows::Win32::Foundation::{E_FAIL, HMODULE, RECT};
@@ -10,7 +11,7 @@ use windows::Win32::Graphics::Direct3D::D3D_DRIVER_TYPE_UNKNOWN;
 use windows::Win32::Graphics::Direct3D11::{
     D3D11_CPU_ACCESS_READ, D3D11_CREATE_DEVICE_BGRA_SUPPORT, D3D11_MAP_READ,
     D3D11_MAPPED_SUBRESOURCE, D3D11_SDK_VERSION, D3D11_TEXTURE2D_DESC, D3D11_USAGE_STAGING,
-    D3D11CreateDevice, ID3D11Texture2D,
+    D3D11CreateDevice, ID3D11Device, ID3D11DeviceContext, ID3D11Texture2D,
 };
 use windows::Win32::Graphics::Dxgi::{
     CreateDXGIFactory1, DXGI_ERROR_WAIT_TIMEOUT, DXGI_OUTDUPL_FRAME_INFO, IDXGIAdapter,
@@ -18,7 +19,10 @@ use windows::Win32::Graphics::Dxgi::{
 };
 use windows::core::{Error, Interface, Result};
 
-const PATIENCE: Duration = Duration::from_secs(2);
+/// For Windows to let the screen be copied.
+const PATIENCE: Duration = Duration::from_secs(4);
+/// For a picture, once it does.
+const WAIT: Duration = Duration::from_secs(1);
 
 pub struct Picture {
     pub width: usize,
@@ -28,8 +32,19 @@ pub struct Picture {
 }
 
 /// The screen at the desktop's corner. Call it on a thread that is on the
-/// desktop in front.
+/// desktop in front. While Windows changes desktops it refuses for a moment,
+/// so one refusal is no answer yet.
 pub fn take() -> Result<Picture> {
+    let start = Instant::now();
+    loop {
+        match once() {
+            Err(_) if start.elapsed() < PATIENCE => sleep(Duration::from_millis(200)),
+            answer => return answer,
+        }
+    }
+}
+
+fn once() -> Result<Picture> {
     // SAFETY: takes nothing.
     let factory: IDXGIFactory1 = unsafe { CreateDXGIFactory1() }?;
     for card in 0.. {
@@ -72,54 +87,67 @@ fn copy(card: &IDXGIAdapter, screen: &IDXGIOutput1) -> Result<Picture> {
     // SAFETY: the device is alive.
     let copies = unsafe { screen.DuplicateOutput(&device) }?;
     let start = Instant::now();
+    // The first picture of a screen that rests may come without a time. It is
+    // kept in case nothing better follows.
+    let mut doubtful = None;
     loop {
         let (mut about, mut picture) = (DXGI_OUTDUPL_FRAME_INFO::default(), None);
         // SAFETY: both pointers are live, and no picture is held.
         match unsafe { copies.AcquireNextFrame(200, &raw mut about, &raw mut picture) } {
-            Ok(()) => {}
-            Err(why) if why.code() == DXGI_ERROR_WAIT_TIMEOUT && start.elapsed() < PATIENCE => {
-                continue;
+            Ok(()) => {
+                let picture = picture.ok_or_else(|| Error::from(E_FAIL));
+                let plain = picture.and_then(|picture| read(&device, &context, &picture.cast()?));
+                // SAFETY: a picture is held.
+                unsafe { copies.ReleaseFrame() }?;
+                if about.LastPresentTime != 0 {
+                    return plain;
+                }
+                doubtful = plain.ok().filter(|plain| plain.lit() > 0).or(doubtful);
             }
+            Err(why) if why.code() == DXGI_ERROR_WAIT_TIMEOUT => {}
             Err(why) => return Err(why),
         }
-        // Without a time it is only news of the pointer, and may be empty.
-        if about.LastPresentTime == 0 && start.elapsed() < PATIENCE {
-            // SAFETY: a picture is held.
-            unsafe { copies.ReleaseFrame() }?;
-            continue;
+        if start.elapsed() > WAIT {
+            return doubtful.ok_or_else(|| DXGI_ERROR_WAIT_TIMEOUT.into());
         }
-        let picture: ID3D11Texture2D = picture.ok_or_else(|| Error::from(E_FAIL))?.cast()?;
-        let mut shape = D3D11_TEXTURE2D_DESC::default();
-        // SAFETY: the pointer is to a live record.
-        unsafe { picture.GetDesc(&raw mut shape) };
-        shape.Usage = D3D11_USAGE_STAGING;
-        shape.CPUAccessFlags = D3D11_CPU_ACCESS_READ.0 as u32;
-        (shape.BindFlags, shape.MiscFlags) = (0, 0);
-        let (width, height) = (shape.Width as usize, shape.Height as usize);
-        let mut bytes = Vec::with_capacity(width * height * 4);
-        let mut plain = None;
-        // SAFETY: the copy has the picture's own size and format, which has 4
-        // bytes a pixel. While it is mapped each row has at least that many,
-        // and the rows are `RowPitch` apart.
-        unsafe {
-            device.CreateTexture2D(&raw const shape, None, Some(&raw mut plain))?;
-            let plain = plain.ok_or_else(|| Error::from(E_FAIL))?;
-            context.CopyResource(&plain, &picture);
-            let mut there = D3D11_MAPPED_SUBRESOURCE::default();
-            context.Map(&plain, 0, D3D11_MAP_READ, 0, Some(&raw mut there))?;
-            for row in 0..height {
-                let row = there.pData.cast::<u8>().add(row * there.RowPitch as usize);
-                bytes.extend_from_slice(std::slice::from_raw_parts(row, width * 4));
-            }
-            context.Unmap(&plain, 0);
-            copies.ReleaseFrame()?;
-        }
-        return Ok(Picture {
-            width,
-            height,
-            bytes,
-        });
     }
+}
+
+/// The picture as plain pixels in main memory.
+fn read(
+    device: &ID3D11Device,
+    context: &ID3D11DeviceContext,
+    picture: &ID3D11Texture2D,
+) -> Result<Picture> {
+    let mut shape = D3D11_TEXTURE2D_DESC::default();
+    // SAFETY: the pointer is to a live record.
+    unsafe { picture.GetDesc(&raw mut shape) };
+    shape.Usage = D3D11_USAGE_STAGING;
+    shape.CPUAccessFlags = D3D11_CPU_ACCESS_READ.0 as u32;
+    (shape.BindFlags, shape.MiscFlags) = (0, 0);
+    let (width, height) = (shape.Width as usize, shape.Height as usize);
+    let mut bytes = Vec::with_capacity(width * height * 4);
+    let mut plain = None;
+    // SAFETY: the copy has the picture's own size and format, which has 4
+    // bytes a pixel. While it is mapped each row has at least that many, and
+    // the rows are `RowPitch` apart.
+    unsafe {
+        device.CreateTexture2D(&raw const shape, None, Some(&raw mut plain))?;
+        let plain = plain.ok_or_else(|| Error::from(E_FAIL))?;
+        context.CopyResource(&plain, picture);
+        let mut there = D3D11_MAPPED_SUBRESOURCE::default();
+        context.Map(&plain, 0, D3D11_MAP_READ, 0, Some(&raw mut there))?;
+        for row in 0..height {
+            let row = there.pData.cast::<u8>().add(row * there.RowPitch as usize);
+            bytes.extend_from_slice(std::slice::from_raw_parts(row, width * 4));
+        }
+        context.Unmap(&plain, 0);
+    }
+    Ok(Picture {
+        width,
+        height,
+        bytes,
+    })
 }
 
 fn inside(place: &RECT, x: usize, y: usize) -> bool {

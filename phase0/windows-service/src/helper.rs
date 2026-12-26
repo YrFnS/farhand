@@ -28,6 +28,7 @@ use crate::{hands, service};
 
 /// Each keeps up to four pictures of a few megabytes.
 const MOST_VISITS: u32 = 15;
+const MOST_FAILURES: u32 = 6;
 const QUIET: u32 = 3000;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -125,7 +126,7 @@ pub fn run() -> Result<()> {
         "helper: runs in session {session}, {} after Windows started",
         service::up()
     ));
-    let mut visits = 0;
+    let (mut visits, mut failures) = (0, 0);
     let mut known = None;
     loop {
         let now = now(session);
@@ -141,10 +142,19 @@ pub fn run() -> Result<()> {
                     let press = there.1 != Some(State::Open) && there.1.is_some();
                     visit(press, || self::now(session) == there)
                 });
-                match visit.join() {
-                    Ok(Ok(())) => {}
-                    Ok(Err(why)) => say(&format!("helper: the visit failed: {why}")),
-                    Err(_) => say("helper: the visit broke off"),
+                let failed = match visit.join() {
+                    Ok(Ok(())) => None,
+                    Ok(Err(why)) => Some(format!("failed: {why}")),
+                    Err(_) => Some("broke off".to_owned()),
+                };
+                if let Some(how) = failed {
+                    say(&format!("helper: the visit {how}"));
+                    failures += 1;
+                    if failures < MOST_FAILURES {
+                        // Windows may have been in the middle of a change.
+                        sleep(Duration::from_secs(1));
+                        known = None;
+                    }
                 }
             }
         }
@@ -236,16 +246,16 @@ fn visit(press: bool, stays: impl Fn() -> bool) -> Result<()> {
     Ok(())
 }
 
-/// Waits until nobody has touched anything for a while, then presses Space,
-/// which takes the clock away, and one digit, which it wipes again.
+/// Waits until nobody has touched anything for a while, then clicks on an empty
+/// spot and presses Space, either of which takes the clock away, and one digit,
+/// which it wipes again.
 fn try_keys(
     sign: &Sign,
     first: Option<&Picture>,
     stays: &impl Fn() -> bool,
 ) -> Option<&'static str> {
     let start = Instant::now();
-    // SAFETY: takes nothing.
-    while unsafe { GetTickCount() }.wrapping_sub(hands::last_touch()) < QUIET {
+    while quiet_for() < QUIET {
         if start.elapsed() > Duration::from_secs(60) {
             say("  keys: not tried, someone uses the PC");
             return None;
@@ -261,33 +271,55 @@ fn try_keys(
         "  mouse: the pointer moved: {}",
         if hands::nudge() { "YES" } else { "NO" }
     ));
-    let sent = hands::space();
-    sleep(Duration::from_millis(100));
-    let ours = hands::last_touch();
-    let stop = sign.live(Duration::from_millis(2500));
-    let second = look("after-space");
-    if let (Some(first), Some(second)) = (first, &second) {
-        let changed = second.changed(first, &sign.place);
-        say(&format!(
-            "  Space: Windows took it: {sent}, {changed} pixels changed"
-        ));
+    let mut before = None;
+    let mut clock_gone = false;
+    for (what, act, wait) in [
+        ("click", hands::click as fn() -> bool, 2500),
+        ("space", hands::space, 2500),
+        ("digit", hands::digit, 800),
+    ] {
+        // On the sign-in itself it would go into the password.
+        if what == "space" && clock_gone {
+            say("  space: not needed, the click did it");
+            continue;
+        }
+        let sent = act();
+        sleep(Duration::from_millis(100));
+        let ours = hands::last_touch();
+        let stop = sign.live(Duration::from_millis(wait));
+        let after = look(&format!("after-{what}"));
+        if let (Some(old), Some(new)) = (before.as_ref().or(first), &after) {
+            let changed = new.changed(old, &sign.place);
+            clock_gone = changed * 5 > new.width * new.height;
+            say(&format!(
+                "  {what}: Windows took it: {sent}, {changed} pixels changed"
+            ));
+        }
+        if !stays() {
+            return stop;
+        }
+        let done = stop.is_some() || what == "digit";
+        if what != "click" && done {
+            say(&format!("  wiped: {}", hands::wipe()));
+        }
+        if done {
+            return stop;
+        }
+        if hands::last_touch() != ours {
+            say(&format!(
+                "  after the {what}: nothing more is tried, someone uses the PC"
+            ));
+            return None;
+        }
+        before = after.or(before);
     }
-    if stop.is_some() || !stays() {
-        return stop;
-    }
-    if hands::last_touch() != ours {
-        say("  digit: not tried, someone uses the PC");
-        return None;
-    }
-    let sent = hands::digit();
-    let stop = sign.live(Duration::from_millis(800));
-    let third = look("after-digit");
-    let wiped = hands::wipe();
-    if let (Some(second), Some(third)) = (&second, &third) {
-        let changed = third.changed(second, &sign.place);
-        say(&format!(
-            "  digit: Windows took it: {sent}, {changed} pixels changed, wiped: {wiped}"
-        ));
-    }
-    stop
+    None
+}
+
+/// For how many milliseconds nobody has touched the PC. The touch is asked for
+/// first: one that came in between would look like a very old one.
+fn quiet_for() -> u32 {
+    let last = hands::last_touch();
+    // SAFETY: takes nothing.
+    unsafe { GetTickCount() }.wrapping_sub(last)
 }

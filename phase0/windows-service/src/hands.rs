@@ -3,8 +3,9 @@
 use windows::Win32::Foundation::POINT;
 use windows::Win32::UI::Input::KeyboardAndMouse::{
     GetLastInputInfo, INPUT, INPUT_0, INPUT_KEYBOARD, INPUT_MOUSE, KEYBD_EVENT_FLAGS, KEYBDINPUT,
-    KEYEVENTF_KEYUP, LASTINPUTINFO, MOUSEEVENTF_MOVE, MOUSEINPUT, SendInput, VIRTUAL_KEY, VK_1,
-    VK_BACK, VK_SPACE,
+    KEYEVENTF_KEYUP, LASTINPUTINFO, MOUSE_EVENT_FLAGS, MOUSEEVENTF_ABSOLUTE, MOUSEEVENTF_LEFTDOWN,
+    MOUSEEVENTF_LEFTUP, MOUSEEVENTF_MOVE, MOUSEINPUT, SendInput, VIRTUAL_KEY, VK_1, VK_BACK,
+    VK_SPACE,
 };
 use windows::Win32::UI::WindowsAndMessaging::GetCursorPos;
 
@@ -39,6 +40,28 @@ pub fn digit() -> bool {
 /// The digit, and the space where that went into the field as well.
 pub fn wipe() -> bool {
     (0..3).all(|_| tap(VK_BACK))
+}
+
+/// Goes to a spot where neither the clock page nor the sign-in has a button, a
+/// quarter from the left and a third from the top, and clicks there once.
+pub fn click() -> bool {
+    let part = |flags: MOUSE_EVENT_FLAGS| INPUT {
+        r#type: INPUT_MOUSE,
+        Anonymous: INPUT_0 {
+            mi: MOUSEINPUT {
+                // Of 65535 across the first screen.
+                dx: 16_384,
+                dy: 21_845,
+                dwFlags: flags | MOUSEEVENTF_ABSOLUTE | MOUSEEVENTF_MOVE,
+                ..MOUSEINPUT::default()
+            },
+        },
+    };
+    send(&[
+        part(MOUSEEVENTF_MOVE),
+        part(MOUSEEVENTF_LEFTDOWN),
+        part(MOUSEEVENTF_LEFTUP),
+    ])
 }
 
 /// Moves the pointer and back. Whether it moved.
