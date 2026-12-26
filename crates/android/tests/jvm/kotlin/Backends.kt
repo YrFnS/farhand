@@ -89,6 +89,7 @@ private class Worker : HostBackend {
             for (one in watching) one.changed(ClipboardContent("copied", null, byteArrayOf(1)))
             later = watching.last()
         }
+        override fun setFiles(paths: Array<String>) { said += "files ${paths.asList()}" }
     }
 
     lateinit var later: OnClipboard
@@ -129,6 +130,7 @@ internal fun workingBackend() {
         "watch Ok(())",
         "watch Ok(())",
         "set Ok(())",
+        "files Ok(())",
         "set Some(Ok(()))",
     ) + List(2) {
         "second ClipboardContent { text: Some(\"copied\"), html: None, png: Some([1]) }"
@@ -145,7 +147,7 @@ internal fun workingBackend() {
         "pointerTo -1 0.25 1.0", "pointerBy -3.5 4.0", "button Forward true", "scroll 0.0 -1.0",
         "touch 255 Cancel 1 0.5 0.75", "key 40 false", "text $NAME", "system SecureAttention",
         "releaseAll", "releaseAll", "close input",
-        "set $NAME <b>x</b> 256", "set $NAME <b>x</b> 256",
+        "set $NAME <b>x</b> 256", "files [/a/صورة.jpg, /a/b]", "set $NAME <b>x</b> 256",
     )
     asked.zip(worker.said).forEach { (one, other) -> same(one, other) }
     same(asked.size, worker.said.size)

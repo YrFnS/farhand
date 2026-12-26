@@ -1,8 +1,18 @@
+use std::path::PathBuf;
+
 use farhand_proto::ClipboardContent;
 
-use crate::Result;
+use crate::{Error, Result};
 
-pub type OnClipboard = Box<dyn Fn(ClipboardContent) + Send + Sync>;
+/// What someone copied.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum Copied {
+    Content(ClipboardContent),
+    /// Files and folders, as a file manager copies them.
+    Files(Vec<PathBuf>),
+}
+
+pub type OnClipboard = Box<dyn Fn(Copied) + Send + Sync>;
 
 pub trait Clipboard: Send + Sync {
     /// Calls `on_change` for each copy made on this device from now on, from
@@ -14,4 +24,10 @@ pub trait Clipboard: Send + Sync {
     fn watch(&self, on_change: OnClipboard) -> Result<()>;
 
     fn set(&self, content: &ClipboardContent) -> Result<()>;
+
+    /// Offers files and folders for pasting. They stay where they are until
+    /// something else has been copied twice.
+    fn set_files(&self, _files: &[PathBuf]) -> Result<()> {
+        Err(Error::Unsupported("this device can't paste files".into()))
+    }
 }

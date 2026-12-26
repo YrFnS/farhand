@@ -291,7 +291,8 @@ impl Viewer {
                         }
                     }));
                 }
-                StreamKind::Clipboard => streams::clipboard(&self.shared, session, stream),
+                StreamKind::Clipboard => streams::copy(&self.shared, session, stream, false),
+                StreamKind::CopiedFiles => streams::copy(&self.shared, session, stream, true),
                 StreamKind::Input | StreamKind::File => return EndReason::Failed,
             }
         }

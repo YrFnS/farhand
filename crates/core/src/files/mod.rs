@@ -7,6 +7,7 @@
 //! sight, and a second try carries on from the partial file.
 
 mod collect;
+mod copied;
 mod names;
 mod partial;
 mod place;
@@ -19,6 +20,7 @@ use std::io::{self, Read};
 use std::path::PathBuf;
 
 use collect::collect;
+pub(crate) use copied::{came_here, forget, receive_copied, send_copied, sendable};
 pub(crate) use receive::receive_file;
 pub(crate) use send::send_file;
 

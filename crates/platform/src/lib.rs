@@ -15,7 +15,7 @@ mod host;
 mod input;
 
 pub use audio::{AudioPacket, AudioSource, CHANNELS, SAMPLE_RATE, Sound, SoundCapture};
-pub use clipboard::{Clipboard, OnClipboard};
+pub use clipboard::{Clipboard, Copied, OnClipboard};
 pub use codec::{Decoder, EncodedPicture, Encoder, EncoderSetup};
 pub use error::{Error, Result};
 pub use frame::{CpuPixels, DmaBuf, DmaBufPlane, Frame, GpuTexture, PixelFormat, Pixels, Plane};

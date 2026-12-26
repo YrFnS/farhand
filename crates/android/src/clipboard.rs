@@ -1,7 +1,9 @@
+use std::path::PathBuf;
 use std::sync::{Mutex, PoisonError};
 
 use farhand_platform::{Clipboard, OnClipboard, Result};
 use farhand_proto::ClipboardContent;
+use jni::objects::{JObjectArray, JString};
 use jni::refs::Global;
 
 use crate::convert::ToJava;
@@ -50,6 +52,18 @@ impl Clipboard for Board {
             Err(_) => drop(WATCHES.close(watch)),
         }
         started
+    }
+
+    fn set_files(&self, files: &[PathBuf]) -> Result<()> {
+        jvm::call(|env| {
+            let paths = JObjectArray::<JString<'_>>::new(env, files.len(), JString::null())?;
+            for (index, file) in files.iter().enumerate() {
+                let path = env.new_string(file.to_string_lossy())?;
+                paths.set_element(env, index, &path)?;
+                env.delete_local_ref(path);
+            }
+            Ok(self.java.set_files(env, &paths)?)
+        })
     }
 
     fn set(&self, content: &ClipboardContent) -> Result<()> {

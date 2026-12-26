@@ -29,6 +29,7 @@ fn priorities_follow_the_order_of_importance() {
         StreamKind::Audio,
         StreamKind::Video,
         StreamKind::Clipboard,
+        StreamKind::CopiedFiles,
         StreamKind::File,
     ];
     assert!(kinds.is_sorted_by(|a, b| priority(*a) > priority(*b)));

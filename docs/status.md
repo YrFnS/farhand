@@ -26,6 +26,7 @@ is listed in
 | Mouse and keyboard | runs (Hyprland) | mouse runs, keyboard stand-in (Wine) | stand-in (emulator) |
 | Touch | as the mouse | compiles | runs |
 | Clipboard | runs (Hyprland) | stand-in (Wine) | stand-in (emulator) |
+| Copied files, pasted on the other device | stand-in (Sway) | stand-in (Wine) | taking them compiles, giving them none |
 | Files | runs | runs | runs. Picking a folder compiles |
 | A screen in the viewer's shape | stand-in (played Hyprland) | none | none |
 | Sound | runs | capture runs, playing compiles | stand-in (emulator), never listened to |
@@ -102,6 +103,13 @@ without a graphics card.
 
 - Files from the other device are picked in that device's own window, and need
   the right to control it. farhand shows no list of its folders.
+- Files copied on a PC go to the other device at once, so that pasting never
+  waits. The limit is the one for every copy, 16 MB at first. Larger ones go
+  through "Send files". Both rights are needed, for the clipboard and for
+  files. They lie in farhand's own folder until two newer copies or its next
+  start.
+- What is copied on a phone goes as text or a picture and never as a file:
+  Android's apps share files through their own menu, which has farhand in it.
 - Programs and scripts that arrive aren't opened from farhand. Their folder is.
 - Nothing outside the home network is contacted until a relay is set.
 - A phone behind a second router knocks at its paired devices every 20 seconds,

@@ -44,6 +44,8 @@ interface Clipboard {
     /** Calls `onChange` for each copy made on this phone from now on. */
     fun watch(onChange: OnClipboard)
     fun set(content: ClipboardContent)
+    /** Offers files and folders for pasting, by their paths in this app's own folder. */
+    fun setFiles(paths: Array<String>)
 }
 
 /** This phone as a device to control. Throws [BackendException]. */

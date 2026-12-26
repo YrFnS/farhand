@@ -7,6 +7,7 @@ mod access;
 #[cfg(windows)]
 mod content;
 mod dib;
+mod files;
 mod html;
 mod image;
 mod text;

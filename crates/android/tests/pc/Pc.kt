@@ -82,6 +82,7 @@ private class Device(dataDir: File, name: String, port: Int, val downloads: File
     override fun clipboard() = object : Clipboard {
         override fun watch(onChange: OnClipboard) { copied = onChange }
         override fun set(content: ClipboardContent) { copies += content }
+        override fun setFiles(paths: Array<String>) = Unit
     }
 
     override fun approval(id: Long, device: String, name: String) = Unit

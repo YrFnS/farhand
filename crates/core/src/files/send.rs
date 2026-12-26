@@ -145,14 +145,14 @@ fn transfer_id(file: &Outgoing, hash: &[u8; 32]) -> [u8; 16] {
     short
 }
 
-enum Stopped {
+pub(super) enum Stopped {
     Network(Error),
     Changed,
     Disk(io::Error),
 }
 
 /// Writes one chunk to the network while the next is read from the disk.
-async fn send_bytes<W: AsyncWrite + Unpin + Send>(
+pub(super) async fn send_bytes<W: AsyncWrite + Unpin + Send>(
     source: Source,
     to: &mut W,
     start: u64,
@@ -196,15 +196,15 @@ async fn send_bytes<W: AsyncWrite + Unpin + Send>(
 }
 
 /// The file being sent, and how it was when it was opened.
-struct Source {
+pub(super) struct Source {
     file: File,
-    size: u64,
+    pub(super) size: u64,
     modified: Option<SystemTime>,
     left: u64,
 }
 
 impl Source {
-    fn open(path: &Path) -> io::Result<Self> {
+    pub(super) fn open(path: &Path) -> io::Result<Self> {
         // Opening a pipe would wait for its other end.
         if !fs::metadata(path)?.is_file() {
             return Err(io::Error::new(

@@ -79,6 +79,11 @@ impl Store {
         Ok((store, notices))
     }
 
+    /// Where the app keeps its own things.
+    pub(crate) fn folder(&self) -> &Path {
+        self.settings_path.parent().unwrap_or(Path::new(""))
+    }
+
     pub(crate) fn settings(&self) -> Settings {
         lock(&self.inner).settings.clone()
     }

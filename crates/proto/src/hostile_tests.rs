@@ -188,6 +188,7 @@ fn what_comes_on_the_other_streams() {
         StreamKind::Audio,
         StreamKind::Video,
         StreamKind::Clipboard,
+        StreamKind::CopiedFiles,
         StreamKind::File,
     ]);
     let place = |phase| InputEvent::Touch {

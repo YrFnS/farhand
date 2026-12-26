@@ -1,6 +1,8 @@
+use std::path::{Path, PathBuf};
 use std::sync::atomic::Ordering;
 use std::time::Duration;
 
+use farhand_platform::Copied;
 use farhand_proto::{ClipboardContent, Rights, StreamKind};
 
 use super::fake::Done;
@@ -174,4 +176,67 @@ fn of_two_copies_that_come_together_the_second_stays() {
             assert_eq!(got(&host).pop(), Some(newest));
         }
     });
+}
+
+fn files(device: &Device) -> Vec<Vec<PathBuf>> {
+    let files = |done| match done {
+        Done::FilesSet(files) => Some(files),
+        _ => None,
+    };
+    device
+        .system
+        .log
+        .all()
+        .into_iter()
+        .filter_map(files)
+        .collect()
+}
+
+#[test]
+fn copied_files_can_be_pasted_with_both_rights() {
+    let (host, viewer) = pair();
+    // Without control, as nothing can be given to a device that has it.
+    let open = Rights {
+        control: false,
+        ..Rights::ALL
+    };
+    host.node.set_rights(viewer.id(), open).unwrap();
+    let folder = tempfile::TempDir::new().unwrap();
+    let file = |name: &str, size: usize| {
+        let path = folder.path().join(name);
+        std::fs::write(&path, vec![b'x'; size]).unwrap();
+        path
+    };
+    let copy = |device: &Device, path: &Path| {
+        let files = Copied::Files(vec![path.to_owned()]);
+        device.system.clipboard.copied(files);
+    };
+    let (_looking, _view) = viewer.look_at(&host);
+    ready(&host, &viewer);
+    copy(&host, &file("a.txt", 3000));
+    eventually(|| files(&viewer).len() == 1);
+    let there = files(&viewer).remove(0);
+    assert_eq!(there.len(), 1);
+    assert!(there[0].ends_with("a.txt") && !there[0].starts_with(folder.path()));
+    assert_eq!(std::fs::read(&there[0]).unwrap(), vec![b'x'; 3000]);
+
+    // A device that may only have the clipboard gets and gives no files.
+    let closed = Rights {
+        files: false,
+        ..open
+    };
+    host.node.set_rights(viewer.id(), closed).unwrap();
+    copy(&host, &file("b.txt", 1));
+    copy(&viewer, &file("c.txt", 1));
+    host.system.clipboard.copy(text("still goes"));
+    eventually(|| got(&viewer) == [text("still goes")]);
+    // The limit is the one for every copy.
+    host.node.set_rights(viewer.id(), open).unwrap();
+    host.change(|settings| settings.clipboard_max_bytes = 1000);
+    copy(&host, &file("large.txt", 1001));
+    copy(&viewer, &file("d.txt", 1000));
+    eventually(|| files(&host).len() == 1);
+    assert!(files(&host)[0][0].ends_with("d.txt"));
+    std::thread::sleep(Duration::from_millis(200));
+    assert_eq!(files(&viewer).len(), 1);
 }

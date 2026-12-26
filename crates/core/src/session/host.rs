@@ -362,7 +362,10 @@ impl Host {
                     tokio::spawn(read(stream, desk, rights, control));
                 }
                 StreamKind::Clipboard => {
-                    streams::clipboard(&self.shared, &self.session, stream);
+                    streams::copy(&self.shared, &self.session, stream, false);
+                }
+                StreamKind::CopiedFiles => {
+                    streams::copy(&self.shared, &self.session, stream, true);
                 }
                 StreamKind::Audio | StreamKind::Video | StreamKind::File => {
                     return EndReason::Failed;

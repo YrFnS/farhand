@@ -3,17 +3,21 @@
 //! A copy goes from one device to the other only when both have the setting
 //! on and each lets the other at its clipboard.
 
+use std::path::PathBuf;
 use std::sync::atomic::Ordering;
 use std::sync::{Arc, Weak};
-use std::time::Duration;
+use std::time::{Duration, Instant};
 
+use farhand_platform::{Clipboard, Copied};
 use farhand_proto::{ClipboardContent, EndReason, StreamKind};
-use iroh::endpoint::{RecvStream, VarInt};
+use iroh::endpoint::{RecvStream, SendStream, VarInt};
 use tokio::sync::Mutex;
 
 use crate::clipboard::{ClipboardGuard, receive_content, send_content};
+use crate::files::{self, Outgoing};
 use crate::session::Session;
 use crate::shared::Shared;
+use crate::util::lock;
 use crate::wire::{COPY_FAILED, COPY_REFUSED, give_up, open_uni};
 
 pub(crate) struct Clipboards {
@@ -21,6 +25,14 @@ pub(crate) struct Clipboards {
     watching: Mutex<Watching>,
     /// One copy is put on the clipboard at a time.
     setting: Mutex<()>,
+    /// The files that were copied last. Systems report them more than once.
+    files: std::sync::Mutex<Option<(Vec<PathBuf>, Instant)>>,
+}
+
+/// On its way to other devices.
+pub(crate) enum Parcel {
+    Content(ClipboardContent),
+    Files(Vec<Outgoing>),
 }
 
 /// Whether the system tells of copies made here.
@@ -35,6 +47,9 @@ enum Watching {
 /// A clipboard that couldn't be reached is tried again after this long.
 const TRY_AGAIN: Duration = Duration::from_secs(5);
 
+/// One copy of files that a system reports in several steps.
+const ONE_COPY: Duration = Duration::from_millis(500);
+
 /// A copy that takes longer than this is of no use any more.
 const TIME: Duration = Duration::from_secs(120);
 
@@ -44,12 +59,18 @@ impl Clipboards {
             guard: ClipboardGuard::new(),
             watching: Mutex::new(Watching::No),
             setting: Mutex::new(()),
+            files: std::sync::Mutex::new(None),
         }
     }
 }
 
 fn allowed(shared: &Shared, session: &Session) -> bool {
     session.rights.borrow().clipboard && shared.store.settings().sync_clipboard
+}
+
+/// Files need both rights: the clipboard isn't a way around the other one.
+fn allows(shared: &Shared, session: &Session, files: bool) -> bool {
+    allowed(shared, session) && (!files || session.rights.borrow().files)
 }
 
 pub(crate) fn most(shared: &Shared) -> usize {
@@ -98,19 +119,37 @@ async fn watch(shared: &Arc<Shared>) -> bool {
 }
 
 /// Someone copied something on this device.
-fn copied(shared: &Weak<Shared>, content: ClipboardContent) {
+fn copied(shared: &Weak<Shared>, copied: Copied) {
     let Some(shared) = shared.upgrade() else {
         return;
     };
-    let Some(content) = shared.clipboards.guard.outgoing(content, most(&shared)) else {
+    let copy = match copied {
+        Copied::Content(content) => {
+            let content = shared.clipboards.guard.outgoing(content, most(&shared));
+            content.map(Parcel::Content)
+        }
+        Copied::Files(paths) => files_to_send(&shared, paths).map(Parcel::Files),
+    };
+    let Some(copy) = copy.map(Arc::new) else {
         return;
     };
-    let content = Arc::new(content);
+    let files = matches!(*copy, Parcel::Files(_));
     for session in shared.sessions.all() {
-        if session.is_open() && allowed(&shared, &session) {
-            session.copy.send_replace(Some(Arc::clone(&content)));
+        if session.is_open() && allows(&shared, &session, files) {
+            session.copy.send_replace(Some(Arc::clone(&copy)));
         }
     }
+}
+
+fn files_to_send(shared: &Shared, paths: Vec<PathBuf>) -> Option<Vec<Outgoing>> {
+    if files::came_here(shared.store.folder(), &paths) {
+        return None;
+    }
+    let before = lock(&shared.clipboards.files).replace((paths.clone(), Instant::now()));
+    if before.is_some_and(|(before, at)| before == paths && at.elapsed() < ONE_COPY) {
+        return None;
+    }
+    files::sendable(&paths, most(shared) as u64)
 }
 
 /// Sends copies made here for as long as the session lasts, always the
@@ -136,11 +175,16 @@ pub(crate) async fn send(shared: &Arc<Shared>, session: &Session) -> EndReason {
             }
         }
         newer = false;
-        let content = copies.borrow_and_update().clone();
-        let Some(content) = content.filter(|_| allowed(shared, session)) else {
-            continue;
+        let copy = copies.borrow_and_update().clone();
+        let Some(copy) = copy else { continue };
+        let kind = match *copy {
+            Parcel::Content(_) => StreamKind::Clipboard,
+            Parcel::Files(_) => StreamKind::CopiedFiles,
         };
-        let Ok(mut stream) = open_uni(&session.conn, StreamKind::Clipboard).await else {
+        if !allows(shared, session, kind == StreamKind::CopiedFiles) {
+            continue;
+        }
+        let Ok(mut stream) = open_uni(&session.conn, kind).await else {
             // The connection is gone, and the session is about to notice.
             continue;
         };
@@ -150,7 +194,7 @@ pub(crate) async fn send(shared: &Arc<Shared>, session: &Session) -> EndReason {
                 newer = changed.is_ok();
                 false
             }
-            sent = send_content(&mut stream, &content, most(shared)) => sent.is_ok(),
+            sent = write(&mut stream, &copy, most(shared)) => sent.is_ok(),
         };
         if sent {
             let _ = stream.finish();
@@ -160,15 +204,23 @@ pub(crate) async fn send(shared: &Arc<Shared>, session: &Session) -> EndReason {
     }
 }
 
+async fn write(stream: &mut SendStream, copy: &Parcel, most: usize) -> crate::Result<()> {
+    match copy {
+        Parcel::Content(content) => send_content(stream, content, most).await,
+        Parcel::Files(files) => files::send_copied(stream, files).await,
+    }
+}
+
 /// Takes a copy from the other device. `number` counts them in the order in
 /// which they began to arrive.
 pub(crate) async fn receive(
     shared: &Arc<Shared>,
     session: &Session,
     mut stream: RecvStream,
+    files: bool,
     number: u64,
 ) {
-    if let Err(why) = take(shared, session, &mut stream, number).await {
+    if let Err(why) = take(shared, session, &mut stream, files, number).await {
         // An error says that the other side gave up first.
         let _ = stream.stop(why);
     }
@@ -179,13 +231,14 @@ async fn take(
     shared: &Arc<Shared>,
     session: &Session,
     stream: &mut RecvStream,
+    files: bool,
     number: u64,
 ) -> Result<(), VarInt> {
-    if !allowed(shared, session) {
+    if !allows(shared, session, files) {
         return Err(COPY_REFUSED);
     }
     let clipboard = shared.backend.clipboard().ok_or(COPY_FAILED)?;
-    let receiving = tokio::time::timeout(TIME, receive_content(stream, most(shared)));
+    let receiving = tokio::time::timeout(TIME, read(shared, stream, files));
     let content = tokio::select! {
         _ = session.over() => return Err(COPY_FAILED),
         content = receiving => match content {
@@ -195,14 +248,16 @@ async fn take(
         },
     };
     let _setting = shared.clipboards.setting.lock().await;
-    if !allowed(shared, session) {
+    if !allows(shared, session, files) {
         return Err(COPY_REFUSED);
     }
     if session.copies.load(Ordering::Relaxed) != number {
         return Ok(());
     }
-    shared.clipboards.guard.incoming(&content);
-    let set = tokio::task::spawn_blocking(move || clipboard.set(&content)).await;
+    if let Copied::Content(content) = &content {
+        shared.clipboards.guard.incoming(content);
+    }
+    let set = tokio::task::spawn_blocking(move || put(&*clipboard, &content)).await;
     if let Ok(Err(error)) = set {
         shared.events.notice(format!(
             "A copy from another device didn't reach this one's clipboard: {error}"
@@ -210,4 +265,22 @@ async fn take(
         return Err(COPY_FAILED);
     }
     Ok(())
+}
+
+async fn read(shared: &Shared, stream: &mut RecvStream, files: bool) -> crate::Result<Copied> {
+    let most = most(shared);
+    if files {
+        let folder = shared.store.folder();
+        let files = files::receive_copied(stream, folder, most as u64).await?;
+        Ok(Copied::Files(files))
+    } else {
+        receive_content(stream, most).await.map(Copied::Content)
+    }
+}
+
+fn put(clipboard: &dyn Clipboard, copied: &Copied) -> farhand_platform::Result<()> {
+    match copied {
+        Copied::Content(content) => clipboard.set(content),
+        Copied::Files(files) => clipboard.set_files(files),
+    }
 }

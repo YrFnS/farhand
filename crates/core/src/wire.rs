@@ -141,7 +141,8 @@ pub(crate) fn priority(kind: StreamKind) -> i32 {
         StreamKind::Audio => 3,
         StreamKind::Video => 2,
         StreamKind::Clipboard => 1,
-        StreamKind::File => 0,
+        StreamKind::CopiedFiles => 0,
+        StreamKind::File => -1,
     }
 }
 

@@ -1,10 +1,11 @@
 //! Uses a Kotlin backend the way a hosted session does.
 
+use std::path::PathBuf;
 use std::time::{Duration, Instant};
 
 use farhand_android::backend::Backend;
 use farhand_android::error::{Error, Result};
-use farhand_platform::HostBackend;
+use farhand_platform::{Copied, HostBackend};
 use farhand_proto::{InputEvent, Key, PointerButton, ScreenId, SystemKey, TouchPhase};
 use jni::Env;
 use jni::objects::JObject;
@@ -122,7 +123,10 @@ fn clipboard(backend: &Backend) -> Vec<String> {
     let (sender, copies) = std::sync::mpsc::channel();
     let watch = |mark: &'static str| {
         let sender = sender.clone();
-        clipboard.watch(Box::new(move |content| {
+        clipboard.watch(Box::new(move |copied| {
+            let Copied::Content(content) = copied else {
+                return;
+            };
             // The checks end when nobody listens any more.
             let _ = sender.send(format!("{mark} {content:?}"));
         }))
@@ -130,6 +134,8 @@ fn clipboard(backend: &Backend) -> Vec<String> {
     let mut said = vec![format!("watch {:?}", watch("first"))];
     said.push(format!("watch {:?}", watch("second")));
     said.push(format!("set {:?}", clipboard.set(&samples::clipboard())));
+    let files = ["/a/صورة.jpg", "/a/b"].map(PathBuf::from);
+    said.push(format!("files {:?}", clipboard.set_files(&files)));
     drop(clipboard);
     // The core asks for it again each time, and still wants to hear.
     let again = backend.clipboard().map(|it| it.set(&samples::clipboard()));

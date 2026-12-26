@@ -97,7 +97,7 @@
     <string name="right_control">Control</string>
     <string name="right_control_why">Touch, type and press buttons as if it were in your hand.</string>
     <string name="right_clipboard">Share the clipboard</string>
-    <string name="right_clipboard_why">What you copy on one can be pasted on the other.</string>
+    <string name="right_clipboard_why">What you copy on one can be pasted on the other. Files that are copied on a PC need the right below as well.</string>
     <string name="right_files">Send files here</string>
     <string name="right_files_why">They arrive in Downloads/farhand and never replace a file.</string>
     <string name="right_unattended">Connect without asking</string>

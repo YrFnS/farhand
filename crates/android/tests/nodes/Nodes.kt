@@ -72,9 +72,7 @@ private class Device(folder: File, name: String, port: Int) : HostBackend, NodeE
         override fun pointerBy(dx: Float, dy: Float) { hands += "by $dx $dy" }
         override fun button(button: PointerButton, down: Boolean) { hands += "$button $down" }
         override fun scroll(dx: Float, dy: Float) { hands += "scroll $dx $dy" }
-        override fun touch(id: Int, phase: TouchPhase, screen: Int, x: Float, y: Float) {
-            hands += "finger $id $phase $x $y"
-        }
+        override fun touch(id: Int, phase: TouchPhase, screen: Int, x: Float, y: Float) { hands += "finger $id $phase $x $y" }
         override fun key(usage: Int, down: Boolean) { hands += "key $usage $down" }
         override fun text(text: String) { hands += "text $text" }
         override fun system(key: SystemKey) { hands += "$key" }
@@ -86,6 +84,7 @@ private class Device(folder: File, name: String, port: Int) : HostBackend, NodeE
     override fun clipboard() = object : Clipboard {
         override fun watch(onChange: OnClipboard) { copied = onChange }
         override fun set(content: ClipboardContent) { copies += content }
+        override fun setFiles(paths: Array<String>) = Unit
     }
 
     override fun approval(id: Long, device: String, name: String) { heard += id }

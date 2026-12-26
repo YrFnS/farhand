@@ -1,3 +1,4 @@
+use std::path::PathBuf;
 use std::sync::mpsc::{Receiver, Sender, SyncSender, channel, sync_channel};
 use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
 use std::thread::{JoinHandle, ThreadId};
@@ -17,7 +18,7 @@ use windows::Win32::UI::WindowsAndMessaging::{
 use windows::core::w;
 
 use super::access::{Item, Named, Open};
-use super::content::{Raw, items};
+use super::content::{Raw, file_items, items};
 use crate::errors::failed;
 
 /// Programs put several kinds on the clipboard one after the other, and
@@ -126,7 +127,16 @@ impl Clipboard for WindowsClipboard {
         if content.is_empty() {
             return Ok(());
         }
-        let items = items(content, &self.named)?;
+        self.offer(items(content, &self.named)?)
+    }
+
+    fn set_files(&self, files: &[PathBuf]) -> Result<()> {
+        self.offer(file_items(files)?)
+    }
+}
+
+impl WindowsClipboard {
+    fn offer(&self, items: Vec<Item>) -> Result<()> {
         if self.watcher() == Some(std::thread::current().id()) {
             // Called from `on_change`. Waiting for this thread would be
             // waiting for ourselves.
@@ -256,9 +266,8 @@ impl Watcher {
         let raw = Raw::read(&open, &self.named, self.max_bytes);
         drop(open);
         self.last_read = count;
-        let content = raw.convert(self.max_bytes);
-        if !content.is_empty() {
-            on_change(content);
+        if let Some(copied) = raw.copied(self.max_bytes) {
+            on_change(copied);
         }
     }
 }

@@ -2,9 +2,9 @@ use std::io::Cursor;
 
 use super::*;
 use crate::{
-    ClipboardContent, Codec, DeviceId, DeviceInfo, HostMessage, InputEvent, Key, MacAddress,
-    Platform, PointerLook, PowerAct, Reach, ScreenId, ScreenShape, VideoRequest, ViewerMessage,
-    WakeTarget,
+    ClipboardContent, Codec, CopiedFile, CopiedFiles, DeviceId, DeviceInfo, HostMessage,
+    InputEvent, Key, MacAddress, Platform, PointerLook, PowerAct, Reach, ScreenId, ScreenShape,
+    StreamKind, VideoRequest, ViewerMessage, WakeTarget,
 };
 
 #[test]
@@ -55,6 +55,13 @@ fn the_wire_format_is_pinned() {
         encode(&request).unwrap(),
         [1, 0, 2, 1, 0, 0, 60, 0xa0, 0x9c, 1]
     );
+    let copied = CopiedFiles(vec![CopiedFile {
+        path: "a/b".into(),
+        size: 300,
+    }]);
+    assert_eq!(encode(&copied).unwrap(), [1, 3, b'a', b'/', b'b', 0xac, 2]);
+    assert_eq!(encode(&StreamKind::CopiedFiles).unwrap(), [4]);
+    assert_eq!(encode(&StreamKind::File).unwrap(), [5]);
     let reach = Reach {
         relays: vec!["ab".into()],
         wake: vec![WakeTarget {

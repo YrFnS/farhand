@@ -16,13 +16,14 @@ use std::sync::atomic::{AtomicU64, Ordering};
 use std::sync::{Arc, Mutex, OnceLock};
 use std::time::Duration;
 
-use farhand_proto::{ClipboardContent, DeviceId, EndReason, Rights};
+use farhand_proto::{DeviceId, EndReason, Rights};
 use iroh::endpoint::Connection;
 use tokio::sync::watch;
 use tokio_util::sync::CancellationToken;
 
 use crate::shared::Shared;
 use crate::store::Store;
+use crate::sync::Parcel;
 use crate::util::{lock, unix_seconds};
 use crate::wire::{Close, end_reason};
 use crate::{Event, Role, SessionId, SessionStatus, endpoint, guard};
@@ -48,7 +49,7 @@ pub(crate) struct Session {
     /// What this device may do there, as far as a host has said.
     pub theirs: watch::Sender<Option<Rights>>,
     /// The newest copy made here, on its way to the other device.
-    pub copy: watch::Sender<Option<Arc<ClipboardContent>>>,
+    pub copy: watch::Sender<Option<Arc<Parcel>>>,
     /// Counts the copies that began to arrive, so that a large one that was
     /// overtaken doesn't replace a newer one.
     pub copies: AtomicU64,

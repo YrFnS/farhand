@@ -41,7 +41,8 @@ Not all of this has run on real devices yet: see [how far it is](#how-far-it-is)
 
 **Share**
 
-- One clipboard for both devices, and the other device's sound.
+- One clipboard for both devices, small files copied on a PC included, and the
+  other device's sound.
 - Send files and folders, or fetch files from the other device. On Android also
   from the share menu.
 

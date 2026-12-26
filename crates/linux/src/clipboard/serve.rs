@@ -1,6 +1,7 @@
 //! Hands out what farhand put on the clipboard.
 
 use std::os::fd::OwnedFd;
+use std::path::PathBuf;
 use std::sync::Arc;
 use std::sync::atomic::{AtomicUsize, Ordering};
 use std::thread::Builder;
@@ -11,6 +12,7 @@ use rustix::event::{PollFd, PollFlags};
 use rustix::fs::{OFlags, fcntl_setfl};
 use rustix::io::{Errno, write};
 
+use super::uris;
 use crate::wire::wait_for;
 
 /// A program that stops reading for this long gets no more.
@@ -32,6 +34,8 @@ const TEXTS: [&str; 5] = [
 
 pub struct Offered {
     content: ClipboardContent,
+    /// The addresses of copied files, in each of the two forms.
+    files: Option<[String; 2]>,
     readers: AtomicUsize,
 }
 
@@ -39,17 +43,33 @@ impl Offered {
     pub fn new(content: &ClipboardContent) -> Self {
         Self {
             content: content.clone(),
+            files: None,
             readers: AtomicUsize::new(0),
         }
     }
 
+    pub fn files(files: &[PathBuf]) -> Self {
+        let list = uris::write(files);
+        let forms = [
+            list.join("\r\n") + "\r\n",
+            format!("copy\n{}", list.join("\n")),
+        ];
+        Self {
+            files: Some(forms),
+            ..Self::new(&ClipboardContent::default())
+        }
+    }
+
     pub fn is_empty(&self) -> bool {
-        self.content.is_empty()
+        self.content.is_empty() && self.files.is_none()
     }
 
     /// What other programs may ask for.
     pub fn kinds(&self) -> Vec<&'static str> {
         let mut kinds = Vec::new();
+        if self.files.is_some() {
+            kinds.extend([uris::LIST, uris::GNOME]);
+        }
         if self.content.png.is_some() {
             kinds.push("image/png");
         }
@@ -67,7 +87,15 @@ impl Offered {
         fn text(text: &Option<String>) -> &[u8] {
             text.as_deref().unwrap_or_default().as_bytes()
         }
+        let form = |at: usize| {
+            self.files
+                .as_ref()
+                .map_or("", |forms| &forms[at])
+                .as_bytes()
+        };
         match kind {
+            uris::LIST => form(0),
+            uris::GNOME => form(1),
             "image/png" => self.content.png.as_deref().unwrap_or_default(),
             "text/html" => text(&self.content.html),
             kind if TEXTS.contains(&kind) => text(&self.content.text),
