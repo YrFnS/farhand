@@ -15,6 +15,7 @@ use super::worker::Worker;
 use super::{FAREWELL, Session, asks, begin, finish};
 use crate::audio::AudioThread;
 use crate::input::host::{InputDesk, InputThread, read};
+use crate::input::silence::let_go_in_silence;
 use crate::line::Line;
 use crate::own_screen::ScreenThread;
 use crate::shared::Shared;
@@ -174,6 +175,7 @@ async fn serve(shared: &Arc<Shared>, session: &Arc<Session>, entered: Entered) -
         reason = streams::two_way(shared, session) => reason,
         reason = sync::send(shared, session) => reason,
         reason = reach::tell(shared, &host.control, HostMessage::Reach) => reason,
+        reason = let_go_in_silence(&session.conn, &host.input) => reason,
         reason = super::remember_later(shared, session) => reason,
     };
     session.end(reason);
