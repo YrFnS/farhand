@@ -96,6 +96,7 @@ export component PairPage inherits Rectangle {
                             clicked => { if (self.enabled) { Act.pair-link(link.text); link.text = ""; } }
                         }
                     }
+                    Hint { text: "A device behind another router isn't seen above. Of the two, the one behind the inner router has to scan the other's picture or take its link."; }
                 }
             }
         }
