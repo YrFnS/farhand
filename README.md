@@ -35,7 +35,8 @@ farhand is young, so expect rough edges.
 | | |
 | --- | --- |
 | **Used on real devices** | A Windows 11 PC and an Android 13 phone, both ways: pairing, picture, control and files. Only one of each, the PC with an NVIDIA card. |
-| **Built, tried only on stand-ins** | The app on Hyprland, clipboard and sound between a phone and a PC, waking a PC, and more. |
+| **Tested on one PC** | The app on Hyprland, between two private desktops of the same PC. Not yet by hand, or with another device. |
+| **Built, tried only on stand-ins** | Clipboard and sound between a phone and a PC, waking a PC, and more. |
 | **Not there yet** | A Windows PC's sign-in, lock screen and administrator prompts. |
 
 [`docs/status.md`](docs/status.md) says it for each part, with the known gaps.

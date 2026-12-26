@@ -1,9 +1,11 @@
 # What works
 
-As of December 25, 2026. The app has run between one Windows 11 PC with an
-NVIDIA card and one Android 13 phone. On one Hyprland PC only the screen and
-media checks ran, not the app itself. What no real device
-has shown yet is listed in
+As of December 26, 2026. The app has run between one Windows 11 PC with an
+NVIDIA card and one Android 13 phone. On one Hyprland PC with an NVIDIA card
+two farhands controlled each other, each on a private Hyprland 0.57.2 without a
+monitor, with keys and mouse played by the tests. Nobody has used it there by
+hand, or between that PC and another device. What no real device has shown yet
+is listed in
 [issue 43](https://github.com/YrFnS/farhand/issues/43).
 
 - **runs**: someone ran it there and saw it work.
@@ -21,14 +23,14 @@ has shown yet is listed in
 | Encoding and decoding on the processor | runs | encoding runs, decoding stand-in (Wine) | none |
 | Encoding on the graphics card | compiles | runs, on NVIDIA | runs |
 | Decoding on the graphics card | runs, on NVIDIA | runs, on NVIDIA | runs |
-| Mouse and keyboard | stand-in (Sway) | mouse runs, keyboard stand-in (Wine) | stand-in (emulator) |
+| Mouse and keyboard | runs (Hyprland) | mouse runs, keyboard stand-in (Wine) | stand-in (emulator) |
 | Touch | as the mouse | compiles | runs |
-| Clipboard | stand-in (Sway) | stand-in (Wine) | stand-in (emulator) |
+| Clipboard | runs (Hyprland) | stand-in (Wine) | stand-in (emulator) |
 | Files | runs | runs | runs |
 | A screen in the viewer's shape | stand-in (played Hyprland) | none | none |
 | Sound | runs | capture runs, playing compiles | stand-in (emulator), never listened to |
-| App windows, viewer | stand-in (Sway) | runs | runs |
-| Sign and stop while controlled | stand-in (Sway) | stand-in (Wine) | stand-in (emulator) |
+| App windows, viewer | runs (Hyprland) | runs | runs |
+| Sign and stop while controlled | runs (Hyprland) | stand-in (Wine) | stand-in (emulator) |
 | Start by itself | compiles | stand-in (Wine) | compiles |
 | Own relay | runs | compiles | compiles |
 | Wake on LAN | runs, packet only | stand-in (Wine) | compiles |
