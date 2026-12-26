@@ -48,6 +48,7 @@ mod pipeline;
 mod pool;
 #[cfg(windows)]
 mod qsv;
+mod quiet;
 mod rgb;
 mod scale;
 mod sound;

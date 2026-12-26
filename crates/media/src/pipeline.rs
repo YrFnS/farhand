@@ -8,6 +8,7 @@ use farhand_platform::{
 use farhand_proto::{ScreenId, VideoParams, VideoRequest};
 
 use crate::encoder::{VideoEncoder, open_encoder};
+use crate::quiet::Quiet;
 
 /// Where a capture may leave its pictures.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -37,15 +38,6 @@ const SMALL_REPEATS: u32 = 12;
 const LARGE_REPEATS: usize = 12;
 /// But never so large that a new picture has to wait for longer than this.
 const LARGEST: Duration = Duration::from_millis(134);
-/// So many small pictures in a row had room for more and nothing left to say.
-/// One alone can be the encoder's delay in following a new bitrate.
-const DONE: u32 = 3;
-/// NVIDIA's encoder goes quiet after a rough picture, with much left to say:
-/// for 9 pictures at 1440p and 8 Mbit/s. So this is for all whose bitrate has
-/// a price.
-/// shortcut: at 1 Mbit/s it is quiet for longer, and 1440p stays rough. Count
-/// what the key frame took too much if somebody has such a network.
-const DONE_SLOWLY: u32 = 20;
 /// To get sharp may take a byte for so many pixels.
 const PIXELS_A_BYTE: usize = 2;
 
@@ -65,8 +57,7 @@ pub struct PipelineSource {
     /// How often it has been sent again. More than never means that the screen
     /// rests.
     repeats: u32,
-    /// How many small ones came last.
-    small: u32,
+    quiet: Quiet,
     /// For how many pictures' time the next one counts.
     grown: u32,
     sent_at: Instant,
@@ -108,7 +99,7 @@ impl PipelineSource {
             pointer: true,
             to_sharpen: 0,
             repeats: 0,
-            small: 0,
+            quiet: Quiet::default(),
             grown: 1,
             sent_at: Instant::now(),
         })
@@ -157,11 +148,11 @@ impl PipelineSource {
         self.sent_at = Instant::now();
         self.repeats = if fresh { 0 } else { self.repeats + 1 };
         let free = self.encoder.free_bitrate();
-        let small = picture.bytes.len() < self.share() * self.grown as usize / 4;
-        self.small = if small && !fresh { self.small + 1 } else { 0 };
+        let share = self.share() * self.grown as usize;
+        let all = self.quiet.after(picture.bytes.len(), share, fresh, free);
         self.to_sharpen = if fresh {
             self.most_to_sharpen()
-        } else if self.small >= if free { DONE } else { DONE_SLOWLY } {
+        } else if all {
             0
         } else {
             self.to_sharpen.saturating_sub(picture.bytes.len())
