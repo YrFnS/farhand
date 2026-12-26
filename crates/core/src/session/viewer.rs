@@ -60,6 +60,13 @@ struct Viewer {
     calls: Calls,
 }
 
+/// What a host that let this device in has given.
+struct Entered {
+    send: SendStream,
+    recv: RecvStream,
+    welcome: Call,
+}
+
 impl Viewer {
     async fn run(self, device: DeviceId, messages: mpsc::Receiver<ViewerMessage>) -> EndReason {
         let conn = tokio::select! {
@@ -94,7 +101,7 @@ impl Viewer {
             entered = self.enter(&session) => entered,
         };
         let reason = match entered {
-            Ok((send, recv)) => self.look(&session, send, recv, messages).await,
+            Ok(entered) => self.look(&session, entered, messages).await,
             Err(reason) => reason,
         };
         finish(&self.shared, &session, reason);
@@ -102,7 +109,7 @@ impl Viewer {
         session.reason()
     }
 
-    async fn enter(&self, session: &Session) -> Result<(SendStream, RecvStream), EndReason> {
+    async fn enter(&self, session: &Session) -> Result<Entered, EndReason> {
         let failed = |_| EndReason::Failed;
         let (mut send, mut recv) = session.conn.open_bi().await.map_err(failed)?;
         let _ = send.set_priority(wire::CONTROL_PRIORITY);
@@ -129,8 +136,11 @@ impl Viewer {
                 info.app_version = heard::words(&info.app_version);
                 let screens = heard::screens(screens);
                 session.theirs.send_replace(Some(rights));
-                self.calls.send(Call::Welcome(info, rights, screens)).await;
-                Ok((send, recv))
+                Ok(Entered {
+                    send,
+                    recv,
+                    welcome: Call::Welcome(info, rights, screens),
+                })
             }
             Ok(HostMessage::End(reason)) => Err(reason),
             Err(FrameError::Io(_)) => Err(session.over().await),
@@ -154,15 +164,22 @@ impl Viewer {
     async fn look(
         &self,
         session: &Arc<Session>,
-        send: SendStream,
-        recv: RecvStream,
+        entered: Entered,
         messages: mpsc::Receiver<ViewerMessage>,
     ) -> EndReason {
+        let Entered {
+            send,
+            recv,
+            welcome,
+        } = entered;
         allow_streams(&session.conn, ONE_WAY_STREAMS, crate::transfers::STREAMS);
         begin(&self.shared, session);
         self.handle
             .progress
             .send_replace(Progress::Open(Arc::clone(session)));
+        // Only now, for the app may send files at once, and those would make a
+        // connection of their own while this one isn't open.
+        self.calls.send(welcome).await;
         let writer = tokio::spawn(streams::write_control(send, messages, |message| {
             *message == ViewerMessage::Bye
         }));

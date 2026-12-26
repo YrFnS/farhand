@@ -1,6 +1,6 @@
 use std::path::Path;
-use std::sync::Arc;
 use std::sync::atomic::{AtomicU64, Ordering};
+use std::sync::{Arc, OnceLock};
 use std::time::Duration;
 
 use farhand_proto::{
@@ -176,6 +176,8 @@ pub(super) struct View {
     pub log: Log<Seen>,
     /// How long the app takes for each picture, in milliseconds.
     pub slow_ms: AtomicU64,
+    /// What the app does as soon as it is welcome.
+    pub on_welcome: OnceLock<Box<dyn Fn() + Send + Sync>>,
 }
 
 impl View {
@@ -183,6 +185,7 @@ impl View {
         Self {
             log: Log::new(),
             slow_ms: AtomicU64::new(0),
+            on_welcome: OnceLock::new(),
         }
     }
 
@@ -214,6 +217,9 @@ impl View {
 
 impl ViewerEvents for View {
     fn welcome(&self, info: &DeviceInfo, rights: &Rights, screens: &[Screen]) {
+        if let Some(act) = self.on_welcome.get() {
+            act();
+        }
         self.log
             .push(Seen::Welcome(info.clone(), *rights, screens.to_vec()));
     }

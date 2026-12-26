@@ -1,9 +1,10 @@
 use std::path::PathBuf;
+use std::sync::{Arc, mpsc};
 
 use farhand_proto::{EndReason, Rights};
 
-use super::log::eventually;
-use super::setup::{Device, pair};
+use super::log::{PATIENCE, eventually};
+use super::setup::{Device, View, pair};
 use crate::transfers::STREAMS;
 use crate::{Direction, Error, Event, Role, TransferId, TransferState, TransferStatus};
 
@@ -73,6 +74,26 @@ fn an_open_session_carries_files_both_ways() {
     assert_eq!(result(&host, down), TransferState::Done(None));
     assert!(on_host.join("up").exists() && on_viewer.join("down").exists());
     assert_eq!(host.node.sessions().len(), 1);
+}
+
+#[test]
+fn an_app_that_is_welcome_can_send_over_that_session() {
+    let (host, viewer) = pair();
+    let id = host.id();
+    for _ in 0..20 {
+        let (tell, told) = mpsc::channel();
+        let shared = Arc::downgrade(viewer.node.shared());
+        let view = View::new();
+        let act = Box::new(move || {
+            let open = shared.upgrade().and_then(|it| it.sessions.open_with(id));
+            tell.send(open.is_some()).unwrap();
+        });
+        assert!(view.on_welcome.set(act).is_ok());
+        let looking = viewer.node.connect(id, Arc::new(view)).unwrap();
+        assert!(told.recv_timeout(PATIENCE).unwrap());
+        drop(looking);
+        eventually(|| viewer.node.sessions().is_empty() && host.node.sessions().is_empty());
+    }
 }
 
 #[test]
