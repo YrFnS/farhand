@@ -42,6 +42,17 @@ fn the_focused_screen_is_known() {
 }
 
 #[test]
+fn the_pointers_place_is_known() {
+    let answer = r#"{ "x": 1200, "y": -3 }"#;
+    let found = pointer_at(&hyprland("j/cursorpos", answer));
+    assert_eq!(found, Some((1200, -3)));
+    assert_eq!(
+        pointer_at(&hyprland("j/cursorpos", "unknown request")),
+        None
+    );
+}
+
+#[test]
 fn the_main_keyboard_is_the_persons_and_not_ours() {
     let answer = r#"{"mice":[],"keyboards":[
         {"name":"power-button","layout":"us","main":false},

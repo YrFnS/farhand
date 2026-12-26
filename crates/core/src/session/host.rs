@@ -226,6 +226,7 @@ impl Host {
             backend: Arc::clone(&shared.backend),
             rights: session.rights.subscribe(),
             control: control.clone(),
+            video: Arc::clone(&video),
         };
         let own_screen = Arc::new(Wanted::new());
         let own_screen_thread = ScreenThread {

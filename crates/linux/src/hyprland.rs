@@ -80,6 +80,13 @@ pub fn focused_screen(socket: &Path) -> Option<String> {
         .map(str::to_owned)
 }
 
+/// Where the pointer is, in units among all screens.
+pub fn pointer_at(socket: &Path) -> Option<(i32, i32)> {
+    let place = ask(socket, "j/cursorpos")?;
+    let side = |name: &str| i32::try_from(place[name].as_i64()?).ok();
+    Some((side("x")?, side("y")?))
+}
+
 pub fn main_keyboard(socket: &Path) -> Option<MainKeyboard> {
     let devices = ask(socket, "j/devices")?;
     // A program's keyboard only says what the program told it.

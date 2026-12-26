@@ -46,6 +46,7 @@ pub(super) struct FakeSystem {
     pub early_input: AtomicBool,
     pub wake: Mutex<Vec<WakeTarget>>,
     pub look: Mutex<Option<PointerLook>>,
+    pub pointer_at: Mutex<Option<(i32, i32)>>,
     pub makes_screens: AtomicBool,
 }
 
@@ -91,6 +92,7 @@ impl FakeSystem {
             early_input: AtomicBool::new(false),
             wake: Mutex::new(Vec::new()),
             look: Mutex::new(None),
+            pointer_at: Mutex::new(None),
             makes_screens: AtomicBool::new(false),
             log,
         }
@@ -178,6 +180,10 @@ impl HostBackend for FakeSystem {
             log: Arc::clone(&self.log),
             lose: Arc::clone(&self.lose_input),
         }))
+    }
+
+    fn pointer_at(&self) -> Option<(i32, i32)> {
+        *lock(&self.pointer_at)
     }
 
     fn pointer_look(&self) -> Option<PointerLook> {

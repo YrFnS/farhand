@@ -49,7 +49,7 @@ pub use dpi::use_real_pixels;
 #[cfg(windows)]
 pub use input::WindowsInput;
 #[cfg(windows)]
-pub use pointer_look::pointer_look;
+pub use pointer_look::{pointer_at, pointer_look};
 #[cfg(windows)]
 pub use power::power;
 #[cfg(windows)]

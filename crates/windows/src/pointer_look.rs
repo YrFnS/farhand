@@ -29,13 +29,24 @@ const NAMED: [(PCWSTR, PointerLook); 13] = [
 
 /// `None` while another desktop has the pointer, as the lock screen does.
 pub fn pointer_look() -> Option<PointerLook> {
+    let about = about()?;
+    Some(look(about.flags, about.hCursor))
+}
+
+/// The pixel under it, among all screens.
+pub fn pointer_at() -> Option<(i32, i32)> {
+    let at = about()?.ptScreenPos;
+    Some((at.x, at.y))
+}
+
+fn about() -> Option<CURSORINFO> {
     let mut about = CURSORINFO {
         cbSize: size_of::<CURSORINFO>() as u32,
         ..CURSORINFO::default()
     };
     // SAFETY: the pointer is to a live record that says its size.
     unsafe { GetCursorInfo(&raw mut about) }.ok()?;
-    Some(look(about.flags, about.hCursor))
+    Some(about)
 }
 
 fn look(flags: CURSORINFO_FLAGS, shape: HCURSOR) -> PointerLook {

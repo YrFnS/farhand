@@ -57,8 +57,6 @@ without a graphics card.
 - Over a Linux PC the viewer's pointer is always an arrow: `wlr-screencopy`
   leaves it out and doesn't say what it looks like. The newer
   `ext-image-copy-capture` can; whether Hyprland's does is not known yet.
-- While the viewer draws the pointer, it doesn't show what the PC's own mouse
-  does. A viewer that may only look sees it in the picture.
 - Only Hyprland is asked for such a screen. Windows needs a display driver for
   one, and Sway can't give it a name.
 - The FFmpeg in the Windows installer has the encoders of NVIDIA, AMD and Intel
@@ -114,6 +112,9 @@ without a graphics card.
 - farhand asks to run as administrator only where its settings say so, which
   they don't at first. Without it no device controls a program that does. A
   device that controls the PC can't turn that on.
+- While the viewer draws the pointer, it isn't in the pictures. When somebody
+  else moves it, as with the PC's own mouse, it is, until the viewer moves
+  again. Sway doesn't say where the pointer is, so it stays unseen there.
 - What a viewer that vanished held down is let go of after 1.5 seconds. Three
   signs of life are missing then. Its session ends after 5, so a short gap in
   the line loses a held key and not the session.

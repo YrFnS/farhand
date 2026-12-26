@@ -96,6 +96,11 @@ impl LinuxDesktop {
         LinuxInput::open(&self.place, self.names.clone())
     }
 
+    /// Where the pointer is. Only Hyprland says so.
+    pub fn pointer_at(&self) -> Option<(i32, i32)> {
+        crate::hyprland::pointer_at(self.place.hyprland.as_ref()?)
+    }
+
     pub fn open_sound(&self) -> Result<PipeWireSound> {
         PipeWireSound::open(&self.place)
     }

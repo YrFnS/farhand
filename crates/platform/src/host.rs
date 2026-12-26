@@ -64,6 +64,12 @@ pub trait HostBackend: Send + Sync {
         None
     }
 
+    /// Where the pointer is, in any unit: only whether it moved matters.
+    /// `None` where the system doesn't say.
+    fn pointer_at(&self) -> Option<(i32, i32)> {
+        None
+    }
+
     /// The sound the device plays, not its microphone.
     fn open_audio(&self) -> Result<Box<dyn AudioSource>> {
         Err(Error::Unsupported(
