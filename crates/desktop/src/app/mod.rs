@@ -50,6 +50,8 @@ pub struct App {
     sessions: Vec<SessionStatus>,
     transfers: Vec<TransferStatus>,
     dropped: Vec<PathBuf>,
+    #[cfg(target_os = "linux")]
+    lid: crate::sys::lid::Lid,
     /// A window to pick files for another device is open.
     picking: Arc<AtomicBool>,
     /// What to say once there is a window.
@@ -200,6 +202,8 @@ pub fn run(instance: Instance, background: bool, demo: bool) -> Result<(), Strin
         sessions: Vec::new(),
         transfers: Vec::new(),
         dropped: Vec::new(),
+        #[cfg(target_os = "linux")]
+        lid: crate::sys::lid::Lid::default(),
         picking: Arc::default(),
         notice: None,
         news: news::News::default(),
@@ -268,6 +272,7 @@ impl App {
     fn settings_changed(&mut self) {
         let settings = self.net().map(|net| net.settings());
         CODECS.set(settings.unwrap_or_default().codecs);
+        self.stay_awake();
         #[cfg(windows)]
         {
             let result = crate::sys::keyboard::set_stop_key(&self.prefs.stop_key);

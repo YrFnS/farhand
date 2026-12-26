@@ -110,22 +110,24 @@ impl App {
     }
 
     /// The PC doesn't fall asleep in the middle of something.
-    #[cfg(windows)]
-    fn stay_awake(&self) {
-        let looks = self
-            .sessions
-            .iter()
-            .any(|session| session.role == Role::Viewer);
+    pub(super) fn stay_awake(&mut self) {
         let sends = self
             .transfers
             .iter()
             .any(|transfer| transfer.state == TransferState::Running);
-        crate::sys::awake::Awake::when(looks, sends || !self.sessions.is_empty()).wish();
+        let works = sends || !self.sessions.is_empty();
+        #[cfg(windows)]
+        {
+            let looks = self
+                .sessions
+                .iter()
+                .any(|session| session.role == Role::Viewer);
+            crate::sys::awake::Awake::when(looks, works).wish();
+        }
+        // Capturing keeps the screen on, and Hyprland itself never sleeps.
+        #[cfg(target_os = "linux")]
+        self.lid.ignore(works && self.prefs.lid_closed);
     }
-
-    /// Capturing keeps the screen on, and Hyprland itself never sleeps.
-    #[cfg(target_os = "linux")]
-    fn stay_awake(&self) {}
 
     /// Ends every session in which this PC is controlled.
     pub(super) fn stop_hosting() {

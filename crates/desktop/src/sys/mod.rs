@@ -25,6 +25,8 @@ pub mod keyboard;
 #[path = "kinds_windows.rs"]
 pub mod kinds;
 #[cfg(target_os = "linux")]
+pub mod lid;
+#[cfg(target_os = "linux")]
 #[path = "notify_linux.rs"]
 pub mod notify;
 #[cfg(windows)]

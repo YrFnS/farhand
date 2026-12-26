@@ -10,6 +10,7 @@ mod buttons;
 mod endings;
 mod eyes;
 mod input;
+mod lid;
 mod notes;
 mod own_screen;
 mod pc;

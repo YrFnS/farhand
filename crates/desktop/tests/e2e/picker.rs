@@ -71,8 +71,7 @@ impl Picker {
             asked: Arc::clone(&asked),
             picks,
         };
-        let address = format!("unix:path={}", pc.sway.folder.join("bus").display());
-        let bus = connection::Builder::address(address.as_str())
+        let bus = connection::Builder::address(pc.bus_address().as_str())
             .and_then(|bus| bus.name("org.freedesktop.portal.Desktop"))
             .and_then(|bus| bus.serve_at("/org/freedesktop/portal/desktop", portal))
             .and_then(connection::Builder::build);
