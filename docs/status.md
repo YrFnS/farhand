@@ -26,7 +26,7 @@ is listed in
 | Mouse and keyboard | runs (Hyprland) | mouse runs, keyboard stand-in (Wine) | stand-in (emulator) |
 | Touch | as the mouse | compiles | runs |
 | Clipboard | runs (Hyprland) | stand-in (Wine) | stand-in (emulator) |
-| Files | runs | runs | runs |
+| Files | runs | runs | runs. Picking a folder compiles |
 | A screen in the viewer's shape | stand-in (played Hyprland) | none | none |
 | Sound | runs | capture runs, playing compiles | stand-in (emulator), never listened to |
 | App windows, viewer | runs (Hyprland) | runs | runs |
@@ -76,14 +76,13 @@ without a graphics card.
   on it gets readable.
 - Thin coloured edges on small text, as from Windows' ClearType, stay a little
   blurred: phones' decoders take colours at half the size only.
-- A screen that never rests, such as one with a moving wallpaper, is never sent
-  again to get sharp.
 - A farhand that is to run as administrator asks at each start, also at login.
   Until someone at the PC says yes it runs without those rights, and while the
   question is open devices get no picture.
-- Two devices on different routers at home don't see each other under "Nearby".
-  A phone behind the inner router has to scan the other's picture, and a PC
-  takes its link. Two that are each behind an inner router of their own need a relay.
+- Two devices on different routers at home don't see each other under "Nearby":
+  no network carries that further. Pairing says which of the two has to scan
+  or take the link: the one behind the inner router. Two that are each behind
+  an inner router of their own need a relay.
 - A phone behind a second router that sleeps on its battery may stop knocking,
   and can't be called until it wakes. Not tried yet: a charging one goes on.
 - The Hyprland PC froze during the first run of the screen check. Later runs
