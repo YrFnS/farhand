@@ -20,7 +20,7 @@ use windows::Win32::System::Services::{
 use windows::Win32::System::SystemInformation::GetTickCount64;
 use windows::core::{PWSTR, Result, w};
 
-use crate::launch::{self, Child, Job};
+use crate::launch::{self, Child};
 use crate::network;
 use crate::report::{folder, say};
 
@@ -30,8 +30,12 @@ static STATUS: OnceLock<usize> = OnceLock::new();
 /// A loop that took this long didn't run: the PC slept or was off.
 const GAP: Duration = Duration::from_secs(15);
 const NO_SESSION: u32 = u32::MAX;
-/// A helper that keeps failing isn't started for ever.
-const STARTS: u32 = 5;
+/// A helper that keeps failing isn't started for ever. While Windows starts
+/// the session may be there before its desktop is, so the tries are spread out.
+const STARTS: u32 = 15;
+const BETWEEN: Duration = Duration::from_secs(4);
+const RUNS: &str = "service: runs";
+const STOPPED: &str = "stopped as it should be";
 
 pub fn stopping() -> bool {
     STOP.load(Ordering::Relaxed)
@@ -78,7 +82,7 @@ unsafe extern "system" fn control(what: u32, _: u32, _: *mut c_void, _: *mut c_v
     match what {
         SERVICE_CONTROL_STOP | SERVICE_CONTROL_SHUTDOWN => {
             if !STOP.swap(true, Ordering::Relaxed) {
-                say("stopped as it should be");
+                say(STOPPED);
             }
             tell(SERVICE_STOP_PENDING);
             NO_ERROR.0
@@ -102,19 +106,18 @@ unsafe extern "system" fn begin(_: u32, _: *mut PWSTR) {
 
 fn work() -> Result<()> {
     let before = std::fs::read_to_string(folder().join("report.txt")).unwrap_or_default();
-    let last = before.lines().last().unwrap_or_default();
     say("");
-    if !last.is_empty() && !last.ends_with("stopped as it should be") {
+    if broke_off(&before) {
         say("service: last time it ended all of a sudden, as when the plug is pulled");
     }
-    say(&format!("service: runs, {} after Windows started", up()));
+    say(&format!("{RUNS}, {} after Windows started", up()));
     std::thread::spawn(network::watch);
 
     launch::may_start_others()?;
-    let job = Job::new()?;
-    let mut media = Media::start(&job);
+    let mut media = Media::start();
     let mut helper: Option<(u32, Child)> = None;
     let (mut session, mut starts) = (NO_SESSION, 0);
+    let mut tried: Option<Instant> = None;
     let mut last = SystemTime::now();
     while !stopping() {
         let gap = last.elapsed().unwrap_or_default();
@@ -133,18 +136,23 @@ fn work() -> Result<()> {
                 "service: the PC's own screen shows session {now}, {} after Windows started",
                 up()
             ));
-            (session, starts) = (now, 0);
+            (session, starts, tried) = (now, 0, None);
         }
         let there = helper
             .as_ref()
             .is_some_and(|(of, child)| *of == session && child.runs());
         if !there {
             if let Some((_, old)) = helper.take() {
-                old.end();
+                if old.runs() {
+                    old.end();
+                } else {
+                    say(&format!("service: the helper ended with {}", old.code()));
+                }
             }
-            if session != NO_SESSION && starts < STARTS {
-                starts += 1;
-                match launch::helper(session, &job) {
+            let due = tried.is_none_or(|tried| tried.elapsed() > BETWEEN);
+            if session != NO_SESSION && starts < STARTS && due {
+                (starts, tried) = (starts + 1, Some(Instant::now()));
+                match launch::helper(session) {
                     Ok(child) => helper = Some((session, child)),
                     Err(why) => say(&format!("service: the helper doesn't start: {why}")),
                 }
@@ -156,18 +164,26 @@ fn work() -> Result<()> {
     Ok(())
 }
 
+/// Whether the run before this one ended without having been told to. What came
+/// after that word doesn't count: the helper lives on for a moment.
+fn broke_off(report: &str) -> bool {
+    report
+        .rsplit_once(RUNS)
+        .is_some_and(|(_, run)| !run.contains(STOPPED))
+}
+
 /// The encoders are tried once, not at each start.
 struct Media(Option<(Child, Instant)>);
 
 impl Media {
-    fn start(job: &Job) -> Self {
+    fn start() -> Self {
         let output = folder().join("encoders.txt");
         if output.exists() {
             return Self(None);
         }
         let started = File::create(&output)
             .map_err(windows::core::Error::from)
-            .and_then(|file| launch::encoders(&folder().join("check_media.exe"), &file, job));
+            .and_then(|file| launch::encoders(&folder().join("check_media.exe"), &file));
         match started {
             Ok(child) => {
                 say("encoders: trying them as LocalService in session 0");
@@ -185,7 +201,10 @@ impl Media {
             return;
         };
         if !child.runs() {
-            say("encoders: done, see encoders.txt");
+            say(&format!(
+                "encoders: done with {}, see encoders.txt",
+                child.code()
+            ));
         } else if since.elapsed() > Duration::from_secs(600) {
             child.end();
             say("encoders: ended after 10 minutes, see encoders.txt for how far they came");
@@ -193,5 +212,21 @@ impl Media {
             return;
         }
         self.0 = None;
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn a_line_after_the_stop_is_no_pulled_plug() {
+        let stopped = format!("1  {RUNS}, 9 s\r\n2  {STOPPED}\r\n");
+        assert!(!broke_off(""));
+        assert!(!broke_off(&stopped));
+        assert!(!broke_off(&format!("{stopped}3  helper: desktop\r\n")));
+        assert!(broke_off(&format!(
+            "{stopped}3  {RUNS}, 8 s\r\n4  helper\r\n"
+        )));
     }
 }

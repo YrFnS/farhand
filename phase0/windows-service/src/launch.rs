@@ -18,16 +18,19 @@ use windows::Win32::System::JobObjects::{
     SetInformationJobObject,
 };
 use windows::Win32::System::Threading::{
-    CREATE_NO_WINDOW, CreateProcessAsUserW, GetCurrentProcess, OpenProcessToken,
-    PROCESS_INFORMATION, STARTF_USESTDHANDLES, STARTUPINFOW, TerminateProcess, WaitForSingleObject,
+    CREATE_NO_WINDOW, CreateProcessAsUserW, GetCurrentProcess, GetExitCodeProcess,
+    OpenProcessToken, PROCESS_INFORMATION, STARTF_USESTDHANDLES, STARTUPINFOW, TerminateProcess,
+    WaitForSingleObject,
 };
 use windows::core::{HSTRING, Owned, PCWSTR, PWSTR, Result, w};
 
-/// Ends every program in it when this process ends, however it ends.
-pub struct Job(Owned<HANDLE>);
+/// Ends the program in it when this process ends, however it ends. One job for
+/// each program: those of one job must all be in the same session, and the
+/// helper and the encoders' check aren't.
+struct Job(Owned<HANDLE>);
 
 impl Job {
-    pub fn new() -> Result<Self> {
+    fn new() -> Result<Self> {
         let mut limits = JOBOBJECT_EXTENDED_LIMIT_INFORMATION::default();
         limits.BasicLimitInformation.LimitFlags = JOB_OBJECT_LIMIT_KILL_ON_JOB_CLOSE;
         // SAFETY: the new handle has no other owner, and the record is live
@@ -45,17 +48,30 @@ impl Job {
     }
 }
 
-pub struct Child(Owned<HANDLE>);
+pub struct Child {
+    process: Owned<HANDLE>,
+    _job: Job,
+}
 
 impl Child {
     pub fn runs(&self) -> bool {
         // SAFETY: the handle is open. 0 means that the process has ended.
-        unsafe { WaitForSingleObject(*self.0, 0) }.0 != 0
+        unsafe { WaitForSingleObject(*self.process, 0) }.0 != 0
     }
 
     pub fn end(&self) {
         // SAFETY: the handle is open and is that of a process started here.
-        let _ = unsafe { TerminateProcess(*self.0, 1) };
+        let _ = unsafe { TerminateProcess(*self.process, 1) };
+    }
+
+    /// How it ended, for a program that did.
+    pub fn code(&self) -> String {
+        let mut code = 0;
+        // SAFETY: the handle is open and the pointer is live.
+        match unsafe { GetExitCodeProcess(*self.process, &raw mut code) } {
+            Ok(()) => format!("code 0x{code:X}"),
+            Err(why) => format!("an unknown code: {why}"),
+        }
     }
 }
 
@@ -90,7 +106,7 @@ pub fn may_start_others() -> Result<()> {
 }
 
 /// This program again, as LocalSystem, where the person at the PC is.
-pub fn helper(session: u32, job: &Job) -> Result<Child> {
+pub fn helper(session: u32) -> Result<Child> {
     let own = own_token()?;
     let mut token = HANDLE::default();
     // SAFETY: the pointers are live, the new token has no other owner, and a
@@ -114,12 +130,12 @@ pub fn helper(session: u32, job: &Job) -> Result<Child> {
         token
     };
     let program = std::env::current_exe().unwrap_or_default();
-    start(*token, &program, "helper", None, job)
+    start(*token, &program, "helper", None)
 }
 
 /// The encoders' check as LocalService, in session 0. What it says goes into
 /// `output`.
-pub fn encoders(program: &Path, output: &std::fs::File, job: &Job) -> Result<Child> {
+pub fn encoders(program: &Path, output: &std::fs::File) -> Result<Child> {
     let mut token = HANDLE::default();
     // SAFETY: the names are constants, the pointer is live, and the new token
     // has no other owner.
@@ -134,27 +150,24 @@ pub fn encoders(program: &Path, output: &std::fs::File, job: &Job) -> Result<Chi
         )?;
         Owned::new(token)
     };
-    start(
-        *token,
-        program,
-        "",
-        Some(HANDLE(output.as_raw_handle())),
-        job,
-    )
+    start(*token, program, "", Some(HANDLE(output.as_raw_handle())))
 }
 
-fn start(
-    token: HANDLE,
-    program: &Path,
-    word: &str,
-    output: Option<HANDLE>,
-    job: &Job,
-) -> Result<Child> {
+fn start(token: HANDLE, program: &Path, word: &str, output: Option<HANDLE>) -> Result<Child> {
+    let job = Job::new()?;
     let line = format!("\"{}\" {word}", program.display());
     let mut line: Vec<u16> = line.encode_utf16().chain([0]).collect();
-    let mut desktop: Vec<u16> = "winsta0\\default\0".encode_utf16().collect();
+    // Without a word a program gets the desktop of the one that starts it, and
+    // LocalService may not use LocalSystem's: it would end before it began. An
+    // empty word has Windows pick the one that belongs to the account.
+    let desktop = match output {
+        Some(_) => "\0",
+        None => "winsta0\\default\0",
+    };
+    let mut desktop: Vec<u16> = desktop.encode_utf16().collect();
     let mut how = STARTUPINFOW {
         cb: size_of::<STARTUPINFOW>() as u32,
+        lpDesktop: PWSTR(desktop.as_mut_ptr()),
         ..STARTUPINFOW::default()
     };
     if let Some(output) = output {
@@ -163,8 +176,6 @@ fn start(
         how.hStdError = output;
         // SAFETY: the handle is open while its file is borrowed.
         unsafe { SetHandleInformation(output, HANDLE_FLAG_INHERIT.0, HANDLE_FLAG_INHERIT) }?;
-    } else {
-        how.lpDesktop = PWSTR(desktop.as_mut_ptr());
     }
     let mut new = PROCESS_INFORMATION::default();
     // SAFETY: every text ends with a zero and outlives the call, as do the
@@ -184,8 +195,12 @@ fn start(
             &raw mut new,
         )?;
         drop(Owned::new(new.hThread));
-        let child = Child(Owned::new(new.hProcess));
-        if let Err(why) = AssignProcessToJobObject(*job.0, new.hProcess) {
+        let assigned = AssignProcessToJobObject(*job.0, new.hProcess);
+        let child = Child {
+            process: Owned::new(new.hProcess),
+            _job: job,
+        };
+        if let Err(why) = assigned {
             // It must not outlive the service.
             child.end();
             return Err(why);
