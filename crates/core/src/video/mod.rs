@@ -11,6 +11,7 @@
 //! The viewer reads the newest stream only and forgets the one before it, in
 //! the middle of a picture if need be.
 
+mod answers;
 pub(crate) mod desk;
 pub(crate) mod flow;
 mod known;
