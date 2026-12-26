@@ -63,9 +63,8 @@ without a graphics card.
   screen its ordinary shape back until the phone is turned.
 - Only Hyprland is asked for such a screen. Windows needs a display driver for
   one, and Sway can't give it a name.
-- The small FFmpeg for Windows encodes on NVIDIA cards and on the processor.
-  An AMD or Intel card needs the full one. The Windows installer has the small
-  one.
+- The FFmpeg in the Windows installer has the encoders of NVIDIA, AMD and Intel
+  cards. Only NVIDIA's has run on a real card.
 - Once a key kept repeating on the Windows PC around the time a phone was
   connected, until a restart. Whether farhand did it is not known.
 - Keys held when a viewer dies are let go of after 5 seconds.

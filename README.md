@@ -88,9 +88,9 @@ farhand is young, so expect rough edges.
 ## What it needs
 
 - **Phone**: Android 13 or newer, with a 64-bit ARM processor, as nearly all have.
-- **Windows**: 10 (21H2) or 11, 64-bit. Only 11 has been tried. An NVIDIA card
-  sends the picture best. With another card the download uses the processor,
-  and a farhand you build yourself uses the card.
+- **Windows**: 10 (21H2) or 11, 64-bit. Only 11 has been tried. The graphics
+  card sends the picture: NVIDIA's has been tried, AMD's and Intel's not yet.
+  Where the card can't, the processor does it.
 - **Linux**: Arch with Hyprland.
 
 ## Does the phone need developer mode?

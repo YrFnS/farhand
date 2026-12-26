@@ -115,9 +115,9 @@ devices. They have to be on the same network, or in the same VPN.
 
 - **A newer farhand** that you built: `git pull`, then the same command. A running farhand is
   replaced and started again.
-- **A smaller farhand on Windows**, for a PC with an NVIDIA card:
+- **A smaller farhand on Windows**:
   `scripts/ffmpeg.sh` on the Linux laptop builds an FFmpeg with only what
-  farhand uses, 9 MB in place of the full one. Take `target/ffmpeg-windows` to
+  farhand uses, 12 MB in place of the full one. Take `target/ffmpeg-windows` to
   the PC, name it with `$env:FFMPEG_DIR = 'C:\...\ffmpeg-windows'`, and run
   the usual command in the same window.
 - **Start with the PC**: a switch in farhand's settings.

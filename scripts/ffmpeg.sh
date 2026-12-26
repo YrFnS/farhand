@@ -8,8 +8,7 @@
 # Take the finished folder to the Windows PC and name it before the usual
 # script: $env:FFMPEG_DIR = 'C:\...\ffmpeg-windows'
 #
-# For NVIDIA cards and the processor. An AMD or Intel card needs the full
-# FFmpeg that windows.ps1 asks for. x264 makes the result GPL.
+# For NVIDIA, AMD and Intel cards and the processor. x264 makes the result GPL.
 set -euo pipefail
 
 repo=$(cd "$(dirname "$0")/.." && pwd)
@@ -30,6 +29,10 @@ parts=(
      de68ca43d0c6e09baeb86a38ed5cde86b0a84a21d6babcc569804201dc9df133"
     "nv-codec-headers-12.1.14.0.tar.xz $ubuntu/universe/n/nv-codec-headers/nv-codec-headers_12.1.14.0.orig.tar.xz
      0ca1a0c85b149646fa6ce4d600584507fdccf5a23d58e668d8701e89cee0c3fb"
+    "amf-headers-1.5.3.tar.gz https://github.com/GPUOpen-LibrariesAndSDKs/AMF/releases/download/v1.5.3/AMF-headers-v1.5.3.tar.gz
+     0f521ad98041f8001147cded4a660127f18b1c27a801a5cd691bda1fa48381be"
+    "libvpl-2.18.0.tar.gz https://github.com/intel/libvpl/archive/refs/tags/v2.18.0.tar.gz
+     94c7cec85c81564f5d3c2f0226dfd74c72cdcc35ab881a4b143d27ec6c2028be"
 )
 
 stop() {
@@ -38,7 +41,7 @@ stop() {
 }
 
 missing=()
-for tool in "$host-gcc:mingw-w64-gcc" nasm:nasm make:make pkg-config:pkgconf curl:curl xz:xz; do
+for tool in "$host-gcc:mingw-w64-gcc" "$host-g++:mingw-w64-gcc" cmake:cmake nasm:nasm make:make pkg-config:pkgconf curl:curl xz:xz; do
     command -v "${tool%%:*}" >/dev/null || missing+=("${tool#*:}")
 done
 [ ${#missing[@]} -eq 0 ] ||
@@ -85,6 +88,16 @@ quietly ./configure --host=$host --cross-prefix=$host- --prefix="$libs" --enable
 quietly make -j"$jobs" install
 
 quietly make -C "$work/nv-codec-headers" PREFIX="$libs" install
+cp -r "$work/amf-headers/AMF" "$libs/include/"
+
+# Only what finds Intel's driver, which has the encoder itself.
+echo "Building libvpl"
+quietly cmake -S "$work/libvpl" -B "$work/libvpl/made" -DCMAKE_BUILD_TYPE=Release \
+    -DCMAKE_SYSTEM_NAME=Windows -DCMAKE_SYSTEM_PROCESSOR=AMD64 \
+    -DCMAKE_C_COMPILER=$host-gcc -DCMAKE_CXX_COMPILER=$host-g++ -DCMAKE_RC_COMPILER=$host-windres \
+    -DCMAKE_INSTALL_PREFIX="$libs" -DCMAKE_INSTALL_LIBDIR=lib \
+    -DBUILD_SHARED_LIBS=OFF -DBUILD_EXAMPLES=OFF -DINSTALL_EXAMPLES=OFF
+quietly cmake --build "$work/libvpl/made" -j"$jobs" --target install
 
 echo "Building FFmpeg"
 cd "$work/ffmpeg"
@@ -95,10 +108,11 @@ quietly ./configure --prefix="$done" --target-os=mingw32 --arch=x86_64 \
     --disable-avdevice --disable-avformat --disable-avfilter --disable-network --disable-debug \
     --disable-w32threads --enable-pthreads \
     --enable-libx264 --enable-libopus --enable-ffnvcodec --enable-nvenc --enable-d3d11va \
-    --enable-encoder=h264_nvenc,hevc_nvenc,libx264,libopus \
+    --enable-amf --enable-libvpl \
+    --enable-encoder=h264_nvenc,hevc_nvenc,h264_amf,hevc_amf,h264_qsv,hevc_qsv,libx264,libopus \
     --enable-decoder=h264,hevc,opus \
     --enable-hwaccel=h264_d3d11va,h264_d3d11va2,hevc_d3d11va,hevc_d3d11va2 \
-    --extra-ldflags=-static-libgcc --extra-libs="-Wl,-Bstatic,-lwinpthread"
+    --extra-ldflags=-static-libgcc --extra-libs="-Wl,-Bstatic,-lstdc++,-lwinpthread"
 quietly make -j"$jobs" install
 
 # Where Microsoft's linker looks for them.
