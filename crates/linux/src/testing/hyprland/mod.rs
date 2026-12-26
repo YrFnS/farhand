@@ -4,6 +4,7 @@
 
 mod state;
 
+use std::collections::BTreeMap;
 use std::fs;
 use std::io::{Read, Write};
 use std::os::unix::net::{UnixListener, UnixStream};
@@ -12,7 +13,7 @@ use std::sync::atomic::{AtomicU32, Ordering};
 use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
 use std::thread;
 
-use state::{Monitor, State, Workspace};
+use state::{Area, Monitor, State, Workspace};
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Version {
@@ -27,6 +28,7 @@ pub struct FakeHyprland {
     state: Arc<Mutex<State>>,
     /// How many more questions get an answer, and how many after them none.
     busy: Arc<Mutex<(u32, u32)>>,
+    listeners: Arc<Mutex<Vec<UnixStream>>>,
 }
 
 impl FakeHyprland {
@@ -37,6 +39,8 @@ impl FakeHyprland {
             .zip(monitors)
             .map(|(number, name)| Monitor {
                 name: (*name).into(),
+                number: number - 1,
+                x: (number - 1) * 1920,
                 size: (1920, 1080),
                 scale: "1".into(),
                 shown: number.to_string(),
@@ -54,6 +58,7 @@ impl FakeHyprland {
                 })
                 .collect(),
             monitors,
+            floating: BTreeMap::new(),
             rule: None,
             orders: Vec::new(),
             on_order: Box::new(|_| {}),
@@ -73,11 +78,51 @@ impl FakeHyprland {
                 }
             }
         });
+        let news = UnixListener::bind(folder.join(".socket2.sock")).unwrap();
+        let listeners = Arc::new(Mutex::new(Vec::new()));
+        let more = listeners.clone();
+        thread::spawn(move || {
+            for stream in news.incoming().flatten() {
+                more.lock().unwrap().push(stream);
+            }
+        });
         Self {
             socket,
             state,
             busy,
+            listeners,
         }
+    }
+
+    /// Tells everybody who listens, as `event>>data`.
+    fn say(&self, line: &str) {
+        let mut listeners = self.listeners.lock().unwrap();
+        listeners.retain_mut(|stream| writeln!(stream, "{line}").is_ok());
+    }
+
+    /// How many programs hear its news.
+    pub fn listeners(&self) -> usize {
+        self.listeners.lock().unwrap().len()
+    }
+
+    /// Opens a window that floats there.
+    pub fn open_floating(&self, workspace: &str, window: &str, area: Area) {
+        self.open(workspace, window);
+        self.state().floating.insert(window.into(), area);
+        let window = window.trim_start_matches("0x");
+        self.say(&format!(
+            "openwindow>>{window},{workspace},app,An app, open"
+        ));
+    }
+
+    pub fn area_of(&self, window: &str) -> Option<Area> {
+        self.state().floating.get(window).copied()
+    }
+
+    /// The person saves their settings.
+    pub fn reload(&self) {
+        self.state().reload();
+        self.say("configreloaded>>");
     }
 
     /// In a folder of its own.
@@ -151,6 +196,7 @@ impl FakeHyprland {
 impl Drop for FakeHyprland {
     fn drop(&mut self) {
         _ = fs::remove_file(&self.socket);
+        _ = fs::remove_file(self.socket.with_file_name(".socket2.sock"));
     }
 }
 

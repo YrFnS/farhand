@@ -10,6 +10,7 @@ use serde_json::Value;
 
 use crate::hyprland::{list, tell};
 
+#[derive(Clone)]
 pub struct Hyprland {
     pub socket: PathBuf,
     pub lua: bool,
@@ -31,6 +32,15 @@ pub enum Order<'a> {
     MoveWindow {
         window: &'a str,
         workspace: &'a str,
+    },
+    /// For windows that float.
+    Resize {
+        window: &'a str,
+        size: (i64, i64),
+    },
+    Place {
+        window: &'a str,
+        at: (i64, i64),
     },
 }
 
@@ -90,6 +100,18 @@ fn in_lua(order: &Order) -> String {
             quoted(&format!("address:{window}")),
             quoted(workspace)
         ),
+        Order::Resize { window, size } => format!(
+            "/dispatch hl.dsp.window.resize({{ window = {}, x = {}, y = {} }})",
+            quoted(&format!("address:{window}")),
+            size.0,
+            size.1
+        ),
+        Order::Place { window, at } => format!(
+            "/dispatch hl.dsp.window.move({{ window = {}, x = {}, y = {} }})",
+            quoted(&format!("address:{window}")),
+            at.0,
+            at.1
+        ),
     }
 }
 
@@ -112,6 +134,14 @@ fn in_words(order: &Order) -> String {
         Order::MoveWindow { window, workspace } => {
             format!("/dispatch movetoworkspacesilent {workspace},address:{window}")
         }
+        Order::Resize { window, size } => format!(
+            "/dispatch resizewindowpixel exact {} {},address:{window}",
+            size.0, size.1
+        ),
+        Order::Place { window, at } => format!(
+            "/dispatch movewindowpixel exact {} {},address:{window}",
+            at.0, at.1
+        ),
     }
 }
 
