@@ -83,7 +83,8 @@ each system, and what its words mean. A change that moves one updates it. Say
 
 Before every commit: `cargo fmt --all --check`,
 `cargo clippy --workspace --all-targets --locked -- -D warnings` and
-`cargo test --workspace --locked`. New logic ships with its test.
+`cargo test --workspace --locked`. New logic ships with its test. CI runs
+the same three on Windows and Linux for every pull request.
 
 ## Git
 

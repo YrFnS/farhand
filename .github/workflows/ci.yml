@@ -1,0 +1,54 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+jobs:
+  check:
+    name: ${{ matrix.os }}
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 45
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [windows-latest, ubuntu-24.04]
+    steps:
+      # Pinned by commit.
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - run: rustup toolchain install stable --no-self-update --profile minimal --component rustfmt,clippy
+      - run: rustup default stable
+
+      - if: runner.os == 'Linux'
+        run: |
+          sudo apt-get update
+          sudo apt-get install --yes clang pkg-config \
+            libavcodec-dev libavfilter-dev libswscale-dev \
+            libpipewire-0.3-dev libgbm-dev libasound2-dev \
+            libxkbcommon-dev libwayland-dev libfontconfig1-dev
+
+      # The shared FFmpeg with headers and libraries that building needs.
+      - if: runner.os == 'Windows'
+        shell: pwsh
+        run: |
+          $name = 'ffmpeg-9.1-full_build-shared'
+          $zip = "$env:RUNNER_TEMP\$name.zip"
+          Invoke-WebRequest "https://github.com/GyanD/codexffmpeg/releases/download/9.1/$name.zip" -OutFile $zip
+          if ((Get-FileHash $zip -Algorithm SHA256).Hash -ne 'd010a19b78d5eae62dca8d4c7f195acd56dae8ed6fb85f72821edd9437da2898') { throw 'FFmpeg is not the file that was pinned.' }
+          Expand-Archive $zip -DestinationPath $env:RUNNER_TEMP
+          "FFMPEG_DIR=$env:RUNNER_TEMP\$name" >> $env:GITHUB_ENV
+          "LIBCLANG_PATH=C:\Program Files\LLVM\bin" >> $env:GITHUB_ENV
+          "$env:RUNNER_TEMP\$name\bin" >> $env:GITHUB_PATH
+
+      - run: cargo fmt --all --check
+      - run: cargo clippy --workspace --all-targets --locked -- -D warnings
+      - run: cargo test --workspace --locked
