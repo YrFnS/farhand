@@ -80,7 +80,5 @@ fn switch_on(token: HANDLE) -> windows::core::Result<()> {
 
 /// Nothing here puts the PC to sleep. What comes before that is tried.
 #[cfg(test)]
-#[test]
-fn a_program_can_switch_the_privilege_on() {
-    may_shut_down().unwrap();
-}
+#[path = "power_tests.rs"]
+mod tests;

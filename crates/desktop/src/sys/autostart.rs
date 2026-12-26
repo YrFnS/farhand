@@ -123,7 +123,7 @@ mod here {
 
     const RUN: &str = r"Software\Microsoft\Windows\CurrentVersion\Run";
     /// Where the Task Manager and the Settings switch such an entry off.
-    const SWITCHES: &str =
+    pub(super) const SWITCHES: &str =
         r"Software\Microsoft\Windows\CurrentVersion\Explorer\StartupApproved\Run";
     const NAME: &str = "farhand";
 
@@ -135,7 +135,7 @@ mod here {
         starts(NAME)
     }
 
-    fn starts(name: &str) -> bool {
+    pub(super) fn starts(name: &str) -> bool {
         let read = |path| CURRENT_USER.options().read().open(path);
         let is_there = read(RUN).is_ok_and(|key| key.get_string(name).is_ok());
         // The first byte is odd for one that is switched off, and a time
@@ -150,7 +150,7 @@ mod here {
         change(NAME, on).map(|()| None)
     }
 
-    fn change(name: &str, on: bool) -> Result<(), String> {
+    pub(super) fn change(name: &str, on: bool) -> Result<(), String> {
         let key = CURRENT_USER.create(RUN).map_err(odd)?;
         if on {
             let program = std::env::current_exe()
@@ -168,56 +168,8 @@ mod here {
         }
         Ok(())
     }
-
-    #[cfg(test)]
-    #[test]
-    fn a_switch_in_the_task_manager_counts() {
-        use windows_registry::Type;
-
-        let name = "farhand-test";
-        change(name, true).unwrap();
-        assert!(starts(name));
-        let switches = CURRENT_USER.create(SWITCHES).unwrap();
-        for (first, on) in [(3, false), (2, true)] {
-            let switch = [first, 0, 0, 0, 1, 2, 3, 4, 5, 6, 7, 8];
-            switches.set_bytes(name, Type::Bytes, &switch).unwrap();
-            assert_eq!(starts(name), on);
-        }
-        switches
-            .set_bytes(name, Type::Bytes, &[3, 0, 0, 0])
-            .unwrap();
-        change(name, true).unwrap();
-        assert!(starts(name));
-        change(name, false).unwrap();
-        assert!(!starts(name));
-    }
 }
 
-#[cfg(all(test, target_os = "linux"))]
-mod tests {
-    use std::fs;
-
-    use super::*;
-
-    #[test]
-    fn a_unit_runs_the_program_it_names() {
-        let text = unit(Path::new("/opt/my \"apps\"/100%/farhand"));
-        assert!(text.contains("ExecStart=\"/opt/my \\\"apps\\\"/100%%/farhand\" --background\n"));
-    }
-
-    #[test]
-    fn it_can_be_turned_on_and_off_again() {
-        let folder = std::env::temp_dir().join(format!("farhand-unit-{}", std::process::id()));
-        let program = Path::new("/usr/bin/farhand");
-        fs::create_dir_all(&folder).unwrap();
-        here::change(&folder, program, false).unwrap();
-        for _ in 0..2 {
-            here::change(&folder, program, true).unwrap();
-        }
-        let link = folder.join("graphical-session.target.wants/farhand.service");
-        assert_eq!(fs::read_to_string(&link).unwrap(), unit(program));
-        here::change(&folder, program, false).unwrap();
-        assert!(!link.exists() && !folder.join("farhand.service").exists());
-        fs::remove_dir_all(folder).unwrap();
-    }
-}
+#[cfg(test)]
+#[path = "autostart_tests.rs"]
+mod tests;
