@@ -16,8 +16,6 @@ internal object Clips {
     /** The core has a limit of its own, which can be smaller. */
     private const val MOST_BYTES = 32 * 1024 * 1024
     private const val MOST_PIXELS = 64_000_000L
-    /** Android passes a clip in one piece, which can't be large. */
-    private const val MOST_FILES = 500
 
     fun isSecret(description: ClipDescription?): Boolean =
         description?.extras?.getBoolean(ClipDescription.EXTRA_IS_SENSITIVE) ?: false
@@ -89,9 +87,11 @@ internal object Clips {
         }
     }
 
-    /** Folders have no address on Android, so the files in them go one by one. */
+    /** Folders have no address on Android, so the files in them go one by one. The core has the limit. */
+    fun filesIn(paths: List<String>): List<File> = paths.flatMap { path -> File(path).walk().filter { it.isFile } }
+
     fun write(context: Context, paths: List<String>): ClipData? {
-        val files = paths.flatMap { path -> File(path).walk().filter { it.isFile } }.take(MOST_FILES)
+        val files = filesIn(paths)
         if (files.isEmpty()) return null
         val types = files.map { ClipProvider.type(it.name) }.distinct().toTypedArray()
         val items = ClipProvider.lend(context, files).map { ClipData.Item(it) }

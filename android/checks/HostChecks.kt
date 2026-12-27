@@ -17,6 +17,7 @@ import com.yrfns.farhand.host.fitSupported
 import com.yrfns.farhand.host.insertText
 import java.io.File
 import java.nio.ByteBuffer
+import kotlin.io.path.createTempDirectory
 import kotlin.math.abs
 import kotlin.random.Random
 
@@ -218,6 +219,19 @@ private fun small() {
         same(Clips.readUpTo(ByteArray(200_000).inputStream(), 200_000)?.size, 200_000)
         same(Clips.readUpTo(ByteArray(200_001).inputStream(), 200_000), null)
         same(Clips.isPng(ByteArray(20)), false)
+    }
+    check("as many files can be pasted as the core takes in") {
+        val most = Regex("const MOST_FILES: usize = (\\d+);")
+            .find(File(System.getProperty("repo"), "crates/core/src/files/copied.rs").readText())!!.groupValues[1].toInt()
+        val folder = createTempDirectory("farhand-clip").toFile()
+        try {
+            File(folder, "trip/day 1").mkdirs()
+            val alone = File(folder, "alone").apply { createNewFile() }
+            repeat(most - 1) { File(folder, "trip/day 1/$it").createNewFile() }
+            same(Clips.filesIn(listOf(alone.path, File(folder, "trip").path)).size, most)
+        } finally {
+            folder.deleteRecursively()
+        }
     }
 }
 
