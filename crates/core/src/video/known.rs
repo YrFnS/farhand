@@ -1,5 +1,6 @@
 //! What a device's network carried the last time, for the next one.
 
+use std::thread;
 use std::time::Duration;
 
 use farhand_proto::DeviceId;
@@ -14,13 +15,27 @@ const NEAR: Duration = Duration::from_millis(15);
 
 pub(super) fn first(line: &Line, store: &Store, device: DeviceId) -> First {
     // The shortest, as when it is remembered: both have to agree on the way.
-    let near = route(&line.conn).is_some_and(near);
+    let mut way = route(&line.conn);
+    for _ in 0..10 {
+        if !way.is_some_and(only_handshake) {
+            break;
+        }
+        thread::sleep(Duration::from_millis(5));
+        way = route(&line.conn);
+    }
+    let near = way.is_some_and(near);
     let rates = store.device(device).map(|device| device.rates);
     let rates = rates.unwrap_or_default();
     First {
         near,
         known: if near { rates.near } else { rates.far },
     }
+}
+
+/// Whether the way looks far, but nothing was measured yet except the
+/// handshake, for which the other device has to compute.
+fn only_handshake(way: Route) -> bool {
+    !way.relayed && !near(way) && way.quickest == way.round_trip
 }
 
 fn near(way: Route) -> bool {
