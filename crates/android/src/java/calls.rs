@@ -53,6 +53,15 @@ bind_java_type! {
 }
 
 bind_java_type! {
+    pub JDarkness => com.yrfns.farhand.core.Darkness,
+    methods {
+        fn hold() -> JString,
+        fn light(),
+        fn close(),
+    },
+}
+
+bind_java_type! {
     pub JAudioSource => com.yrfns.farhand.core.AudioSource,
     methods {
         non_null fn params() -> com.yrfns.farhand.core.AudioParams,
@@ -86,6 +95,7 @@ bind_java_type! {
         non_null fn open_audio() -> com.yrfns.farhand.core.AudioSource,
         fn clipboard() -> com.yrfns.farhand.core.Clipboard,
         non_null fn places() -> JList,
+        non_null fn darken() -> com.yrfns.farhand.core.Darkness,
     },
 }
 

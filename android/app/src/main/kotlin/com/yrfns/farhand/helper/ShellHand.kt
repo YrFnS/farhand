@@ -34,8 +34,7 @@ internal class ShellHand(private val clipboard: ShellClipboard) {
     private var middleDown = false
 
     fun serve(wire: Wire) = MediaServer.guarded(wire) {
-        // A key that means nothing. Some phones refuse here, and it is better to know now.
-        inject(KeyEvent(KeyEvent.ACTION_UP, KeyEvent.KEYCODE_UNKNOWN))
+        mayTouch()
         wire.send(Kind.Ready)
         try {
             while (true) take(wire.receive())
@@ -240,7 +239,13 @@ internal class ShellHand(private val clipboard: ShellClipboard) {
             }
         }
 
-        private fun isOn(): Boolean =
+        /** With a key that means nothing. Some phones refuse here, and it is better to know first. */
+        fun mayTouch() = inject(KeyEvent(KeyEvent.ACTION_UP, KeyEvent.KEYCODE_UNKNOWN))
+
+        /** As the power button does. */
+        fun lock() = pressAlone(KeyEvent.KEYCODE_POWER)
+
+        fun isOn(): Boolean =
             (ShellContext.getSystemService(Context.POWER_SERVICE) as PowerManager).isInteractive
 
         /**
@@ -249,7 +254,7 @@ internal class ShellHand(private val clipboard: ShellClipboard) {
          */
         fun wake() {
             try {
-                if (!isOn()) pressWake()
+                if (!isOn()) pressAlone(KeyEvent.KEYCODE_WAKEUP)
             } catch (e: BackendException) {
                 HostReport.note("waking the phone", e)
             } catch (e: RuntimeException) {
@@ -259,12 +264,12 @@ internal class ShellHand(private val clipboard: ShellClipboard) {
             }
         }
 
-        private fun pressWake() {
+        private fun pressAlone(code: Int) {
             val now = SystemClock.uptimeMillis()
             for (action in listOf(KeyEvent.ACTION_DOWN, KeyEvent.ACTION_UP)) {
                 inject(
                     KeyEvent(
-                        now, now, action, KeyEvent.KEYCODE_WAKEUP, 0, 0,
+                        now, now, action, code, 0, 0,
                         KeyCharacterMap.VIRTUAL_KEYBOARD, 0, 0, InputDevice.SOURCE_KEYBOARD,
                     ),
                 )

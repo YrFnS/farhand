@@ -48,6 +48,7 @@ object HelperMain {
                         ScreenEncoder(it, ShellMirror())
                     }
                 }
+                Channel.Dark -> DarkServer({ DarkMain.start(File(args[2])) }) { DarkGuard.ofThisPhone().end() }.serve(wire)
                 Channel.Audio -> MediaServer.audio(wire) { SoundEncoder(record()) }
             }
         }

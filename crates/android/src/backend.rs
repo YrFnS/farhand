@@ -5,8 +5,8 @@ use std::sync::{Arc, OnceLock};
 use std::time::Duration;
 
 use farhand_platform::{
-    AudioPacket, AudioSource, Clipboard, EncodedPicture, HostBackend, InputSink, Place, Result,
-    VideoSource,
+    AudioPacket, AudioSource, Clipboard, Darkness, EncodedPicture, Error as PlatformError,
+    HostBackend, InputSink, OnLight, Place, Result, VideoSource,
 };
 use farhand_proto::{AudioParams, Screen, VideoParams, VideoRequest};
 use jni::Env;
@@ -15,12 +15,12 @@ use jni::refs::Global;
 
 use crate::clipboard::Board;
 use crate::clock::Clock;
-use crate::convert::{FromJava, ToJava, from_list, int, long};
+use crate::convert::{FromJava, ToJava, from_list, int, long, optional_text};
 use crate::error::Error;
 use crate::input::Hands;
 use crate::java::{
-    JAudioSource, JBuffer, JClipboard, JEncodedPicture, JEncodedSound, JHostBackend, JInputSink,
-    JVideoSource,
+    JAudioSource, JBuffer, JClipboard, JDarkness, JEncodedPicture, JEncodedSound, JHostBackend,
+    JInputSink, JVideoSource,
 };
 use crate::jvm;
 
@@ -54,6 +54,36 @@ impl HostBackend for Backend {
             let places = self.java.places(env)?;
             from_list(env, &places)
         })
+    }
+
+    /// Without its helper it says so when it is asked for one.
+    fn darkens(&self) -> bool {
+        true
+    }
+
+    fn darken(&self, on_light: OnLight) -> Result<Box<dyn Darkness>> {
+        let java = jvm::call(|env| {
+            let dark = self.java.darken(env)?;
+            Ok(env.new_cast_global_ref::<JDarkness<'_>>(&dark)?)
+        })?;
+        let dark = Dark(Arc::new(java));
+        let java = Arc::clone(&dark.0);
+        let waits = std::thread::Builder::new()
+            .name("farhand-dark".into())
+            .spawn(move || {
+                let why = jvm::call(|env| {
+                    let why = java.hold(env)?;
+                    optional_text(env, &why)
+                });
+                match why {
+                    Ok(None) => {}
+                    Ok(Some(why)) => on_light(PlatformError::Lost(why)),
+                    Err(error) => on_light(error),
+                }
+            });
+        // Its drop lights the screen again.
+        waits.map_err(|error| PlatformError::Failed(error.to_string()))?;
+        Ok(Box::new(dark))
     }
 
     fn open_video(&self, request: &VideoRequest) -> Result<Box<dyn VideoSource>> {
@@ -164,6 +194,22 @@ impl VideoSource for Video {
 
     fn set_paused(&mut self, paused: bool) {
         let _ = jvm::call(|env| Ok(self.java.0.set_paused(env, paused)?));
+    }
+}
+
+/// Closes the Kotlin side when it goes away, which locks the phone unless its
+/// screen was lit before.
+struct Dark(Arc<Global<JDarkness<'static>>>);
+
+impl Darkness for Dark {
+    fn light(self: Box<Self>) {
+        let _ = jvm::call(|env| Ok(self.0.light(env)?));
+    }
+}
+
+impl Drop for Dark {
+    fn drop(&mut self) {
+        let _ = jvm::call(|env| Ok(self.0.close(env)?));
     }
 }
 

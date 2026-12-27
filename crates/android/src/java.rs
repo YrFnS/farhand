@@ -30,7 +30,7 @@ load_all! {
     JPairingOfferAPI, JFolderAPI, JFolderEntryAPI, JPlaceAPI, JVideoRequestAPI, JVideoParamsAPI, JAudioParamsAPI,
     JClipboardContentAPI, JSessionStatusAPI, JTransferStatusAPI, JStatsAPI,
     JSettingsAPI, JEncodedPictureAPI, JEncodedSoundAPI, JCoreExceptionAPI,
-    JBackendExceptionAPI, JInputSinkAPI, JVideoSourceAPI, JAudioSourceAPI,
+    JBackendExceptionAPI, JInputSinkAPI, JVideoSourceAPI, JAudioSourceAPI, JDarknessAPI,
     JClipboardAPI, JClipboardWatchAPI, JHostBackendAPI, JNodeEventsAPI,
     JViewerEventsAPI, JEnumAPI, JBufferAPI, JLongAPI, JArraysAPI, JSystemAPI,
 }

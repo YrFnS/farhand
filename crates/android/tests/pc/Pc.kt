@@ -79,6 +79,7 @@ private class Device(dataDir: File, name: String, port: Int, val downloads: File
     override fun openInput(): InputSink = throw no()
     override fun openAudio(): AudioSource = throw no()
     override fun places() = emptyList<Place>()
+    override fun darken(): Darkness = throw BackendException(BackendException.Kind.Unsupported, "not here")
     private fun no() = BackendException(BackendException.Kind.Unsupported, "not in this test")
     override fun clipboard() = object : Clipboard {
         override fun watch(onChange: OnClipboard) { copied = onChange }

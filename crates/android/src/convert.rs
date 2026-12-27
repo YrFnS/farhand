@@ -53,7 +53,7 @@ pub fn text(env: &Env<'_>, text: &JString<'_>) -> Result<String> {
     Ok(text.try_to_string(env)?)
 }
 
-fn optional_text(env: &Env<'_>, value: &JString<'_>) -> Result<Option<String>> {
+pub fn optional_text(env: &Env<'_>, value: &JString<'_>) -> Result<Option<String>> {
     if value.is_null() {
         return Ok(None);
     }

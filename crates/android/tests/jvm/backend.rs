@@ -1,6 +1,7 @@
 //! Uses a Kotlin backend the way a hosted session does.
 
 use std::path::PathBuf;
+use std::sync::mpsc::channel;
 use std::time::{Duration, Instant};
 
 use farhand_android::backend::Backend;
@@ -24,8 +25,37 @@ pub fn try_all(env: &mut Env<'_>, backend: &JObject<'_>) -> Result<Vec<String>> 
         said.extend(input(&backend));
         said.extend(clipboard(&backend));
         said.push(format!("places {:?}", backend.places()));
+        said.extend(dark(&backend));
         said
     })
+}
+
+/// Lit by itself, lit on a wish, and given up.
+fn dark(backend: &Backend) -> Vec<String> {
+    let mut said = Vec::new();
+    for (turn, light) in [false, true, false].into_iter().enumerate() {
+        let (told, hears) = channel();
+        let on_light = Box::new(move |why| told.send(why).expect("the check waits"));
+        let dark = match backend.darken(on_light) {
+            Ok(dark) => dark,
+            Err(error) => return vec![format!("darken {error:?}")],
+        };
+        if turn == 0 {
+            said.push(format!(
+                "lit {:?}",
+                hears.recv().expect("it lights up by itself")
+            ));
+        }
+        if light {
+            dark.light();
+        } else {
+            drop(dark);
+        }
+        // Whatever was wanted is no news, and the thread that waits for some
+        // has ended.
+        assert!(hears.recv().is_err());
+    }
+    said
 }
 
 fn video(backend: &Backend) -> Vec<String> {
