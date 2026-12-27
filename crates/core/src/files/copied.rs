@@ -21,8 +21,10 @@ const MOST_FILES: usize = 1000;
 
 /// In the app's own folder.
 const FOLDER: &str = "copied";
-/// While a file is still coming.
+/// While a file is still coming. It lies beside the folder of those that are
+/// here, as they can have any name.
 const PART: &str = "part";
+const WHOLE: &str = "files";
 
 /// What is sent of these. `None` when that is nothing, too much, or can't be
 /// read.
@@ -102,16 +104,17 @@ pub(crate) async fn receive_copied<R: AsyncRead + Unpin + Send>(
     let root = data.join(FOLDER);
     let folder = blocking(move || fresh(&root)).await.flatten();
     let folder = folder.map_err(storage)?;
+    let whole = folder.join(WHOLE);
     let mut top: Vec<PathBuf> = Vec::new();
     for (path, size) in files {
         let part = folder.join(PART);
         take(from, &part, size, &storage).await?;
-        let root = folder.clone();
+        let root = whole.clone();
         let placed = blocking(move || place::place(&part, &root, &path)).await;
         let placed = placed.flatten().map_err(storage)?;
-        let below = placed.strip_prefix(&folder).ok();
+        let below = placed.strip_prefix(&whole).ok();
         if let Some(first) = below.and_then(|below| below.components().next()) {
-            let first = folder.join(first);
+            let first = whole.join(first);
             if !top.contains(&first) {
                 top.push(first);
             }
@@ -162,6 +165,7 @@ fn fresh(root: &Path) -> io::Result<PathBuf> {
     let now = SystemTime::now().duration_since(UNIX_EPOCH);
     let folder = root.join(format!("{:020}", now.map_or(0, |now| now.as_nanos())));
     fs::create_dir(&folder)?;
+    fs::create_dir(folder.join(WHOLE))?;
     Ok(folder)
 }
 

@@ -49,6 +49,24 @@ async fn files_and_folders_arrive_as_they_were() {
     assert!(!there.path().join(FOLDER).exists());
 }
 
+/// Whatever this side needs for itself while they come has to be elsewhere.
+#[tokio::test]
+async fn every_name_arrives_as_it_is() {
+    let (here, there) = (TempDir::new().unwrap(), TempDir::new().unwrap());
+    for (path, names) in [("part", ["part", "z"]), ("files/part", ["files", "z"])] {
+        write(here.path(), path, b"theirs");
+        write(here.path(), "z", b"last");
+        let paths = names.map(|name| here.path().join(name));
+        let files = sendable(&paths, MOST).unwrap();
+        let top = received(&sent(&files).await, there.path()).await.unwrap();
+        let arrived: Vec<_> = top.iter().map(|path| path.file_name().unwrap()).collect();
+        assert_eq!(arrived, names);
+        let beside = top[0].parent().unwrap();
+        assert_eq!(fs::read(beside.join(path)).unwrap(), b"theirs");
+        assert_eq!(fs::read_dir(beside).unwrap().count(), 2);
+    }
+}
+
 #[tokio::test]
 async fn too_much_stays_here() {
     let here = TempDir::new().unwrap();
