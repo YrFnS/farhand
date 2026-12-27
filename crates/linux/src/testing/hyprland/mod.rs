@@ -13,7 +13,9 @@ use std::sync::atomic::{AtomicU32, Ordering};
 use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
 use std::thread;
 
-use state::{Area, Monitor, State, Workspace};
+use state::{Area, Monitor, State, Workspace, carry};
+
+const SCRATCHPAD: &str = "special:magic";
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Version {
@@ -113,6 +115,37 @@ impl FakeHyprland {
         self.say(&format!(
             "openwindow>>{window},{workspace},app,An app, open"
         ));
+    }
+
+    /// A window that floats on the scratchpad, which is closed.
+    pub fn fill_scratchpad(&self, window: &str, area: Area) {
+        let mut state = self.state();
+        let monitor = state.focused.clone();
+        state.workspaces.push(Workspace {
+            name: SCRATCHPAD.into(),
+            monitor,
+            windows: vec![window.into()],
+        });
+        state.floating.insert(window.into(), area);
+    }
+
+    /// The person opens it there.
+    pub fn open_scratchpad(&self, monitor: &str) {
+        let mut state = self.state();
+        let State {
+            monitors,
+            workspaces,
+            floating,
+            ..
+        } = &mut *state;
+        let corner = |name: &str| monitors.iter().find(|m| m.name == name).unwrap().x;
+        let scratchpad = workspaces.iter_mut().find(|w| w.name == SCRATCHPAD);
+        let scratchpad = scratchpad.unwrap();
+        let by = corner(monitor) - corner(&scratchpad.monitor);
+        carry(floating, scratchpad, by);
+        scratchpad.monitor = monitor.into();
+        drop(state);
+        self.say(&format!("activespecial>>{SCRATCHPAD},{monitor}"));
     }
 
     pub fn area_of(&self, window: &str) -> Option<Area> {

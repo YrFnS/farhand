@@ -10,7 +10,7 @@ use farhand_platform::{Error, Result};
 use serde_json::{Value, json};
 
 use super::NAME;
-use super::floating::{Place, places, restore};
+use super::floating::{Place, floating_on_ours, places, restore};
 use super::orders::{Hyprland, Order};
 
 const PARKED: &str = "name:farhand-";
@@ -124,6 +124,7 @@ impl Homes {
                 tried(hyprland.order(&Order::MoveWorkspace { workspace, screen }))?;
             }
         }
+        let floated = floating_on_ours(hyprland)?;
         // Hyprland itself moves what was opened there to another screen.
         tried(hyprland.order(&Order::Remove(NAME)))?;
 
@@ -162,7 +163,7 @@ impl Homes {
             }
             self.bring_strays(hyprland, screen, wanted)?;
         }
-        restore(hyprland, &self.floating)
+        restore(hyprland, &self.floating, &floated)
     }
 
     /// Windows that someone opened on a real screen meanwhile. They would be

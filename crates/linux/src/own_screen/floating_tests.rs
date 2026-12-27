@@ -64,3 +64,42 @@ fn floating_windows_fit_the_phone_and_get_their_places_back() {
         assert_eq!(fake.area_of("0xa"), None);
     }
 }
+
+/// Hyprland leaves a scratchpad on the first screen, wherever it was before.
+#[test]
+fn a_scratchpad_is_as_large_as_before_on_any_screen() {
+    for version in [Version::Words, Version::Lua] {
+        let fake = FakeHyprland::new(version, &["eDP-1", "DP-2"]);
+        fake.go_to_monitor("DP-2");
+        fake.fill_scratchpad("0xc", [(2000, 100), (1600, 300)]);
+        let hyprland = Hyprland::at(&fake.socket).unwrap();
+        let homes = Homes::now(&hyprland).unwrap();
+        let shape = farhand_proto::ScreenShape {
+            width: 1080,
+            height: 1440,
+            scale: 200,
+            fps: 60,
+        };
+        hyprland.order(&Order::Shape(NAME, shape)).unwrap();
+        hyprland.order(&Order::Create(NAME)).unwrap();
+        homes.leave(&hyprland).unwrap();
+        fake.open_scratchpad(NAME);
+        fit(&hyprland, None).unwrap();
+        assert_eq!(fake.area_of("0xc"), Some([(3840, 100), (540, 300)]));
+        homes.come_back(&hyprland).unwrap();
+        assert_eq!(fake.area_of("0xc"), Some([(80, 100), (1600, 300)]));
+
+        // What the person changes at the PC meanwhile stays.
+        let homes = Homes {
+            floating: homes.floating,
+            ..Homes::now(&hyprland).unwrap()
+        };
+        hyprland.order(&Order::Create(NAME)).unwrap();
+        homes.leave(&hyprland).unwrap();
+        let (window, size, at) = ("0xc", (700, 500), (900, 400));
+        hyprland.order(&Order::Resize { window, size }).unwrap();
+        hyprland.order(&Order::Place { window, at }).unwrap();
+        homes.come_back(&hyprland).unwrap();
+        assert_eq!(fake.area_of("0xc"), Some([at, size]));
+    }
+}

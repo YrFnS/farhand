@@ -148,8 +148,20 @@ pub fn places(hyprland: &Hyprland) -> Result<Vec<Place>> {
     Ok(windows(hyprland)?.into_iter().filter_map(place).collect())
 }
 
-/// Puts each window that is on its screen again where it was there.
-pub fn restore(hyprland: &Hyprland, places: &[Place]) -> Result<()> {
+/// The floating windows on our screen.
+pub fn floating_on_ours(hyprland: &Hyprland) -> Result<Vec<String>> {
+    let screens = Screen::all(hyprland)?;
+    let ours = screens.iter().find(|screen| screen.name == NAME);
+    let ours = ours.map(|screen| screen.number);
+    let mut windows = windows(hyprland)?;
+    windows.retain(|(_, screen, _)| Some(*screen) == ours);
+    Ok(windows.into_iter().map(|(window, ..)| window).collect())
+}
+
+/// Puts each window that is on its screen again where it was there. Those
+/// that `were_ours` get their size back on any screen, as Hyprland gives a
+/// scratchpad to whichever is left.
+pub fn restore(hyprland: &Hyprland, places: &[Place], were_ours: &[String]) -> Result<()> {
     if places.is_empty() {
         return Ok(());
     }
@@ -160,14 +172,17 @@ pub fn restore(hyprland: &Hyprland, places: &[Place]) -> Result<()> {
         let (Some(screen), Some(place)) = (screen, place) else {
             continue;
         };
-        if screen.name != place.screen {
-            continue;
-        }
         let corner = screen.whole.at;
-        let wanted = Area {
+        let mut wanted = Area {
             at: (corner.0 + place.area.at.0, corner.1 + place.area.at.1),
             size: place.area.size,
         };
+        if screen.name != place.screen {
+            if !were_ours.contains(&window) {
+                continue;
+            }
+            wanted = wanted.within(screen.free);
+        }
         put(hyprland, &window, area, wanted)?;
     }
     Ok(())

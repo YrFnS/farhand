@@ -39,6 +39,8 @@ enum News {
     Reloaded,
     /// This window is new here, or floats now.
     Window(String),
+    /// It is on the phone's screen now, with all its windows.
+    Scratchpad,
 }
 
 fn read(line: &str) -> Option<News> {
@@ -48,6 +50,11 @@ fn read(line: &str) -> Option<News> {
         "openwindow" | "changefloatingmode" | "movewindowv2" => {
             let window = about.split(',').next()?;
             Some(News::Window(format!("0x{window}")))
+        }
+        "activespecial" => {
+            // Without a name, one closed.
+            let (name, screen) = about.rsplit_once(',')?;
+            (screen == NAME && !name.is_empty()).then_some(News::Scratchpad)
         }
         _ => None,
     }
@@ -140,6 +147,7 @@ fn follow(hyprland: &Hyprland, shared: &Mutex<Shared>, news: &News) -> Result<()
             fit(hyprland, None)
         }
         News::Window(window) => fit(hyprland, Some(window)),
+        News::Scratchpad => fit(hyprland, None),
     }
 }
 

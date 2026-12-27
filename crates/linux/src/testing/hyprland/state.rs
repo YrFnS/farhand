@@ -57,7 +57,7 @@ impl Monitor {
 
 /// What floats on a workspace goes with it, as far from the new monitor's
 /// corner as it was from the old one's.
-fn carry(floating: &mut BTreeMap<String, Area>, workspace: &Workspace, by: i64) {
+pub fn carry(floating: &mut BTreeMap<String, Area>, workspace: &Workspace, by: i64) {
     for window in &workspace.windows {
         if let Some([(x, _), _]) = floating.get_mut(window) {
             *x += by;
