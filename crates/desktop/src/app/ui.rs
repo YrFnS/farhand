@@ -14,10 +14,12 @@ use slint::{
 use winit::event::WindowEvent;
 
 use super::acts::{connect_devices, connect_rest};
+use super::browse::connect_browse;
 use super::{App, post, quit};
 use crate::sys::autostart;
 use crate::{
-    Act, Data, Device, MainWindow, Near, Offer, Session, Transfer, Tray, files, options, words,
+    Act, Data, Device, Entry, MainWindow, Near, Offer, Session, Transfer, Tray, files, options,
+    words,
 };
 
 /// The rows behind the lists. They outlive the window, and change in place,
@@ -28,9 +30,10 @@ pub struct Rows {
     nearby: Rc<VecModel<Near>>,
     sessions: Rc<VecModel<Session>>,
     transfers: Rc<VecModel<Transfer>>,
+    pub(super) entries: Rc<VecModel<Entry>>,
 }
 
-fn sync<T: Clone + PartialEq + 'static>(model: &VecModel<T>, rows: Vec<T>) {
+pub(super) fn sync<T: Clone + PartialEq + 'static>(model: &VecModel<T>, rows: Vec<T>) {
     while model.row_count() > rows.len() {
         model.remove(model.row_count() - 1);
     }
@@ -80,6 +83,7 @@ impl App {
 
     /// The window goes for good: a hidden one would still take memory.
     fn close_main(&mut self) {
+        self.browse_over();
         if let Some(main) = self.main.take() {
             let _ = main.hide();
         }
@@ -131,10 +135,12 @@ impl App {
         data.set_nearby(ModelRc::from(Rc::clone(&self.rows.nearby)));
         data.set_sessions(ModelRc::from(Rc::clone(&self.rows.sessions)));
         data.set_transfers(ModelRc::from(Rc::clone(&self.rows.transfers)));
+        data.set_entries(ModelRc::from(Rc::clone(&self.rows.entries)));
         if let Ok(net) = &self.net {
             data.set_this_id(words::id(net.id()).into());
         }
         connect_devices(&main.global::<Act>());
+        connect_browse(&main.global::<Act>());
         connect_rest(&main.global::<Act>());
     }
 
@@ -188,6 +194,7 @@ impl App {
                 clipboard: device.rights.clipboard,
                 files: device.rights.files,
                 unattended: device.rights.unattended,
+                browse: device.rights.browse,
             }
         };
         sync(

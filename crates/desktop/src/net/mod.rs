@@ -4,13 +4,15 @@
 use std::sync::Arc;
 
 use farhand_core::{
-    ApprovalId, Files, NearbyDevice, Node, NodeConfig, PairedDevice, PairingOffer, Result,
-    SessionId, Settings, TransferId, Viewer, ViewerEvents,
+    ApprovalId, Browser, Files, Folder, NearbyDevice, Node, NodeConfig, PairedDevice, PairingOffer,
+    Result, SessionId, Settings, TransferId, Viewer, ViewerEvents,
 };
 use farhand_proto::{DeviceId, InputEvent, PowerAct, Rights, VideoRequest};
 
 #[cfg(feature = "demo")]
 pub mod demo;
+#[cfg(feature = "demo")]
+mod demo_files;
 #[cfg(feature = "demo")]
 pub mod demo_picture;
 #[cfg(feature = "demo")]
@@ -26,6 +28,13 @@ pub enum Peer {
     Viewer(Viewer),
     #[cfg(feature = "demo")]
     Demo(demo_viewer::DemoViewer),
+}
+
+/// Looking through another device's files.
+pub enum Look {
+    Browser(Browser),
+    #[cfg(feature = "demo")]
+    Demo(demo_files::DemoFiles),
 }
 
 /// One call, passed on to whichever it is.
@@ -127,6 +136,14 @@ impl Net {
         pass!(self, Node, stop_all());
     }
 
+    pub fn browse(&self, device: DeviceId) -> Result<Look> {
+        match self {
+            Self::Node(node) => node.browse(device).map(Look::Browser),
+            #[cfg(feature = "demo")]
+            Self::Demo(demo) => Ok(Look::Demo(demo_files::DemoFiles::new(demo, device))),
+        }
+    }
+
     pub fn send(&self, device: DeviceId, files: Files) -> Result<Vec<TransferId>> {
         pass!(self, Node, send(device, files))
     }
@@ -137,6 +154,17 @@ impl Net {
 
     pub fn cancel_transfer(&self, transfer: TransferId) {
         pass!(self, Node, cancel_transfer(transfer));
+    }
+}
+
+impl Look {
+    /// These two wait for the other device.
+    pub fn list(&self, path: &str) -> Result<Folder> {
+        pass!(self, Browser, list(path))
+    }
+
+    pub fn fetch(&self, paths: Vec<String>) -> Result<u32> {
+        pass!(self, Browser, fetch(paths))
     }
 }
 

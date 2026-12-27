@@ -64,6 +64,8 @@ component Pairing inherits Card {
             Toggle { label: "Files"; checked: Data.options.files; toggled(on) => { Data.options.files = on; Act.apply(); } } }
         Row { name: "Connect without asking";
             Toggle { label: "Unattended"; checked: Data.options.unattended; toggled(on) => { Data.options.unattended = on; Act.apply(); } } }
+        Row { name: "Look through all files here";
+            Toggle { label: "All files"; checked: Data.options.browse; toggled(on) => { Data.options.browse = on; Act.apply(); } } }
         Row { name: "A pairing code works for";
             Number { value: Data.options.pairing-seconds; least: 30; most: 900; step: 30; unit: "seconds"; edited(v) => { Data.options.pairing-seconds = v; Act.apply(); } } }
         Row { name: "Wait for a yes for"; hint: "For devices that must ask. After that the answer is no."; last: true;

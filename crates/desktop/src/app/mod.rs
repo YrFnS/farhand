@@ -6,6 +6,7 @@ mod above;
 mod acts;
 #[cfg(windows)]
 mod admin;
+mod browse;
 mod events;
 mod hosting;
 mod news;
@@ -50,6 +51,7 @@ pub struct App {
     sessions: Vec<SessionStatus>,
     transfers: Vec<TransferStatus>,
     dropped: Vec<PathBuf>,
+    browsing: Option<browse::Browsing>,
     #[cfg(target_os = "linux")]
     lid: crate::sys::lid::Lid,
     /// A window to pick files for another device is open.
@@ -202,6 +204,7 @@ pub fn run(instance: Instance, background: bool, demo: bool) -> Result<(), Strin
         sessions: Vec::new(),
         transfers: Vec::new(),
         dropped: Vec::new(),
+        browsing: None,
         #[cfg(target_os = "linux")]
         lid: crate::sys::lid::Lid::default(),
         picking: Arc::default(),

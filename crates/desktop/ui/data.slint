@@ -11,7 +11,21 @@ export struct Device {
     clipboard: bool,
     files: bool,
     unattended: bool,
+    browse: bool,
 }
+
+// The folder of another device that is open.
+export struct FilesShown {
+    device: string,
+    path: string,
+    can-go-up: bool,
+    busy: bool,
+    trouble: string,
+    cut: bool,
+    picked: int,
+}
+
+export struct Entry { name: string, size: string, folder: bool, picked: bool }
 
 export struct Near { id: string, name: string }
 
@@ -50,6 +64,7 @@ export struct Options {
     clipboard: bool,
     files: bool,
     unattended: bool,
+    browse: bool,
     pairing-seconds: int,
     approval-seconds: int,
     max-fps: int,
@@ -72,6 +87,8 @@ export global Data {
     in property <[Near]> nearby;
     in property <[Transfer]> transfers;
     in property <[Session]> sessions;
+    in property <FilesShown> files;
+    in property <[Entry]> entries;
     in property <Offer> offer;
     in-out property <Options> options;
     in property <string> version;
@@ -94,7 +111,14 @@ export global Act {
     callback wake(string);
     callback send-files(string);
     callback send-folder(string);
-    // Which: view, control, clipboard, files, unattended.
+    callback browse(string);
+    callback browse-into(int);
+    callback browse-up();
+    callback browse-again();
+    callback browse-over();
+    callback pick(int, bool);
+    callback get-picked();
+    // Which: view, control, clipboard, files, unattended, browse.
     callback set-right(string, int, bool);
     callback rename(string, string);
     callback forget(string);

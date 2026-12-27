@@ -219,7 +219,8 @@ impl App {
             1 => rights.control = on,
             2 => rights.clipboard = on,
             3 => rights.files = on,
-            _ => rights.unattended = on,
+            4 => rights.unattended = on,
+            _ => rights.browse = on,
         }
         self.check(net.set_rights(id, rights));
         self.show_devices();
@@ -236,7 +237,7 @@ impl Drop for Picking {
 }
 
 /// Runs `act` when the text is a device's id, which it is on every button.
-fn for_device(id: &str, act: impl FnOnce(&mut App, DeviceId) + Send + 'static) {
+pub(super) fn for_device(id: &str, act: impl FnOnce(&mut App, DeviceId) + Send + 'static) {
     if let Ok(id) = id.parse() {
         post(move |app| act(app, id));
     }
