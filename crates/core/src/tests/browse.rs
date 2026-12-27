@@ -93,11 +93,11 @@ fn it_takes_a_right_that_nobody_has_by_pairing() {
     // Whoever has a hand on the host can't give it to themselves.
     let given = host.node.set_rights(viewer.id(), Rights::ALL);
     assert!(matches!(given, Err(Error::Controlled)));
-    drop(browser);
+    // The one that asked is still there, and holds nothing that keeps a
+    // person from allowing it.
     eventually(|| host.node.sessions().is_empty());
     host.wait_alone();
     host.node.set_rights(viewer.id(), Rights::ALL).unwrap();
-    let browser = viewer.node.browse(host.id()).unwrap();
     assert_eq!(browser.list("").unwrap().entries.len(), 1);
     // Taking it away counts at once, on the connection that is open.
     host.node.set_rights(viewer.id(), Rights::FIRST).unwrap();

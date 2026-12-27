@@ -95,7 +95,15 @@ impl Browser {
                 .await
                 .map_err(broke_off)?;
             write_message(&mut send, &ask).await.map_err(broke_off)?;
-            read(&mut recv).await
+            let answer = read(&mut recv).await;
+            // An open connection can hold control, and while it does nobody
+            // there may give this device the right that it lacks.
+            if matches!(answer, Err(Error::Refused(_)))
+                && let Some(own) = own.take()
+            {
+                shared.spawn(let_go(own));
+            }
+            answer
         };
         self.runtime.block_on(async {
             tokio::time::timeout(TIME, asking)
@@ -113,11 +121,16 @@ impl Drop for Browser {
         let own = Arc::clone(&self.own);
         shared.spawn(async move {
             if let Some(own) = own.lock().await.take() {
-                linger(&own).await;
-                own.end();
+                let_go(own).await;
             }
         });
     }
+}
+
+/// Ends the connection once the files that were fetched are here.
+async fn let_go(own: Arc<ViewerHandle>) {
+    linger(&own).await;
+    own.end();
 }
 
 /// The other device sends what was asked for, and this one has to let it.
