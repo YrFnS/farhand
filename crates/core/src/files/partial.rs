@@ -150,8 +150,19 @@ pub(super) fn room(path: &Path) -> u64 {
 fn open_file(folder: &Path, path: &Path) -> io::Result<File> {
     let mut last = io::Error::from(io::ErrorKind::NotFound);
     // Another transfer that ends may remove the empty folder in between.
-    for _ in 0..20 {
-        make_private(folder)?;
+    for turn in 0..20 {
+        if turn > 0 && cfg!(windows) {
+            // There the folder goes once nobody has it open any more, and
+            // until then nothing can be made in it, nor one of its name.
+            std::thread::sleep(Duration::from_millis(10));
+        }
+        match make_private(folder) {
+            Err(e) if is_going(&e) => {
+                last = e;
+                continue;
+            }
+            made => made?,
+        }
         let mut options = OpenOptions::new();
         options.read(true).write(true);
         match fs::symlink_metadata(path) {
@@ -163,11 +174,17 @@ fn open_file(folder: &Path, path: &Path) -> io::Result<File> {
             options.create_new(true);
         }
         match options.open(path) {
-            Err(e) if e.kind() == io::ErrorKind::NotFound => last = e,
+            Err(e) if e.kind() == io::ErrorKind::NotFound || is_going(&e) => last = e,
             opened => return opened,
         }
     }
     Err(last)
+}
+
+/// What Windows says of a folder that is being removed, and also of one that
+/// this account may not write to.
+fn is_going(error: &io::Error) -> bool {
+    cfg!(windows) && error.kind() == io::ErrorKind::PermissionDenied
 }
 
 fn make_private(folder: &Path) -> io::Result<()> {
