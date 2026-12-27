@@ -70,8 +70,6 @@ class NodeHolder(private val context: Context, private val host: HostGate, priva
     }
 
     /** Whether a screen of the app shows. */
-    val isVisible get() = need.visible
-
     fun visible(visible: Boolean) = change(need.copy(visible = visible))
     fun transfers(count: Int) {
         if (count != need.transfers) change(need.copy(transfers = count))

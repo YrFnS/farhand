@@ -7,12 +7,12 @@ import com.yrfns.farhand.R
 import com.yrfns.farhand.home.HomeActivity
 
 /**
- * What the core has to say while no screen of the app is there to say it, such as that a device
+ * What the core has to say while no unlocked screen of the app is there to say it, such as that a device
  * looks through this phone's files.
  */
-class Notices(private val context: Context, holder: NodeHolder) {
+class Notices(private val context: Context, holder: NodeHolder, approvals: Approvals) {
     init {
-        holder.watch { if (it is NodeEvent.Notice && !holder.isVisible) tell(it.text) }
+        holder.watch { if (it is NodeEvent.Notice && !approvals.canAsk) tell(it.text) }
     }
 
     private fun tell(text: String) {
@@ -26,5 +26,15 @@ class Notices(private val context: Context, holder: NodeHolder) {
             .build()
         // Each text has its own place: the next one mustn't hide who looked at the files.
         context.getSystemService(NotificationManager::class.java).notify(text, Channels.NOTICE_ID, notice)
+    }
+
+    companion object {
+        /** Whether Android shows these. */
+        fun canShow(context: Context): Boolean {
+            val manager = context.getSystemService(NotificationManager::class.java)
+            val channel = manager.getNotificationChannel(Channels.NOTICES)
+            return manager.areNotificationsEnabled() &&
+                (channel == null || channel.importance != NotificationManager.IMPORTANCE_NONE)
+        }
     }
 }

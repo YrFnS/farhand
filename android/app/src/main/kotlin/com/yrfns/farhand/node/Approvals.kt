@@ -21,6 +21,9 @@ class Approvals(private val context: Context, private val holder: NodeHolder) {
     private val waiting = LinkedHashMap<Long, String>()
     private var asker: Asker? = null
 
+    /** Whether a screen shows that isn't locked. */
+    val canAsk get() = asker != null
+
     init {
         holder.watch { event ->
             when (event) {

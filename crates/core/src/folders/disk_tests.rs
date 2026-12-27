@@ -91,7 +91,8 @@ fn links_lead_no_further_than_paths() {
     assert!(matches!(disk.find(&[key]), Err(Error::Refused(_))));
     link("home/gone", "gone");
     let home = disk.list(root.join("home").to_str().unwrap()).unwrap();
-    assert!(!names(&home).contains(&"gone"));
+    let shown = names(&home);
+    assert!(!shown.contains(&"gone") && !shown.contains(&"key") && !shown.contains(&"own"));
     let all = disk.find(&[home.path]).unwrap();
     assert!(all.list().all(|(name, _)| !name.contains("key")));
 }
@@ -119,4 +120,34 @@ fn windows_paths_are_shown_as_people_know_them() {
     assert_eq!(known(r"\\?\C:\a b"), r"C:\a b");
     assert_eq!(known(r"\\?\UNC\nas\x"), r"\\?\UNC\nas\x");
     assert_eq!(known("/home"), "/home");
+}
+
+#[test]
+fn what_is_outside_is_neither_there_nor_missing() {
+    let (_dir, root, disk) = disk();
+    for name in [
+        "outside/c.txt",
+        "outside/nothing",
+        "home/../outside/nothing",
+    ] {
+        let path = root.join(name).to_str().unwrap().to_owned();
+        assert!(matches!(disk.list(&path), Err(Error::Refused(_))), "{path}");
+    }
+}
+
+// Windows takes no path that long.
+#[cfg(unix)]
+#[test]
+fn a_folder_of_long_names_is_cut() {
+    let (_dir, root, disk) = disk();
+    let mut deep = root.join("home");
+    for _ in 0..12 {
+        deep.push("d".repeat(240));
+    }
+    fs::create_dir_all(&deep).unwrap();
+    for number in 0..2000 {
+        fs::write(deep.join(format!("{number}")), "").unwrap();
+    }
+    let listed = disk.list(deep.to_str().unwrap()).unwrap();
+    assert!(listed.cut && (1000..2000).contains(&listed.entries.len()));
 }

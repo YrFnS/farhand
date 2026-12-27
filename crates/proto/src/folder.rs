@@ -31,6 +31,8 @@ pub enum FolderAnswer {
     Coming(u32),
     /// In words for people.
     Refused(String),
+    /// The device that asks lacks the right to browse.
+    NotAllowed,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]

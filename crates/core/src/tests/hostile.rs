@@ -5,14 +5,14 @@ use std::sync::{Arc, Mutex};
 use std::time::Duration;
 
 use farhand_proto::{
-    AudioParams, DeviceInfo, HostMessage, InputEvent, PROTOCOL, Platform, Rights, Screen, ScreenId,
-    StreamKind, encode,
+    AudioParams, DeviceInfo, FolderAnswer, FolderAsk, FolderEntry, HostMessage, InputEvent,
+    PROTOCOL, Platform, Rights, Screen, ScreenId, StreamKind, encode,
 };
 
 use super::log::eventually;
 use super::raw::{Caller, Control};
 use super::setup::{Device, Seen, View, join, request};
-use crate::wire::{open_uni, write_bytes, write_message};
+use crate::wire::{open_uni, read_message, write_bytes, write_message};
 
 fn rubbish(seed: &mut u64, most: u64) -> Vec<u8> {
     let mut next = || {
@@ -217,4 +217,48 @@ fn a_host_s_streams_are_no_way_in() {
     }
     assert!(viewer.system.inputs().is_empty());
     assert_eq!(*panics.lock().unwrap(), Vec::<String>::new());
+}
+
+/// Few enough entries, but each with a path as long as a message takes.
+#[test]
+fn a_host_s_endless_paths_are_not_kept() {
+    let viewer = Device::new("viewer");
+    let (liar, _looking, view, mut control) = look_at_liar(&viewer);
+    let welcome = HostMessage::Welcome {
+        protocol: PROTOCOL,
+        info: super::raw::info(),
+        rights: Rights::ALL,
+        screens: Vec::new(),
+    };
+    liar.block_on(write_message(&mut control.send, &welcome))
+        .unwrap();
+    view.log
+        .wait(|seen| matches!(seen, Seen::Welcome(..)).then_some(()));
+    let browser = viewer.node.browse(liar.id()).unwrap();
+    crate::endpoint::allow_streams(&control.conn, 8, 3);
+    let asking = std::thread::spawn(move || browser.list(""));
+    let sent = liar.block_on(async {
+        let (mut send, mut recv) = control.conn.accept_bi().await.unwrap();
+        let _: StreamKind = read_message(&mut recv).await.unwrap();
+        let _: FolderAsk = read_message(&mut recv).await.unwrap();
+        let folder = FolderAnswer::Folder {
+            path: "/".into(),
+            parent: None,
+        };
+        write_message(&mut send, &folder).await.unwrap();
+        let entries = FolderAnswer::Entries(vec![FolderEntry {
+            name: "a".into(),
+            path: "a".repeat(60_000),
+            folder: false,
+            size: 0,
+        }]);
+        for sent in 0..5000 {
+            if write_message(&mut send, &entries).await.is_err() {
+                return sent;
+            }
+        }
+        5000
+    });
+    assert!(sent < 1000, "it took {sent} of them");
+    assert!(asking.join().unwrap().is_err());
 }

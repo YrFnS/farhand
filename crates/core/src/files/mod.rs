@@ -8,6 +8,7 @@
 
 mod collect;
 mod copied;
+mod fence;
 mod names;
 mod partial;
 mod place;
@@ -18,9 +19,11 @@ pub(crate) mod wire;
 use std::fs::File;
 use std::io::{self, Read};
 use std::path::PathBuf;
+use std::sync::Arc;
 
 use collect::{collect, collect_outside};
 pub(crate) use copied::{came_here, forget, receive_copied, send_copied, sendable};
+pub(crate) use fence::Fence;
 pub(crate) use receive::receive_file;
 pub(crate) use send::send_file;
 
@@ -34,6 +37,8 @@ pub(crate) struct Outgoing {
     pub relative: String,
     /// Its size when it was found, for the lists.
     pub size: u64,
+    /// Set for one that the other device asked for.
+    pub fence: Option<Arc<Fence>>,
 }
 
 /// What a person picked to send, with all that is in the folders among it.
@@ -46,10 +51,14 @@ impl Files {
         collect(paths).map(Self)
     }
 
-    /// The same for another device, which gets nothing from the folders in
-    /// `closed`.
-    pub(crate) fn find_outside(paths: &[PathBuf], closed: &[PathBuf]) -> Result<Self> {
-        collect_outside(paths, closed).map(Self)
+    /// The same for another device, which gets only what the fence lets
+    /// through.
+    pub(crate) fn find_outside(paths: &[PathBuf], fence: &Arc<Fence>) -> Result<Self> {
+        let mut found = collect_outside(paths, fence)?;
+        for file in &mut found {
+            file.fence = Some(Arc::clone(fence));
+        }
+        Ok(Self(found))
     }
 
     /// The names that the other device gets to see, and the sizes.

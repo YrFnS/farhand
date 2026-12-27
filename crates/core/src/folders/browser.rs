@@ -6,7 +6,7 @@ use iroh::endpoint::RecvStream;
 use tokio::runtime::Handle;
 use tokio::sync::Mutex;
 
-use super::MOST_ENTRIES;
+use super::{MOST_BYTES, MOST_ENTRIES, size};
 use crate::session::Session;
 use crate::session::errand::connection;
 use crate::session::handle::ViewerHandle;
@@ -18,6 +18,9 @@ use crate::{Error, Result};
 
 /// Someone there may have to say yes first.
 const TIME: Duration = Duration::from_secs(90);
+
+const NOT_ALLOWED: &str = "This device may not look through the files there. Someone at that \
+                           device has to allow it, among what this one may do.";
 
 /// Longer than any name, and a line on a screen.
 const MOST_SHOWN: usize = 255;
@@ -68,7 +71,8 @@ impl Browser {
     pub fn fetch(&self, paths: Vec<String>) -> Result<u32> {
         self.ask(FolderAsk::Fetch(paths), async |recv| {
             match read_message(recv).await.map_err(broke_off)? {
-                FolderAnswer::Coming(count) => Ok(count),
+                FolderAnswer::Coming(count) => Ok(Some(count)),
+                FolderAnswer::NotAllowed => Ok(None),
                 FolderAnswer::Refused(reason) => Err(refused(&reason)),
                 FolderAnswer::Folder { .. }
                 | FolderAnswer::Entries(_)
@@ -80,7 +84,7 @@ impl Browser {
     fn ask<T>(
         &self,
         ask: FolderAsk,
-        read: impl AsyncFnOnce(&mut RecvStream) -> Result<T>,
+        read: impl AsyncFnOnce(&mut RecvStream) -> Result<Option<T>>,
     ) -> Result<T> {
         let shared = self.shared.upgrade().ok_or(Error::Ended)?;
         let asking = async {
@@ -95,15 +99,20 @@ impl Browser {
                 .await
                 .map_err(broke_off)?;
             write_message(&mut send, &ask).await.map_err(broke_off)?;
-            let answer = read(&mut recv).await;
+            if let Some(answer) = read(&mut recv).await? {
+                return Ok(answer);
+            }
             // An open connection can hold control, and while it does nobody
             // there may give this device the right that it lacks.
-            if matches!(answer, Err(Error::Refused(_)))
-                && let Some(own) = own.take()
-            {
-                shared.spawn(let_go(own));
+            if let Some(own) = own.take() {
+                if *session.files.borrow() == 0 {
+                    // At once, or the next question would still go over it.
+                    own.end();
+                } else {
+                    shared.spawn(let_go(own));
+                }
             }
-            answer
+            Err(Error::Refused(String::from(NOT_ALLOWED)))
         };
         self.runtime.block_on(async {
             tokio::time::timeout(TIME, asking)
@@ -148,8 +157,10 @@ fn may_arrive(shared: &Shared, session: &Session) -> Result<()> {
     Ok(())
 }
 
-async fn folder(recv: &mut RecvStream) -> Result<Folder> {
+/// `None` when it isn't allowed.
+async fn folder(recv: &mut RecvStream) -> Result<Option<Folder>> {
     let mut found: Option<Folder> = None;
+    let mut bytes = 0;
     loop {
         let answer = read_message(recv).await.map_err(broke_off)?;
         match (answer, &mut found) {
@@ -162,21 +173,27 @@ async fn folder(recv: &mut RecvStream) -> Result<Folder> {
                 });
             }
             (FolderAnswer::Entries(entries), Some(folder)) => {
-                if entries.is_empty() || folder.entries.len() + entries.len() > MOST_ENTRIES {
+                bytes += entries.iter().map(size).sum::<usize>();
+                if entries.is_empty()
+                    || folder.entries.len() + entries.len() > MOST_ENTRIES
+                    || bytes > MOST_BYTES
+                {
                     return Err(nonsense());
                 }
                 folder.entries.extend(entries.into_iter().map(clean));
             }
             (FolderAnswer::End { cut }, Some(_)) => {
                 let folder = found.take().ok_or_else(nonsense)?;
-                return Ok(Folder { cut, ..folder });
+                return Ok(Some(Folder { cut, ..folder }));
             }
+            (FolderAnswer::NotAllowed, None) => return Ok(None),
             (FolderAnswer::Refused(reason), _) => return Err(refused(&reason)),
             (
                 FolderAnswer::Folder { .. }
                 | FolderAnswer::Entries(_)
                 | FolderAnswer::End { .. }
-                | FolderAnswer::Coming(_),
+                | FolderAnswer::Coming(_)
+                | FolderAnswer::NotAllowed,
                 _,
             ) => return Err(nonsense()),
         }

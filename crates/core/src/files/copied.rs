@@ -29,7 +29,7 @@ const WHOLE: &str = "files";
 /// What is sent of these. `None` when that is nothing, too much, or can't be
 /// read.
 pub(crate) fn sendable(paths: &[PathBuf], most: u64) -> Option<Vec<Outgoing>> {
-    let files = collect_up_to(paths, MOST_FILES, &[]).ok()?;
+    let files = collect_up_to(paths, MOST_FILES, None).ok()?;
     (total(files.iter().map(|file| file.size))? <= most).then_some(files)
 }
 
@@ -60,7 +60,7 @@ pub(crate) async fn send_copied<W: AsyncWrite + Unpin + Send>(
         };
         let changed = || Error::File(format!("{} changed", file.relative));
         let path = file.path.clone();
-        let source = blocking(move || Source::open(&path)).await.flatten();
+        let source = blocking(move || Source::open(&path, None)).await.flatten();
         let source = source.map_err(storage)?;
         if source.size != file.size {
             return Err(changed());

@@ -210,6 +210,7 @@ fn what_comes_on_the_other_streams() {
         FolderAnswer::End { cut: true },
         FolderAnswer::Coming(7),
         FolderAnswer::Refused("No.".into()),
+        FolderAnswer::NotAllowed,
     ]);
     let place = |phase| InputEvent::Touch {
         id: 1,

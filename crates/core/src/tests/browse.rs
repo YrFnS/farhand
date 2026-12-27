@@ -166,3 +166,20 @@ fn a_file_on_its_way_stops_with_the_right_and_one_that_was_sent_does_not() {
         .unwrap();
     assert_eq!(ended(&host, "b.txt"), TransferState::Done(None));
 }
+
+/// One folder that can't be read is no reason to connect anew, which would
+/// ask and tell the person there again.
+#[cfg(unix)]
+#[test]
+fn a_folder_that_does_not_open_leaves_the_connection() {
+    let (host, viewer) = pair();
+    let home = open(&host, &viewer);
+    let browser = viewer.node.browse(host.id()).unwrap();
+    let home = home.to_str().unwrap();
+    for _ in 0..5 {
+        assert!(browser.list(&format!("{home}/nothing")).is_err());
+        assert_eq!(browser.list(home).unwrap().entries.len(), 2);
+        std::thread::sleep(std::time::Duration::from_millis(600));
+    }
+    assert_eq!(notices(&host), 1);
+}

@@ -77,6 +77,7 @@ fn the_wire_format_is_pinned() {
     let bytes = [1, 1, 1, b'a', 2, b'/', b'a', 1, 0xac, 2];
     assert_eq!(encode(&entries).unwrap(), bytes);
     assert_eq!(encode(&FolderAnswer::Coming(3)).unwrap(), [3, 3]);
+    assert_eq!(encode(&FolderAnswer::NotAllowed).unwrap(), [5]);
     assert_eq!(encode(&Rights::FIRST).unwrap(), [1, 1, 1, 1, 1, 0]);
     let reach = Reach {
         relays: vec!["ab".into()],

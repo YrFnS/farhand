@@ -2,6 +2,7 @@ package com.yrfns.farhand.host
 
 import android.content.Context
 import android.os.storage.StorageManager
+import com.yrfns.farhand.node.Notices
 import com.yrfns.farhand.core.AudioSource
 import com.yrfns.farhand.core.BackendException
 import com.yrfns.farhand.core.Clipboard
@@ -124,6 +125,13 @@ class PhoneBackend(context: Context) : HostBackend {
                 BackendException.Kind.NotAllowed,
                 "This phone doesn't let farhand see its files yet. On the phone, open farhand, tap this device's " +
                     "settings and then \"Allow access to all files\".",
+            )
+        }
+        if (!Notices.canShow(context)) {
+            throw BackendException(
+                BackendException.Kind.NotAllowed,
+                "This phone can't tell its owner who looks through the files. On the phone, open farhand, tap " +
+                    "\"Allow notifications\" and leave its \"Messages\" on.",
             )
         }
         val storage = context.getSystemService(StorageManager::class.java)

@@ -38,7 +38,7 @@ class FarhandApp : Application(), HostStarter {
         approvals = Approvals(this, node)
         transfers = TransferBook(this, node, prefs)
         WantedFiles(this, node, host)
-        Notices(this, node)
+        Notices(this, node, approvals)
         registerActivityLifecycleCallbacks(Screens())
         node.refresh()
     }

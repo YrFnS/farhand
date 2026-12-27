@@ -3,8 +3,9 @@ use std::fs::{self, DirEntry};
 use std::io;
 use std::path::{Path, PathBuf};
 
-use super::Outgoing;
+use super::fence::Own;
 use super::names::{MAX_PARTS, MAX_PATH, clean, is_private};
+use super::{Fence, Outgoing};
 use crate::{Error, Result};
 
 /// One drop on the window. More than this is a slip of the hand, such as a
@@ -19,28 +20,30 @@ const MAX_FILES: usize = 100_000;
 /// folder. Devices, pipes and sockets are left out, and so are empty folders:
 /// only files travel.
 pub(crate) fn collect(paths: &[PathBuf]) -> Result<Vec<Outgoing>> {
-    collect_up_to(paths, MAX_FILES, &[])
+    collect_up_to(paths, MAX_FILES, None)
 }
 
-/// The same, without what is in the folders `closed`, however it is reached.
-/// Their paths have to be the real ones.
-pub(crate) fn collect_outside(paths: &[PathBuf], closed: &[PathBuf]) -> Result<Vec<Outgoing>> {
-    collect_up_to(paths, MAX_FILES, closed)
+/// The same, without what the fence closes, however it is reached. A file's
+/// second name shows only when it is opened.
+pub(crate) fn collect_outside(paths: &[PathBuf], fence: &Fence) -> Result<Vec<Outgoing>> {
+    collect_up_to(paths, MAX_FILES, Some(fence))
 }
 
 pub(super) fn collect_up_to(
     paths: &[PathBuf],
     most: usize,
-    closed: &[PathBuf],
+    fence: Option<&Fence>,
 ) -> Result<Vec<Outgoing>> {
+    let own = |fence: &Fence| fence.own().map_err(|e| storage(Path::new("farhand"), e));
     let mut found = Found {
         files: Vec::new(),
         most,
-        closed,
+        own: fence.map(own).transpose()?,
+        fence,
     };
     for path in paths {
         let info = fs::metadata(path).map_err(|e| storage(path, e))?;
-        if found.is_closed(path) {
+        if !(info.is_dir() || info.is_file()) || found.is_closed(path) {
             continue;
         }
         if info.is_dir() {
@@ -58,7 +61,8 @@ pub(super) fn collect_up_to(
 struct Found<'a> {
     files: Vec<Outgoing>,
     most: usize,
-    closed: &'a [PathBuf],
+    fence: Option<&'a Fence>,
+    own: Option<Own>,
 }
 
 impl Found<'_> {
@@ -74,6 +78,7 @@ impl Found<'_> {
             path,
             relative,
             size,
+            fence: None,
         });
         Ok(())
     }
@@ -122,11 +127,13 @@ impl Found<'_> {
     }
 
     fn is_closed(&self, path: &Path) -> bool {
-        !self.closed.is_empty() && fs::canonicalize(path).map_or(true, |real| self.holds(&real))
+        self.fence.is_some()
+            && (fs::canonicalize(path).map_or(true, |real| self.holds(&real))
+                || self.own.as_ref().is_some_and(|own| own.has(path)))
     }
 
     fn holds(&self, real: &Path) -> bool {
-        self.closed.iter().any(|closed| real.starts_with(closed))
+        self.fence.is_some_and(|fence| fence.closes(real))
     }
 }
 

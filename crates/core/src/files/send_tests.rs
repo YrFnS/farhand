@@ -1,11 +1,13 @@
 //! The sender against a receiver written by hand.
 
 use std::path::PathBuf;
+use std::sync::Arc;
 
 use tempfile::TempDir;
 use tokio::io::{AsyncReadExt, DuplexStream, duplex};
 use tokio::task::JoinHandle;
 
+use super::super::Files;
 use super::super::tests::{noise, outgoing};
 use super::*;
 
@@ -113,9 +115,33 @@ async fn a_file_that_is_gone_or_a_folder_is_an_error() {
             path: PathBuf::from(&path),
             relative: "a".into(),
             size: 1,
+            fence: None,
         };
         let (mut to, mut from) = (tokio::io::sink(), tokio::io::empty());
         let sent = send_file(&file, &mut to, &mut from, &mut |_| {}).await;
         assert!(matches!(sent, Err(Error::Storage { .. })));
     }
+}
+
+/// While it waits in line, its name can get to lead somewhere else.
+#[cfg(unix)]
+#[tokio::test]
+async fn a_file_that_was_exchanged_for_the_key_is_not_sent() {
+    let dir = TempDir::new().unwrap();
+    let root = std::fs::canonicalize(dir.path()).unwrap();
+    let write = |path: &str| {
+        std::fs::create_dir_all(root.join(path).parent().unwrap()).unwrap();
+        std::fs::write(root.join(path), path).unwrap();
+    };
+    write("own/key");
+    write("home/photos/key");
+    let fence = Fence::new(vec![root.join("home")], &root.join("own")).unwrap();
+    let files = Files::find_outside(&[root.join("home/photos")], &Arc::new(fence)).unwrap();
+    let file = files.into_outgoing().remove(0);
+    std::fs::rename(root.join("home/photos"), root.join("home/before")).unwrap();
+    std::os::unix::fs::symlink(root.join("own"), root.join("home/photos")).unwrap();
+    let (mut to, mut from) = (Vec::new(), tokio::io::empty());
+    let sent = send_file(&file, &mut to, &mut from, &mut |_| {}).await;
+    assert!(matches!(sent, Err(Error::Storage { .. })), "{sent:?}");
+    assert!(to.is_empty());
 }

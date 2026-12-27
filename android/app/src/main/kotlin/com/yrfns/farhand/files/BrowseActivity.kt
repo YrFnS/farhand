@@ -50,7 +50,10 @@ class BrowseActivity : FarhandActivity() {
     private lateinit var up: Button
     private lateinit var get: Button
     private val rows = Rows()
-    private val goUp = OnBackInvokedCallback { folder.parent?.let(::list) }
+    private val goUp = OnBackInvokedCallback {
+        // Behind the lock nothing moves unseen.
+        if (showing) folder.parent?.let(::list) else finish()
+    }
     private var backGoesUp = false
 
     override fun onOpen() {

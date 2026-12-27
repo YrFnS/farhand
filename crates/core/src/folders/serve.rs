@@ -5,6 +5,7 @@ use farhand_proto::{FolderAnswer, FolderAsk, FolderEntry, FrameError, MAX_MESSAG
 use iroh::endpoint::{RecvStream, SendStream};
 
 use super::disk::Disk;
+use super::size;
 use crate::session::Session;
 use crate::session::streams::PROMPT;
 use crate::shared::Shared;
@@ -13,9 +14,6 @@ use crate::{Error, Result, transfers};
 
 /// A device that keeps asking for more than this doesn't mean well.
 const MOST_WAITING: usize = 100_000;
-
-const NOT_ALLOWED: &str = "This device may not look through the files there. Someone at that \
-                           device has to allow it, among what this one may do.";
 
 /// Answers one question of a device that looks through the files here.
 pub(crate) async fn serve(
@@ -50,14 +48,10 @@ async fn answer(
     session: &Session,
     ask: FolderAsk,
 ) -> Result<Vec<FolderAnswer>> {
-    let allowed = || {
-        if session.rights.borrow().browse {
-            Ok(())
-        } else {
-            Err(Error::Refused(String::from(NOT_ALLOWED)))
-        }
-    };
-    allowed()?;
+    let allowed = || session.rights.borrow().browse;
+    if !allowed() {
+        return Ok(vec![FolderAnswer::NotAllowed]);
+    }
     if !session.browsed.swap(true, Ordering::Relaxed) {
         let name = shared.store.device(session.device).map(|it| it.name);
         shared.events.notice(format!(
@@ -71,6 +65,10 @@ async fn answer(
     match ask {
         FolderAsk::List(path) => {
             let listing = on_disk(move || open()?.list(&path)).await?;
+            // It took a while.
+            if !allowed() {
+                return Ok(vec![FolderAnswer::NotAllowed]);
+            }
             let mut answers = vec![FolderAnswer::Folder {
                 path: listing.path,
                 parent: listing.parent,
@@ -87,8 +85,10 @@ async fn answer(
             }
             let files = on_disk(move || open()?.find(&paths)).await?;
             // It took a while.
-            allowed()?;
-            let sent = transfers::send_fetched(shared, session.device, files)?;
+            if !allowed() {
+                return Ok(vec![FolderAnswer::NotAllowed]);
+            }
+            let sent = transfers::send(shared, session.device, files)?;
             let count = u32::try_from(sent.len()).unwrap_or(u32::MAX);
             Ok(vec![FolderAnswer::Coming(count)])
         }
@@ -122,11 +122,6 @@ fn parts(entries: Vec<FolderEntry>) -> impl Iterator<Item = Vec<FolderEntry>> {
         }
         (!part.is_empty()).then_some(part)
     })
-}
-
-/// At most this many bytes in a message.
-fn size(entry: &FolderEntry) -> usize {
-    entry.name.len() + entry.path.len() + 32
 }
 
 #[cfg(test)]

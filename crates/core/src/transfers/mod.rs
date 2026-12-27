@@ -14,7 +14,7 @@ use tokio::sync::Notify;
 use tokio_util::sync::CancellationToken;
 
 pub(crate) use receive::receive;
-pub(crate) use send::{again, linger, send, send_fetched};
+pub(crate) use send::{again, linger, send};
 
 use crate::TransferId;
 use crate::files::Outgoing;
@@ -41,7 +41,6 @@ struct Unsent {
     id: TransferId,
     device: DeviceId,
     file: Outgoing,
-    fetched: bool,
 }
 
 #[derive(Default)]
@@ -53,9 +52,6 @@ struct Queue {
 struct Job {
     ticket: Ticket,
     file: Outgoing,
-    /// The other device took it itself, and may only as long as it may
-    /// browse.
-    fetched: bool,
 }
 
 /// A transfer that a person can cancel. Dropping it takes it off that list.
@@ -81,7 +77,6 @@ impl Transfers {
             id: job.ticket.id,
             device,
             file: job.file,
-            fetched: job.fetched,
         });
     }
 

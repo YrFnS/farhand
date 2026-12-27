@@ -23,22 +23,13 @@ pub(super) const BROKE_OFF: &str =
 const LINGER: Duration = Duration::from_secs(2);
 
 /// Puts the files in line and returns. What comes of each arrives as events.
+/// Those that the device asked for stop when it may not browse any more.
 pub(crate) fn send(
     shared: &Arc<Shared>,
     device: DeviceId,
     files: Files,
 ) -> Result<Vec<TransferId>> {
-    line_up(shared, device, files.into_outgoing(), false)
-}
-
-/// The same for files that the device asked for. They stop when it may not
-/// browse any more.
-pub(crate) fn send_fetched(
-    shared: &Arc<Shared>,
-    device: DeviceId,
-    files: Files,
-) -> Result<Vec<TransferId>> {
-    line_up(shared, device, files.into_outgoing(), true)
+    line_up(shared, device, files.into_outgoing())
 }
 
 /// Sends a file again that didn't go through. It carries on where it stopped.
@@ -49,7 +40,7 @@ pub(crate) fn again(shared: &Arc<Shared>, id: TransferId) -> Result<TransferId> 
         ))
     };
     let unsent = shared.transfers.take(id).ok_or_else(unknown)?;
-    let ids = line_up(shared, unsent.device, vec![unsent.file], unsent.fetched)?;
+    let ids = line_up(shared, unsent.device, vec![unsent.file])?;
     ids.into_iter().next().ok_or_else(unknown)
 }
 
@@ -57,7 +48,6 @@ fn line_up(
     shared: &Arc<Shared>,
     device: DeviceId,
     files: Vec<Outgoing>,
-    fetched: bool,
 ) -> Result<Vec<TransferId>> {
     if shared.store.device(device).is_none() {
         return Err(Error::NotPaired);
@@ -67,7 +57,6 @@ fn line_up(
         .map(|file| Job {
             ticket: shared.transfers.ticket(),
             file,
-            fetched,
         })
         .collect();
     let ids = jobs.iter().map(|job| job.ticket.id).collect();
@@ -223,7 +212,7 @@ async fn send_one(shared: &Shared, session: &Session, job: Job) {
                 biased;
                 () = job.ticket.cancel.cancelled() => Err(String::from("Cancelled.")),
                 _ = session.over() => Err(String::from(BROKE_OFF)),
-                _ = rights.wait_for(|rights| job.fetched && !rights.browse) => {
+                _ = rights.wait_for(|rights| job.file.fence.is_some() && !rights.browse) => {
                     Err(String::from("The device may not take files from here any more."))
                 }
                 result = sending => result.map_err(|error| explain_break(session, &error)),
