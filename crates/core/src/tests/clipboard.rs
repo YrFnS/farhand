@@ -3,14 +3,14 @@ use std::sync::atomic::Ordering;
 use std::time::Duration;
 
 use farhand_platform::Copied;
-use farhand_proto::{ClipboardContent, Rights, StreamKind};
+use farhand_proto::{ClipboardContent, CopiedFile, CopiedFiles, Rights, StreamKind};
 
 use super::fake::Done;
-use super::log::eventually;
+use super::log::{PATIENCE, eventually};
 use super::raw::Caller;
 use super::setup::{Device, pair};
 use crate::clipboard::send_content;
-use crate::wire::write_message;
+use crate::wire::{COPY_REFUSED, read_message, write_message};
 
 fn text(text: &str) -> ClipboardContent {
     ClipboardContent::text(text)
@@ -239,4 +239,127 @@ fn copied_files_can_be_pasted_with_both_rights() {
     assert!(files(&host)[0][0].ends_with("d.txt"));
     std::thread::sleep(Duration::from_millis(200));
     assert_eq!(files(&viewer).len(), 1);
+}
+
+/// Not only when the copy begins.
+#[test]
+fn files_on_their_way_stop_when_they_may_not_go_any_more() {
+    let host = Device::new("host");
+    let caller = Caller::paired(&host);
+    // Without control, as nothing can be given to a device that has it.
+    let open = Rights {
+        control: false,
+        ..Rights::ALL
+    };
+    host.node.set_rights(caller.id(), open).unwrap();
+    let no_files = Rights {
+        files: false,
+        ..open
+    };
+    let no_clipboard = Rights {
+        clipboard: false,
+        ..open
+    };
+    let folder = tempfile::TempDir::new().unwrap();
+    caller.block_on(async {
+        let control = caller.enter().await;
+        eventually(|| host.system.clipboard.is_watched());
+        for (round, closed) in [Some(no_files), Some(no_clipboard), None]
+            .into_iter()
+            .enumerate()
+        {
+            let path = folder.path().join(round.to_string());
+            // More than can be on its way while nobody reads it.
+            std::fs::write(&path, vec![b'x'; 12 << 20]).unwrap();
+            host.system.clipboard.copied(Copied::Files(vec![path]));
+            let begun = async {
+                let mut stream = control.conn.accept_uni().await.unwrap();
+                let kind: StreamKind = read_message(&mut stream).await.unwrap();
+                assert_eq!(kind, StreamKind::CopiedFiles);
+                stream
+            };
+            let mut stream = tokio::time::timeout(PATIENCE, begun).await.unwrap();
+            match closed {
+                Some(rights) => host.node.set_rights(caller.id(), rights).unwrap(),
+                None => host.change(|settings| settings.sync_clipboard = false),
+            }
+            let rest = tokio::time::timeout(PATIENCE, stream.read_to_end(16 << 20)).await;
+            assert!(rest.unwrap().is_err(), "all of it went, round {round}");
+            host.node.set_rights(caller.id(), open).unwrap();
+        }
+    });
+}
+
+/// On a slow line a small copy is written at once and leaves much later.
+#[test]
+fn a_small_file_that_has_not_left_yet_stays() {
+    let host = Device::new("host");
+    let caller = Caller::paired(&host);
+    let open = Rights {
+        control: false,
+        ..Rights::ALL
+    };
+    host.node.set_rights(caller.id(), open).unwrap();
+    let folder = tempfile::TempDir::new().unwrap();
+    let path = folder.path().join("small");
+    std::fs::write(&path, vec![b'x'; 1_500_000]).unwrap();
+    caller.block_on(async {
+        let control = caller.enter().await;
+        eventually(|| host.system.clipboard.is_watched());
+        // The caller's only thread sleeps, so it confirms nothing.
+        let (asleep, sleeps) = std::sync::mpsc::channel();
+        let (wake, woken) = std::sync::mpsc::channel::<()>();
+        caller.runtime.spawn(async move {
+            asleep.send(()).unwrap();
+            let _ = woken.recv();
+        });
+        sleeps.recv().unwrap();
+        host.system.clipboard.copied(Copied::Files(vec![path]));
+        std::thread::sleep(Duration::from_millis(300));
+        let closed = Rights {
+            files: false,
+            ..open
+        };
+        host.node.set_rights(caller.id(), closed).unwrap();
+        std::thread::sleep(Duration::from_millis(100));
+        wake.send(()).unwrap();
+        let all = async {
+            let mut stream = control.conn.accept_uni().await.unwrap();
+            stream.read_to_end(2_000_000).await
+        };
+        let all = tokio::time::timeout(PATIENCE, all).await.unwrap();
+        assert!(all.is_err(), "all of it went");
+    });
+}
+
+#[test]
+fn files_that_may_not_come_any_more_are_turned_down_at_once() {
+    let host = Device::new("host");
+    let caller = Caller::paired(&host);
+    let open = Rights {
+        control: false,
+        ..Rights::ALL
+    };
+    host.node.set_rights(caller.id(), open).unwrap();
+    caller.block_on(async {
+        let control = caller.enter().await;
+        let mut stream = control.conn.open_uni().await.unwrap();
+        let kind = StreamKind::CopiedFiles;
+        write_message(&mut stream, &kind).await.unwrap();
+        let list = CopiedFiles(vec![CopiedFile {
+            path: "a".into(),
+            size: 1000,
+        }]);
+        write_message(&mut stream, &list).await.unwrap();
+        // It is taking them in.
+        let folder = host.node.shared().store.folder().join("copied");
+        eventually(|| folder.exists());
+        let closed = Rights {
+            files: false,
+            ..open
+        };
+        host.node.set_rights(caller.id(), closed).unwrap();
+        let why = tokio::time::timeout(PATIENCE, stream.stopped()).await;
+        assert_eq!(why.unwrap().unwrap(), Some(COPY_REFUSED));
+    });
 }

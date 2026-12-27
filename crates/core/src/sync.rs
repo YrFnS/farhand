@@ -181,7 +181,8 @@ pub(crate) async fn send(shared: &Arc<Shared>, session: &Session) -> EndReason {
             Parcel::Content(_) => StreamKind::Clipboard,
             Parcel::Files(_) => StreamKind::CopiedFiles,
         };
-        if !allows(shared, session, kind == StreamKind::CopiedFiles) {
+        let files = kind == StreamKind::CopiedFiles;
+        if !allows(shared, session, files) {
             continue;
         }
         let Ok(mut stream) = open_uni(&session.conn, kind).await else {
@@ -194,21 +195,27 @@ pub(crate) async fn send(shared: &Arc<Shared>, session: &Session) -> EndReason {
                 newer = changed.is_ok();
                 false
             }
+            // A large one can be on its way for long.
+            _ = rights.wait_for(|now| !now.clipboard || (files && !now.files)) => false,
             sent = write(&mut stream, &copy, most(shared)) => sent.is_ok(),
         };
-        if sent {
-            let _ = stream.finish();
-        } else {
+        if !sent {
             give_up(&mut stream);
         }
     }
 }
 
+/// Returns when all of it is there. What was only written can wait here for
+/// long on a slow line.
 async fn write(stream: &mut SendStream, copy: &Parcel, most: usize) -> crate::Result<()> {
     match copy {
-        Parcel::Content(content) => send_content(stream, content, most).await,
-        Parcel::Files(files) => files::send_copied(stream, files).await,
+        Parcel::Content(content) => send_content(stream, content, most).await?,
+        Parcel::Files(files) => files::send_copied(stream, files).await?,
     }
+    let _ = stream.finish();
+    // Whether the other device wanted it is its own business.
+    let _ = stream.stopped().await;
+    Ok(())
 }
 
 /// Takes a copy from the other device. `number` counts them in the order in
@@ -239,7 +246,11 @@ async fn take(
     }
     let clipboard = shared.backend.clipboard().ok_or(COPY_FAILED)?;
     let receiving = tokio::time::timeout(TIME, read(shared, stream, files));
+    let mut rights = session.rights.subscribe();
     let content = tokio::select! {
+        _ = rights.wait_for(|now| !now.clipboard || (files && !now.files)) => {
+            return Err(COPY_REFUSED);
+        }
         _ = session.over() => return Err(COPY_FAILED),
         content = receiving => match content {
             Ok(Ok(content)) => content,
