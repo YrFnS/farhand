@@ -52,7 +52,10 @@ impl Fence {
                 Ok(file) => own.push(file),
                 // farhand saves by exchanging its files.
                 Err(e) if e.kind() == io::ErrorKind::NotFound => {}
-                Err(e) => return Err(e),
+                Err(e) => {
+                    let why = format!("farhand can't read its own {}: {e}", entry.path().display());
+                    return Err(io::Error::new(e.kind(), why));
+                }
             }
         }
         Ok(Own(own))

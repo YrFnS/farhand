@@ -1,13 +1,11 @@
 //! The sender against a receiver written by hand.
 
 use std::path::PathBuf;
-use std::sync::Arc;
 
 use tempfile::TempDir;
 use tokio::io::{AsyncReadExt, DuplexStream, duplex};
 use tokio::task::JoinHandle;
 
-use super::super::Files;
 use super::super::tests::{noise, outgoing};
 use super::*;
 
@@ -127,6 +125,9 @@ async fn a_file_that_is_gone_or_a_folder_is_an_error() {
 #[cfg(unix)]
 #[tokio::test]
 async fn a_file_that_was_exchanged_for_the_key_is_not_sent() {
+    use super::super::Files;
+    use std::sync::Arc;
+
     let dir = TempDir::new().unwrap();
     let root = std::fs::canonicalize(dir.path()).unwrap();
     let write = |path: &str| {
