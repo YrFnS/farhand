@@ -1266,6 +1266,10 @@ msgid "Whoever is near it sees nothing, and you see everything as before. When y
 msgstr "لا يرى من بجانبه شيئًا، وترى أنت كل شيء كما كان. وعندما تقطع الاتصال يُقفل وتعمل شاشته كما كانت."
 
 #: ui/viewer.slint
+msgid "Windows still shows the pointer, the taskbar, the Start menu, its own menus and notifications there. Administrator questions and the lock screen aren't covered either. farhand can't unlock a Windows PC: after you disconnect, someone has to sign in there before you can use it again."
+msgstr "ما زال Windows يُظهر هناك المؤشر وشريط المهام وقائمة ابدأ وقوائمه وإشعاراته، ولا يُعتّم أسئلة المسؤول ولا شاشة القفل. ولا يستطيع farhand فتح قفل حاسوب Windows: بعد أن تقطع الاتصال يجب أن يسجّل أحد الدخول هناك قبل أن تستخدمه من جديد."
+
+#: ui/viewer.slint
 msgid "Lock, sleep or restart"
 msgstr "القفل والسكون وإعادة التشغيل"
 

@@ -159,7 +159,7 @@ fn secure() -> Error {
 
 /// Whether the keyboard and the mouse now belong to a desktop that Windows
 /// keeps programs out of.
-fn on_a_secure_desktop() -> bool {
+pub fn on_a_secure_desktop() -> bool {
     // SAFETY: takes numbers, and the handle is closed by `Owned`, its only
     // owner.
     let desktop = unsafe { OpenInputDesktop(DESKTOP_CONTROL_FLAGS(0), false, DESKTOP_READOBJECTS) }

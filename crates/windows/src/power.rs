@@ -1,4 +1,7 @@
-//! Sleep and restart, as the Start menu does them.
+//! Sleep, restart and lock, as the Start menu does them.
+
+use std::thread::sleep;
+use std::time::{Duration, Instant};
 
 use farhand_platform::Result;
 use farhand_proto::PowerAct;
@@ -9,11 +12,12 @@ use windows::Win32::Security::{
 };
 use windows::Win32::System::Power::SetSuspendState;
 use windows::Win32::System::Shutdown::{
-    EWX_REBOOT, ExitWindowsEx, SHTDN_REASON_FLAG_PLANNED, SHTDN_REASON_MAJOR_OTHER,
+    EWX_REBOOT, ExitWindowsEx, LockWorkStation, SHTDN_REASON_FLAG_PLANNED, SHTDN_REASON_MAJOR_OTHER,
 };
 use windows::Win32::System::Threading::{GetCurrentProcess, OpenProcessToken};
 
 use crate::errors::failed;
+use crate::input::on_a_secure_desktop;
 
 /// Sleep returns once the PC is awake again. A restart asks each program to
 /// close, and one with unsaved work holds it up on the screen.
@@ -35,6 +39,21 @@ pub fn power(act: PowerAct) -> Result<()> {
             unsafe { ExitWindowsEx(EWX_REBOOT, reason) }
                 .map_err(|e| failed("that PC didn't restart", &e))
         }
+    }
+}
+
+/// How long the lock screen may take to come up.
+const COMES_UP: Duration = Duration::from_secs(3);
+
+/// Locks this PC, and returns once its lock screen is up or doesn't come.
+pub fn lock() {
+    // SAFETY: takes nothing.
+    if unsafe { LockWorkStation() }.is_err() {
+        return;
+    }
+    let end = Instant::now() + COMES_UP;
+    while !on_a_secure_desktop() && Instant::now() < end {
+        sleep(Duration::from_millis(20));
     }
 }
 

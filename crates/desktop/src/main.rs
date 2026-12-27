@@ -80,8 +80,8 @@ fn run(command: Command) -> Result<String, String> {
             farhand_linux::mind_screen(std::io::stdin().lock());
             Ok(String::new())
         }
-        #[cfg(target_os = "linux")]
         Command::HoldDark => {
+            #[cfg(target_os = "linux")]
             sys::signals::ignore();
             sys::dark::hold(std::io::stdin(), std::io::stdout());
             Ok(String::new())

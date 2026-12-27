@@ -6,19 +6,15 @@ use std::sync::{Arc, Mutex, PoisonError};
 
 use farhand_media::{Memory, OpusSource, PipelineSource};
 use farhand_platform::{
-    AudioSource, CaptureOptions, Clipboard, Error, HostBackend, InputSink, Place, PointerShape,
-    Result, ScreenCapture, SoundCapture, VideoSource,
+    AudioSource, CaptureOptions, Clipboard, Darkness, Error, HostBackend, InputSink, OnLight,
+    Place, PointerShape, Result, ScreenCapture, SoundCapture, VideoSource,
 };
-#[cfg(target_os = "linux")]
-use farhand_platform::{Darkness, OnLight};
 use farhand_proto::{PowerAct, Screen, VideoRequest, WakeTarget};
 #[cfg(target_os = "linux")]
 use farhand_proto::{ScreenId, ScreenShape};
 
-#[cfg(target_os = "linux")]
 pub use system::{black_out, lock};
 
-#[cfg(target_os = "linux")]
 use crate::sys::dark::Holder;
 
 /// Plenty for stereo music, and nothing beside a picture.
@@ -47,12 +43,13 @@ mod system {
 
     /// It is this very program, also when its file was replaced by a newer one
     /// meanwhile.
-    pub fn helper(role: &str) -> std::process::Command {
+    #[allow(clippy::unnecessary_wraps, reason = "Windows may not find it")]
+    pub fn helper(role: &str) -> Result<std::process::Command> {
         let mut helper = std::process::Command::new("/proc/self/exe");
         // Ctrl+C in a terminal goes to a whole group, and this one has to stay
         // for the end.
         helper.arg(role).process_group(0);
-        helper
+        Ok(helper)
     }
 
     pub struct Desktop(LinuxDesktop);
@@ -94,7 +91,7 @@ mod system {
         }
 
         pub fn shape_screen(&self, shape: &ScreenShape) -> Result<ScreenId> {
-            let mut minder = helper(crate::cli::MIND_SCREEN);
+            let mut minder = helper(crate::cli::MIND_SCREEN)?;
             self.0.shape_screen(shape, &mut minder)
         }
 
@@ -118,7 +115,21 @@ mod system {
 
     use super::*;
 
-    pub use farhand_windows::{power, wake_targets};
+    pub use farhand_windows::{lock, power, wake_targets};
+
+    pub fn black_out(on_light: OnLight) -> Result<farhand_windows::Cover> {
+        farhand_windows::use_real_pixels();
+        farhand_windows::Cover::open(on_light)
+    }
+
+    /// It is this very program.
+    pub fn helper(role: &str) -> Result<std::process::Command> {
+        let program = std::env::current_exe()
+            .map_err(|e| Error::Failed(format!("farhand doesn't find itself: {e}.")))?;
+        let mut helper = std::process::Command::new(program);
+        helper.arg(role);
+        Ok(helper)
+    }
 
     pub struct Desktop(WindowsDesktop);
 
@@ -235,14 +246,12 @@ impl HostBackend for Pc {
         }
     }
 
-    #[cfg(target_os = "linux")]
     fn darkens(&self) -> bool {
         true
     }
 
-    #[cfg(target_os = "linux")]
     fn darken(&self, on_light: OnLight) -> Result<Box<dyn Darkness>> {
-        let mut program = system::helper(crate::cli::HOLD_DARK);
+        let mut program = system::helper(crate::cli::HOLD_DARK)?;
         Ok(Box::new(Holder::start(&mut program, on_light)?))
     }
 

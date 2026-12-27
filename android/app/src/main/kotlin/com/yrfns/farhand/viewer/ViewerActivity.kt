@@ -363,7 +363,7 @@ class ViewerActivity : FarhandActivity(), ViewerLink.Listener {
 
         override fun files() = startActivity(SendActivity.intent(this@ViewerActivity, device))
         override fun getFiles() = getFiles(link, device)
-        override fun dark() = dark.press(name)
+        override fun dark() = dark.press(name, platform)
         override fun power() = choosePower(link, name)
 
         override fun stats() {
