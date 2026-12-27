@@ -101,7 +101,8 @@ without a graphics card.
   for two minutes unless the settings say more and for three tries, and only while someone has it open.
 - On Windows, finding nearby devices and the notice that a relay is out of
   reach are untested: Wine can't list network adapters.
-- English only.
+- The PC's program is English only. The phone app also speaks Arabic, but what
+  another device says, and why something failed, stays English.
 
 ## Choices
 
