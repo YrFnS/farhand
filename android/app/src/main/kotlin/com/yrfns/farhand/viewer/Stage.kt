@@ -77,10 +77,11 @@ class Stage(context: Context, private val surface: (SurfaceHolder?) -> Unit) : F
     }
 
     /** `here` says that the other PC's pointer is drawn here and not in the picture. */
-    fun pointer(here: Boolean, at: Spot?, look: PointerLook) {
+    fun pointer(here: Boolean, at: Spot?, look: PointerLook, picture: PointerPicture?) {
         ownPointer = !here
         spot = at
         drawn.look = look
+        drawn.picture = picture
         point()
     }
 

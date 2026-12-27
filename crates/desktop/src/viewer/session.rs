@@ -101,7 +101,7 @@ impl Screen {
                 self.video = None;
                 self.say_big("The picture stopped", &words::sentence(&why), true);
             }
-            News::Pointer(look) => self.pointer_looks(look),
+            News::Pointer(shape) => self.pointer_looks(shape),
             News::Stats(stats) => self.show_stats(&stats),
             News::Say(text) => self.toast(&words::sentence(&text)),
             News::Ended(reason) => self.ended(reason),

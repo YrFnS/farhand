@@ -24,6 +24,7 @@ is listed in
 | Encoding on the graphics card | runs, on NVIDIA | runs, on NVIDIA | runs |
 | Decoding on the graphics card | runs, on NVIDIA | runs, on NVIDIA | runs |
 | Mouse and keyboard | runs (Hyprland) | mouse runs, keyboard stand-in (Wine) | stand-in (emulator) |
+| The pointer's own shape at the viewer | stand-in (a played Hyprland) | stand-in (Wine) | none |
 | Touch | as the mouse | compiles | runs |
 | Clipboard | runs (Hyprland) | stand-in (Wine) | stand-in (emulator) |
 | Copied files, pasted on the other device | stand-in (Sway) | stand-in (Wine) | taking them compiles, giving them none |
@@ -56,10 +57,13 @@ without a graphics card.
 
 ## Known gaps
 
-- Over a Linux PC the viewer's pointer is always an arrow: `wlr-screencopy`
-  leaves it out and doesn't say what it looks like. By its source, Hyprland
-  0.57 gives a picture of it over `ext-image-copy-capture`, but not its name,
-  so the picture would have to travel. Nothing of that is built.
+- No desktop on Linux says what its pointer looks like, and the picture that
+  Hyprland 0.57 gives of it over `ext-image-copy-capture` is empty. So farhand
+  copies a small part of the screen with the pointer and without it, and sends
+  the difference to the viewer. It looks when the pointer comes to rest and
+  when something near it changes, so a new shape shows up to a second late,
+  and one that moves, as a waiting wheel does, moves in steps. On a turned
+  screen it stays an arrow.
 - The FFmpeg in the Windows installer has the encoders of NVIDIA, AMD and Intel
   cards. Only NVIDIA's has run on a real card.
 - Once a key kept repeating on the Windows PC around the time a phone was

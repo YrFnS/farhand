@@ -1,11 +1,35 @@
 //! Who draws the pointer over the picture. Drawn by this PC it is where the
 //! hand is at once; in the picture it is a round trip and a frame late.
 
-use farhand_proto::{Platform, PointerLook};
-use winit::window::{CursorGrabMode, CursorIcon};
+use farhand_proto::{Platform, PointerLook, PointerPicture};
+use winit::window::{CursorGrabMode, CursorIcon, CustomCursor};
 
+use super::cursor::drawn;
 use super::screen::Screen;
 use super::twins::Twins;
+use crate::app;
+
+/// What the host said about it.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum Shape {
+    Look(PointerLook),
+    /// From one that can't name it.
+    Picture(PointerPicture),
+}
+
+impl Default for Shape {
+    fn default() -> Self {
+        Self::Look(PointerLook::default())
+    }
+}
+
+/// What this window shows.
+#[derive(Debug, PartialEq, Eq)]
+enum Shows<'a> {
+    Nothing,
+    Icon(CursorIcon),
+    Picture(&'a PointerPicture),
+}
 
 /// What decides it.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -27,16 +51,18 @@ impl Case {
         self.here && self.control && !self.phone && !self.locked
     }
 
-    /// What this window shows, if anything.
-    fn shows(self, look: PointerLook) -> Option<CursorIcon> {
+    fn shows(self, shape: &Shape) -> Shows<'_> {
         if self.locked {
-            None
+            Shows::Nothing
         } else if self.own || !self.control || self.phone {
-            Some(CursorIcon::Default)
-        } else if self.apart() {
-            icon(look)
+            Shows::Icon(CursorIcon::Default)
+        } else if !self.apart() {
+            Shows::Nothing
         } else {
-            None
+            match shape {
+                Shape::Look(look) => icon(*look).map_or(Shows::Nothing, Shows::Icon),
+                Shape::Picture(picture) => Shows::Picture(picture),
+            }
         }
     }
 }
@@ -64,7 +90,9 @@ fn icon(look: PointerLook) -> Option<CursorIcon> {
 #[derive(Default)]
 pub struct Pointer {
     apart: bool,
-    look: PointerLook,
+    shape: Shape,
+    /// The picture as a pointer of this PC, for a screen of this scale.
+    made: Option<(f64, CustomCursor)>,
 }
 
 impl Screen {
@@ -85,16 +113,52 @@ impl Screen {
             self.pointer.apart = apart;
             self.with_peer(|peer| peer.set_pointer_apart(apart));
         }
-        let shows = case.shows(self.pointer.look);
-        if let Some(icon) = shows {
-            self.window.set_cursor(icon);
+        match case.shows(&self.pointer.shape) {
+            Shows::Nothing => return self.window.set_cursor_visible(false),
+            Shows::Icon(icon) => self.window.set_cursor(icon),
+            Shows::Picture(picture) => match &self.pointer.made {
+                Some((_, cursor)) => self.window.set_cursor(cursor.clone()),
+                // Until then the last one stays.
+                None => return self.make_pointer(picture),
+            },
         }
-        self.window.set_cursor_visible(shows.is_some());
+        self.window.set_cursor_visible(true);
     }
 
-    pub(super) fn pointer_looks(&mut self, look: PointerLook) {
-        self.pointer.look = look;
+    /// Only inside the event loop can one be made, which is a moment later.
+    fn make_pointer(&self, picture: &PointerPicture) {
+        let (id, scale) = (self.window.id(), self.window.scale_factor());
+        let source = drawn(picture, scale);
+        // An error means that the app is closing.
+        _ = i_slint_backend_winit::invoke_from_active_event_loop(move |event_loop| {
+            if let Ok(source) = source {
+                let cursor = event_loop.create_custom_cursor(source);
+                app::with(|app| app.viewers.pointer_made(id, scale, cursor));
+            }
+        });
+    }
+
+    pub(super) fn pointer_made(&mut self, scale: f64, cursor: CustomCursor) {
+        // The window may have moved to another screen meanwhile.
+        if scale == self.window.scale_factor() {
+            self.pointer.made = Some((scale, cursor));
+            self.show_pointer();
+        }
+    }
+
+    pub(super) fn pointer_looks(&mut self, shape: Shape) {
+        self.pointer.shape = shape;
+        self.pointer.made = None;
         self.show_pointer();
+    }
+
+    /// The window may be on a screen of another scale.
+    pub(super) fn fit_pointer(&mut self) {
+        let now = self.window.scale_factor();
+        if self.pointer.made.as_ref().is_some_and(|made| made.0 != now) {
+            self.pointer.made = None;
+            self.show_pointer();
+        }
     }
 
     /// A new session starts with the pointer in its pictures.

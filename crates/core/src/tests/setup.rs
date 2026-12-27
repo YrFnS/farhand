@@ -5,7 +5,7 @@ use std::time::Duration;
 
 use farhand_proto::{
     AudioParams, Codec, DeviceId, DeviceInfo, EndReason, PacketHeader, Platform, PointerLook,
-    Rights, Screen, ScreenId, VideoParams, VideoRequest,
+    PointerPicture, Rights, Screen, ScreenId, VideoParams, VideoRequest,
 };
 
 use super::fake::FakeSystem;
@@ -167,6 +167,7 @@ pub(super) enum Seen {
     AudioStopped(String),
     Stats(Stats),
     Pointer(PointerLook),
+    PointerPicture(PointerPicture),
     OwnScreen(Option<ScreenId>),
     Refused(String),
     Ended(EndReason),
@@ -264,6 +265,10 @@ impl ViewerEvents for View {
 
     fn pointer(&self, look: PointerLook) {
         self.log.push(Seen::Pointer(look));
+    }
+
+    fn pointer_picture(&self, picture: &PointerPicture) {
+        self.log.push(Seen::PointerPicture(picture.clone()));
     }
 
     fn own_screen(&self, screen: Option<ScreenId>) {

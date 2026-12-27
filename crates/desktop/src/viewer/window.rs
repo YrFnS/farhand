@@ -10,7 +10,7 @@ use farhand_proto::{DeviceId, InputEvent, Key};
 use winit::dpi::LogicalSize;
 use winit::event::{ElementState, Ime, WindowEvent};
 use winit::event_loop::ActiveEventLoop;
-use winit::window::{Icon, Window, WindowId};
+use winit::window::{CustomCursor, Icon, Window, WindowId};
 
 use super::link::{LinkId, News};
 use super::screen::{Screen, Wants};
@@ -96,6 +96,12 @@ impl Viewers {
         // What an earlier try still has to say is of no interest.
         if let Some(screen) = self.open.values_mut().find(|screen| screen.has(link)) {
             screen.news(news);
+        }
+    }
+
+    pub fn pointer_made(&mut self, id: WindowId, scale: f64, cursor: CustomCursor) {
+        if let Some(screen) = self.open.get_mut(&id) {
+            screen.pointer_made(scale, cursor);
         }
     }
 

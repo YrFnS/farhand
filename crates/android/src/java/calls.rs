@@ -1,4 +1,8 @@
 //! `Callbacks.kt`, the exceptions, and the few system classes in between.
+#![expect(
+    clippy::too_many_arguments,
+    reason = "methods take what the Kotlin interfaces declare"
+)]
 
 use jni::bind_java_type;
 
@@ -121,6 +125,14 @@ bind_java_type! {
         fn audio_stopped(reason: JString),
         fn stats(stats: com.yrfns.farhand.core.Stats),
         fn pointer(look: com.yrfns.farhand.core.PointerLook),
+        fn pointer_picture(
+            width: jint,
+            height: jint,
+            hot_x: jint,
+            hot_y: jint,
+            scale: jint,
+            data: JByteBuffer,
+        ),
         fn own_screen(screen: jint),
         fn refused(reason: JString),
         fn ended(reason: com.yrfns.farhand.core.EndReason),

@@ -265,7 +265,7 @@ class ViewerActivity : FarhandActivity(), ViewerLink.Listener {
         hands.drawPointer(rights.control && platform != Platform.Android && app.prefs.drawPointer)
     }
 
-    override fun pointerLooks(look: PointerLook) = hands.pointerLooks(look)
+    override fun pointerLooks(look: PointerLook, picture: PointerPicture?) = hands.pointerLooks(look, picture)
 
     override fun screens(screens: List<Screen>) {
         val old = hands.screen

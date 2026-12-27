@@ -1,8 +1,8 @@
 use serde::{Deserialize, Serialize};
 
 use crate::{
-    AudioParams, DeviceInfo, PointerLook, Reach, Rights, Screen, ScreenId, ScreenShape,
-    VideoParams, VideoRequest,
+    AudioParams, DeviceInfo, PointerLook, PointerPicture, Reach, Rights, Screen, ScreenId,
+    ScreenShape, VideoParams, VideoRequest,
 };
 
 /// The first message on every stream but the control stream, which is the
@@ -115,6 +115,8 @@ pub enum HostMessage {
     /// Which of the screens is the viewer's own. The first one, with none,
     /// comes right after the welcome, and only from a host that can make one.
     OwnScreen(Option<ScreenId>),
+    /// In place of `Pointer`, from a system that only shows it.
+    PointerPicture(PointerPicture),
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]

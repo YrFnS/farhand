@@ -1,9 +1,12 @@
+use std::sync::Arc;
 use std::sync::atomic::Ordering;
 use std::time::Duration;
 
-use farhand_proto::{InputEvent, PointerLook, ScreenId};
+use farhand_platform::PointerShape::{Look, Picture};
+use farhand_proto::{EndReason, InputEvent, PointerLook, PointerPicture, ScreenId};
 
 use super::fake::Done;
+use super::log::eventually;
 use super::setup::{Seen, View, pair, request};
 use crate::util::lock;
 
@@ -24,7 +27,7 @@ fn a_viewer_that_draws_the_pointer_hears_what_it_looks_like() {
         .every_us
         .store(10_000_000, Ordering::Relaxed);
     let (looking, view) = viewer.look_at(&host);
-    *lock(&host.system.look) = Some(PointerLook::Text);
+    *lock(&host.system.look) = Some(Look(PointerLook::Text));
     looking.start_video(request()).unwrap();
     host.system
         .log
@@ -39,7 +42,7 @@ fn a_viewer_that_draws_the_pointer_hears_what_it_looks_like() {
         .wait(|done| (*done == Done::Pointer(false)).then_some(()));
     view.log
         .wait(|seen| matches!(seen, Seen::Pointer(PointerLook::Text)).then_some(()));
-    *lock(&host.system.look) = Some(PointerLook::Hidden);
+    *lock(&host.system.look) = Some(Look(PointerLook::Hidden));
     view.log
         .wait(|seen| matches!(seen, Seen::Pointer(PointerLook::Hidden)).then_some(()));
     // Each once, however often the host looks.
@@ -60,7 +63,7 @@ fn a_viewer_that_draws_the_pointer_hears_what_it_looks_like() {
         .log
         .wait(|done| (*done == Done::Pointer(true)).then_some(()));
     view.log.clear();
-    *lock(&host.system.look) = Some(PointerLook::Hand);
+    *lock(&host.system.look) = Some(Look(PointerLook::Hand));
     std::thread::sleep(Duration::from_millis(150));
     assert!(looks(&view).is_empty());
 }
@@ -76,6 +79,39 @@ fn a_system_that_cannot_tell_still_leaves_the_pointer_out() {
         .wait(|done| (*done == Done::Pointer(false)).then_some(()));
     view.wait_pictures(10);
     assert!(looks(&view).is_empty());
+}
+
+#[test]
+fn a_system_that_only_shows_the_pointer_sends_its_picture() {
+    let (host, viewer) = pair();
+    let picture = PointerPicture {
+        width: 2,
+        height: 1,
+        hot: (1, 0),
+        scale: 100,
+        rgba: vec![0, 0, 0, 255, 255, 255, 255, 128],
+    };
+    *lock(&host.system.look) = Some(Picture(Arc::new(picture.clone())));
+    let (looking, view) = viewer.look_at(&host);
+    looking.set_pointer_apart(true);
+    looking.start_video(request()).unwrap();
+    let pictures = || {
+        let mut all = view.log.all();
+        all.retain(|seen| matches!(seen, Seen::PointerPicture(_)));
+        all
+    };
+    eventually(|| !pictures().is_empty());
+    std::thread::sleep(Duration::from_millis(150));
+    assert_eq!(pictures(), [Seen::PointerPicture(picture.clone())]);
+
+    // One whose numbers don't fit is never drawn.
+    let wrong = PointerPicture {
+        hot: (2, 0),
+        ..picture
+    };
+    *lock(&host.system.look) = Some(Picture(Arc::new(wrong)));
+    assert_eq!(view.wait_ended(), EndReason::Failed);
+    assert_eq!(pictures().len(), 1);
 }
 
 #[test]

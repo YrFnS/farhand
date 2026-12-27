@@ -7,6 +7,7 @@ fn screen(mode: (u32, u32), transform: Transform) -> OutputInfo {
         refresh: 60_000,
         transform,
         logical: None,
+        position: (0, 0),
     }
 }
 

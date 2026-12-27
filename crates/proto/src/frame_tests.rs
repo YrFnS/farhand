@@ -4,8 +4,8 @@ use super::*;
 use crate::{
     ClipboardContent, Codec, CopiedFile, CopiedFiles, DeviceId, DeviceInfo, FolderAnswer,
     FolderAsk, FolderEntry, HostMessage, InputEvent, Key, MacAddress, Platform, PointerLook,
-    PowerAct, Reach, Rights, ScreenId, ScreenShape, StreamKind, VideoRequest, ViewerMessage,
-    WakeTarget,
+    PointerPicture, PowerAct, Reach, Rights, ScreenId, ScreenShape, StreamKind, VideoRequest,
+    ViewerMessage, WakeTarget,
 };
 
 #[test]
@@ -105,6 +105,14 @@ fn the_wire_format_is_pinned() {
     assert_eq!(own, [11, 1, 0xb8, 8, 0xe0, 18, 0xc8, 1, 60]);
     let own = encode(&HostMessage::OwnScreen(Some(ScreenId(2)))).unwrap();
     assert_eq!(own, [12, 1, 2]);
+    let picture = encode(&HostMessage::PointerPicture(PointerPicture {
+        width: 1,
+        height: 1,
+        hot: (0, 0),
+        scale: 150,
+        rgba: vec![1, 2, 3, 4],
+    }));
+    assert_eq!(picture.unwrap(), [13, 1, 1, 0, 0, 0x96, 1, 4, 1, 2, 3, 4]);
     assert_eq!(encode(&ViewerMessage::PickFiles).unwrap(), [12]);
     let restart = encode(&ViewerMessage::Power(PowerAct::Restart)).unwrap();
     assert_eq!(restart, [13, 1]);
@@ -142,4 +150,24 @@ fn no_two_keys_share_a_number() {
     numbers.sort();
     numbers.dedup();
     assert_eq!(numbers.len(), Key::NAMED.len());
+}
+
+#[test]
+fn the_largest_pointer_fits_in_a_message() {
+    let side = PointerPicture::MOST;
+    let mut picture = PointerPicture {
+        width: side,
+        height: side,
+        hot: (0, side - 1),
+        scale: 1000,
+        rgba: vec![0xFF; usize::from(side) * usize::from(side) * 4],
+    };
+    assert!(picture.is_sound());
+    let wire = encode(&HostMessage::PointerPicture(picture.clone())).unwrap();
+    assert!(wire.len() <= MAX_MESSAGE);
+    picture.hot.1 = side;
+    assert!(!picture.is_sound());
+    picture.hot.1 = 0;
+    picture.rgba.pop();
+    assert!(!picture.is_sound());
 }

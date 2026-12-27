@@ -19,7 +19,7 @@ use crate::input::Hands;
 use crate::pc::{Core, Pc, pair_with};
 use crate::picture::VIEWER;
 
-const SIZE: (u32, u32) = (720, 1280);
+pub const SIZE: (u32, u32) = (720, 1280);
 
 #[derive(Default)]
 struct Phone {
@@ -43,7 +43,7 @@ impl HostBackend for Phone {
         let broken = self.broken.clone();
         let open = Box::new(move |_| -> Result<Box<dyn ScreenCapture>> {
             let broken = broken.clone();
-            Ok(Box::new(Still { new: true, broken }))
+            Ok(Box::new(Still::new(broken)))
         });
         Ok(Box::new(PipelineSource::new(request, open)?))
     }
@@ -54,9 +54,15 @@ impl HostBackend for Phone {
 }
 
 /// A green screen on which nothing happens.
-struct Still {
+pub struct Still {
     new: bool,
     broken: Arc<AtomicBool>,
+}
+
+impl Still {
+    pub fn new(broken: Arc<AtomicBool>) -> Self {
+        Self { new: true, broken }
+    }
 }
 
 impl ScreenCapture for Still {

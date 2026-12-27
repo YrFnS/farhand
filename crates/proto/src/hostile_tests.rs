@@ -168,6 +168,13 @@ fn what_a_host_says() {
         },
         HostMessage::Refused { reason: reason() },
         HostMessage::End(EndReason::Stopped),
+        HostMessage::PointerPicture(PointerPicture {
+            width: 2,
+            height: 2,
+            hot: (1, 0),
+            scale: 100,
+            rgba: vec![7; 16],
+        }),
     ]);
     hurt(&[video()]);
     hurt(&[audio]);

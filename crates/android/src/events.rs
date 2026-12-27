@@ -3,8 +3,8 @@
 
 use farhand_core::{Event, Events, Stats, ViewerEvents};
 use farhand_proto::{
-    AudioParams, DeviceInfo, EndReason, PacketHeader, PointerLook, Rights, Screen, ScreenId,
-    VideoParams,
+    AudioParams, DeviceInfo, EndReason, PacketHeader, PointerLook, PointerPicture, Rights, Screen,
+    ScreenId, VideoParams,
 };
 use jni::Env;
 use jni::objects::{JByteBuffer, JObject};
@@ -166,6 +166,16 @@ impl ViewerEvents for Watcher {
 
     fn pointer(&self, look: PointerLook) {
         self.tell(|env, java| Ok(java.pointer(env, enums::to_java(look))?));
+    }
+
+    fn pointer_picture(&self, picture: &PointerPicture) {
+        let [width, height] = [picture.width, picture.height].map(i32::from);
+        let (x, y) = (picture.hot.0.into(), picture.hot.1.into());
+        let scale = picture.scale.into();
+        self.tell(|env, java| {
+            let data = borrowed(env, &picture.rgba)?;
+            Ok(java.pointer_picture(env, width, height, x, y, scale, &data)?)
+        });
     }
 
     fn own_screen(&self, screen: Option<ScreenId>) {

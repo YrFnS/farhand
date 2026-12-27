@@ -7,12 +7,13 @@ use std::sync::{Arc, Mutex, OnceLock, PoisonError, Weak};
 use farhand_core::{Stats, ViewerEvents};
 use farhand_platform::Frame;
 use farhand_proto::{
-    AudioParams, DeviceInfo, EndReason, PacketHeader, PointerLook, Rights, Screen, ScreenId,
-    VideoParams,
+    AudioParams, DeviceInfo, EndReason, PacketHeader, PointerLook, PointerPicture, Rights, Screen,
+    ScreenId, VideoParams,
 };
 
 use super::decode::{Feed, Sink};
 use super::paint::Canvas;
+use super::pointer::Shape;
 use crate::app;
 use crate::net::Peer;
 use crate::sound::Player;
@@ -34,7 +35,7 @@ pub enum News {
     Video(VideoParams),
     VideoStopped(String),
     Stats(Stats),
-    Pointer(PointerLook),
+    Pointer(Shape),
     Say(String),
     Ended(EndReason),
 }
@@ -175,7 +176,11 @@ impl ViewerEvents for Link {
     }
 
     fn pointer(&self, look: PointerLook) {
-        send(self.id, News::Pointer(look));
+        send(self.id, News::Pointer(Shape::Look(look)));
+    }
+
+    fn pointer_picture(&self, picture: &PointerPicture) {
+        send(self.id, News::Pointer(Shape::Picture(picture.clone())));
     }
 
     /// A PC's window takes any shape, so it doesn't ask for one.

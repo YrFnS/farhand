@@ -155,6 +155,7 @@ impl Viewer {
                 | HostMessage::Refused { .. }
                 | HostMessage::Reach(_)
                 | HostMessage::Pointer(_)
+                | HostMessage::PointerPicture(_)
                 | HostMessage::OwnScreen(_),
             )
             | Err(FrameError::TooLarge(_) | FrameError::Malformed(_)) => Err(EndReason::Failed),
@@ -257,6 +258,10 @@ impl Viewer {
                     continue;
                 }
                 HostMessage::Pointer(look) => Call::Pointer(look),
+                HostMessage::PointerPicture(picture) if picture.is_sound() => {
+                    Call::PointerPicture(picture)
+                }
+                HostMessage::PointerPicture(_) => return EndReason::Failed,
                 HostMessage::OwnScreen(screen) => Call::OwnScreen(screen),
                 HostMessage::Refused { reason } => Call::Refused(heard::words(&reason)),
                 HostMessage::End(reason) => return reason,

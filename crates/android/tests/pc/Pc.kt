@@ -139,6 +139,7 @@ private class Look : ViewerEvents {
     override fun audioStopped(reason: String) { heard += "audioStopped $reason" }
     override fun stats(stats: Stats) { heard += stats }
     override fun pointer(look: PointerLook) { heard += look }
+    override fun pointerPicture(width: Int, height: Int, hotX: Int, hotY: Int, scale: Int, data: ByteBuffer) = Unit
     override fun ownScreen(screen: Int) { heard += "own screen $screen" }
     override fun refused(reason: String) { heard += "refused $reason" }
     override fun ended(reason: EndReason) { heard += "ended $reason" }

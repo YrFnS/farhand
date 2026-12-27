@@ -3,7 +3,8 @@ use std::sync::Arc;
 use std::time::Duration;
 
 use farhand_proto::{
-    PointerLook, PowerAct, Screen, ScreenId, ScreenShape, VideoParams, VideoRequest, WakeTarget,
+    PointerLook, PointerPicture, PowerAct, Screen, ScreenId, ScreenShape, VideoParams,
+    VideoRequest, WakeTarget,
 };
 
 use crate::{AudioSource, Clipboard, EncodedPicture, Error, Frame, InputSink, Result};
@@ -61,7 +62,7 @@ pub trait HostBackend: Send + Sync {
 
     /// What the pointer looks like now. `None` where the system doesn't say.
     /// Asked for many times a second.
-    fn pointer_look(&self) -> Option<PointerLook> {
+    fn pointer_shape(&self) -> Option<PointerShape> {
         None
     }
 
@@ -104,6 +105,13 @@ pub trait HostBackend: Send + Sync {
     fn wake_targets(&self) -> Vec<WakeTarget> {
         Vec::new()
     }
+}
+
+/// What a pointer looks like, as far as the system says.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum PointerShape {
+    Look(PointerLook),
+    Picture(Arc<PointerPicture>),
 }
 
 /// A folder to start from.
