@@ -61,7 +61,7 @@ class NodeService : Service() {
     private fun notification(): Notification {
         val viewers = holder.sessions.filter { it.role == Role.Viewer }
         val title = when {
-            viewers.isNotEmpty() -> getString(R.string.status_viewing, viewers.joinToString { it.name })
+            viewers.isNotEmpty() -> getString(R.string.status_viewing, viewers.joinToString(getString(R.string.comma)) { it.name })
             holder.wantsReachable || holder.sessions.isNotEmpty() -> getString(R.string.status_reachable)
             else -> getString(R.string.status_files)
         }

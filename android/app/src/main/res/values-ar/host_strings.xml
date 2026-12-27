@@ -1,0 +1,27 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="host_notice_channel">أثناء التحكّم</string>
+    <string name="host_notice_title">هناك من يتحكّم بهذا الهاتف</string>
+    <string name="host_notice_title_by">%1$s يتحكّم بهذا الهاتف</string>
+    <string name="host_notice_text">يمكنه رؤية الشاشة واستخدامها.</string>
+    <string name="host_notice_stop">إيقاف</string>
+
+    <string name="host_ask_channel">طلبات رؤية الشاشة</string>
+    <string name="host_ask_title">جهاز آخر يريد رؤية هذه الشاشة</string>
+    <string name="host_ask_text">اضغط للرد.</string>
+
+    <string name="host_service_description">يتيح لأجهزتك الأخرى اللمس والكتابة على هذا الهاتف عبر farhand. ويلاحظ أيضًا ضغطك على «نسخ» ليتمكّن الجهاز الآخر من اللصق. ولا يحتفظ بشيء.</string>
+
+    <string name="host_step_notice">السماح بالإشعارات</string>
+    <string name="host_step_notice_why">يعرض farhand إشعارًا كلما تحكّم جهاز آخر بهذا الهاتف، ومعه زر لإيقافه. ومن دونه لا يمكن لأي جهاز التحكّم بهذا الهاتف.</string>
+    <string name="host_step_network">السماح بالوصول إلى الأجهزة على هذه الشبكة</string>
+    <string name="host_step_network_why">يسأل Android 17 قبل أن يصل أي تطبيق إلى أجهزة أخرى في المنزل.</string>
+    <string name="host_step_touch">تشغيل اللمس</string>
+    <string name="host_step_touch_why">اختر farhand في إعدادات إمكانية الوصول وشغّله. إن كان المفتاح رماديًا، فافتح معلومات تطبيق farhand واضغط النقاط الثلاث واسمح بالإعدادات المقيّدة أولًا.</string>
+    <string name="host_step_sound">السماح بالصوت</string>
+    <string name="host_step_sound_why">يرسل ما يشغّله هذا الهاتف إلى الجهاز الآخر. يسمّيه Android تسجيلًا. ولا يُستخدم الميكروفون.</string>
+    <string name="host_step_ask">مشاركة الشاشة من دون سؤال</string>
+    <string name="host_step_ask_why">يسأل Android كلما أراد جهاز آخر رؤية الشاشة، وقد يوقف العرض عند قفل الهاتف. الإعداد من حاسوب ينهي ذلك.</string>
+    <string name="host_step_helper">تشغيل المساعد</string>
+    <string name="host_step_helper_why">يلمس أسرع، ويعمل على شاشة القفل، ويقرأ الحافظة في الخلفية. يشغّله الإعداد من حاسوب، ويلزم ذلك من جديد بعد كل إعادة تشغيل للهاتف.</string>
+</resources>

@@ -18,7 +18,7 @@ Raise `version` in `Cargo.toml`, and `versionCode` and `versionName` in
 4. **The installer.** Put `farhand.exe`, the FFmpeg DLLs, Microsoft's
    `vcruntime140.dll`, `LICENSE`, `NOTICE` and `THIRD-PARTY.txt` into one empty
    folder. With [Inno Setup](https://jrsoftware.org/isinfo.php):
-   `ISCC /DVersion=0.1.1 /DFiles=C:\...\folder scripts\farhand.iss`.
+   `ISCC /DVersion=0.2.0 /DFiles=C:\...\folder scripts\farhand.iss`.
 5. **The APK.** With `FARHAND_KEYSTORE` and `FARHAND_KEYSTORE_PASSWORD` set:
    `gradlew assembleRelease` in `android/`. Always the same key: Android takes
    an update only from the key that signed the first one.

@@ -357,4 +357,5 @@
     <string name="modifier_off">Not held</string>
     <string name="modifier_once">Held for the next key</string>
     <string name="modifier_locked">Held until tapped again</string>
+    <string name="comma">", "</string>
 </resources>

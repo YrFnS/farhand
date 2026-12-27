@@ -1,8 +1,10 @@
 package com.yrfns.farhand.host
 
+import android.app.LocaleManager
 import android.content.ClipData
 import android.content.ClipboardManager
 import android.content.Context
+import android.content.res.Configuration
 import android.graphics.PixelFormat
 import android.os.Handler
 import android.os.Looper
@@ -23,9 +25,15 @@ internal class CopyButton(private val service: TouchService) {
     fun clicked(event: AccessibilityEvent) {
         if (!watching()) return
         val said = event.text + listOf(event.contentDescription)
-        val names = listOf(android.R.string.copy, android.R.string.cut).map { service.getString(it) }
+        val names = listOf(android.R.string.copy, android.R.string.cut).map { inPhonesLanguage().getString(it) }
         // The app that was pressed puts it there after this event.
         if (isCopy(said, names)) main.postDelayed(::look, SETTLE_MILLIS)
+    }
+
+    /** Other apps' buttons speak it, also where farhand was set to another one. */
+    private fun inPhonesLanguage(): Context {
+        val languages = service.getSystemService(LocaleManager::class.java).systemLocales
+        return service.createConfigurationContext(Configuration().apply { setLocales(languages) })
     }
 
     /** On the main thread. */

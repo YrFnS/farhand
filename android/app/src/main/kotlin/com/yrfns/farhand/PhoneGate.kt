@@ -77,7 +77,7 @@ class PhoneGate(private val context: Context) : HostGate {
 
     override fun controlledBy(names: List<String>, stop: () -> Unit) {
         HostNotice.onStop = stop
-        if (names.isEmpty()) HostNotice.hide() else HostNotice.show(context, names.joinToString())
+        if (names.isEmpty()) HostNotice.hide() else HostNotice.show(context, names.joinToString(context.getString(R.string.comma)))
     }
 
     override fun stayReachable(on: Boolean) = HostStart.setAtBoot(context, on)
