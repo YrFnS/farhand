@@ -1,12 +1,14 @@
 package com.yrfns.farhand.host
 
 import android.content.Context
+import android.os.storage.StorageManager
 import com.yrfns.farhand.core.AudioSource
 import com.yrfns.farhand.core.BackendException
 import com.yrfns.farhand.core.Clipboard
 import com.yrfns.farhand.core.ClipboardContent
 import com.yrfns.farhand.core.HostBackend
 import com.yrfns.farhand.core.InputSink
+import com.yrfns.farhand.core.Place
 import com.yrfns.farhand.core.Screen
 import com.yrfns.farhand.core.VideoRequest
 import com.yrfns.farhand.core.VideoSource
@@ -114,6 +116,21 @@ class PhoneBackend(context: Context) : HostBackend {
     }
 
     override fun clipboard(): Clipboard = clipboard
+
+    override fun places(): List<Place> {
+        // Without it Android shows an app only its own files, which looks like an empty phone.
+        if (!AllFiles.allowed()) {
+            throw BackendException(
+                BackendException.Kind.NotAllowed,
+                "This phone doesn't let farhand see its files yet. On the phone, open farhand, tap this device's " +
+                    "settings and then \"Allow access to all files\".",
+            )
+        }
+        val storage = context.getSystemService(StorageManager::class.java)
+        return storage.storageVolumes.mapNotNull { volume ->
+            volume.directory?.let { Place(volume.getDescription(context), it.path) }
+        }
+    }
 
     /** Nobody looks at or touches this phone without its owner being told. */
     private fun begin(): Use {

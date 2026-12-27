@@ -88,6 +88,7 @@
     <string name="channel_status">Connection</string>
     <string name="channel_asks">Requests to connect</string>
     <string name="channel_files">Received files</string>
+    <string name="channel_notices">Messages</string>
     <string name="status_reachable">Your devices can reach this phone</string>
     <string name="status_files">Files are on their way</string>
     <string name="status_controlled">Controlled by %1$s</string>
@@ -106,6 +107,21 @@
     <string name="waking">%1$s was asked to wake up. It can take a minute.</string>
     <string name="send_files">Send files</string>
     <string name="send_folder">Send a folder</string>
+    <string name="files_on">Files on %1$s</string>
+    <string name="pick_place">Pick a place to start</string>
+    <string name="folder_up">Up</string>
+    <string name="folder">Folder</string>
+    <string name="nothing_in_here">Nothing in here.</string>
+    <string name="folder_cut">Too much to show. These are %1$d of what is in here.</string>
+    <string name="asking">Asking %1$s…</string>
+    <string name="pick_file">Pick %1$s</string>
+    <plurals name="get_picked">
+        <item quantity="one">Get %1$d</item>
+        <item quantity="other">Get %1$d</item>
+    </plurals>
+    <string name="files_closed_title">%1$s can\'t see the files yet</string>
+    <string name="allow_all_files">Allow access to all files</string>
+    <string name="allow_all_files_why">You let this device look through all files here, and Android still keeps them from farhand. Tap to switch it on.</string>
     <string name="may_do_here">What %1$s may do on this phone</string>
     <string name="right_view">See the screen</string>
     <string name="right_view_why">And hear what plays.</string>
@@ -117,6 +133,8 @@
     <string name="right_files_why">They arrive in Downloads/farhand and never replace a file.</string>
     <string name="right_unattended">Connect without asking</string>
     <string name="right_unattended_why">When off, someone has to say yes on this phone each time.</string>
+    <string name="right_browse">Look through all files here</string>
+    <string name="right_browse_why">And fetch any of them: pictures, downloads, everything in the phone\'s storage. Android asks you to allow it once.</string>
     <string name="rename">Rename</string>
     <string name="bad_name">Use 1 to 64 letters.</string>
     <string name="forget">Forget this device</string>

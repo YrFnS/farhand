@@ -16,6 +16,7 @@ use jni::{Env, bind_java_type};
 
 use crate::android::give_context;
 use crate::backend::Backend;
+use crate::browser_calls::texts;
 use crate::clock::Clock;
 use crate::convert::{FromJava, ToJava, array, device, string, text};
 use crate::error::{Error, Result, ThrowCoreException};
@@ -25,7 +26,7 @@ use crate::handles::{Owned, Registry};
 static NODES: Registry<Owned<Node>> = Registry::new();
 pub static VIEWERS: Registry<Owned<Viewer>> = Registry::new();
 
-fn node(handle: jlong) -> Result<Arc<Owned<Node>>> {
+pub fn node(handle: jlong) -> Result<Arc<Owned<Node>>> {
     NODES
         .get(handle)
         .ok_or_else(|| Error::Text("farhand isn't running".into()))
@@ -315,13 +316,7 @@ impl NodeCallsNativeInterface for NodeCallsAPI {
     ) -> Result<JLongArray<'local>> {
         let node = node(handle)?;
         let id = device(env, &id)?;
-        let mut files = Vec::new();
-        for index in 0..paths.len(env)? {
-            files.push(env.with_local_frame(4, |env| -> Result<_> {
-                let path = paths.get_element(env, index)?;
-                Ok(PathBuf::from(text(env, &path)?))
-            })?);
-        }
+        let files = texts(env, &paths)?.into_iter().map(PathBuf::from).collect();
         let transfers: Vec<jlong> = node
             .send_files(id, files)?
             .into_iter()

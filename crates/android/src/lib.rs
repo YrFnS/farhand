@@ -12,6 +12,7 @@ use jni::{Env, JavaVM, jni_str};
 
 mod android;
 pub mod backend;
+mod browser_calls;
 pub mod clipboard;
 pub mod clock;
 pub mod convert;
@@ -61,5 +62,6 @@ fn load(env: &mut Env<'_>) -> error::Result<()> {
     enums::load(env)?;
     node_calls::load(env)?;
     viewer_calls::load(env)?;
+    browser_calls::load(env)?;
     other_calls::load(env)
 }

@@ -44,7 +44,7 @@ pub fn string<'local>(env: &mut Env<'local>, text: &str) -> Result<JString<'loca
     Ok(JString::from_str(env, text)?)
 }
 
-fn optional<'local>(env: &mut Env<'local>, text: Option<&str>) -> Result<JString<'local>> {
+pub fn optional<'local>(env: &mut Env<'local>, text: Option<&str>) -> Result<JString<'local>> {
     text.map_or_else(|| Ok(JString::null()), |text| string(env, text))
 }
 
@@ -148,8 +148,10 @@ impl ToJava for Rights {
             clipboard,
             files,
             unattended,
+            browse,
         } = *self;
-        Ok(JRights::new(env, view, control, clipboard, files, unattended)?.into())
+        let rights = JRights::new(env, view, control, clipboard, files, unattended, browse)?;
+        Ok(rights.into())
     }
 }
 
@@ -162,6 +164,7 @@ impl FromJava for Rights {
             clipboard: value.get_clipboard(env)?,
             files: value.get_files(env)?,
             unattended: value.get_unattended(env)?,
+            browse: value.get_browse(env)?,
         })
     }
 }

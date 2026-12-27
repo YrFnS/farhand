@@ -128,6 +128,15 @@ Open farhand on both. On one press **Pair a device**. On the other type the
 code, scan it with the phone, or paste the link. Do this once for each two
 devices. They have to be on the same network, or in the same VPN.
 
+## Files from the other device
+
+1. On the device that has the files, open the other one's settings in farhand and
+   turn on **Look through all files here**. An Android phone then opens its own
+   page: allow access to all files there.
+2. On the other device press **Get files**, pick, and press **Get**.
+
+Pairing alone never allows this, and the device says when somebody looks.
+
 ## Later
 
 - **A newer farhand** that you built: `git pull`, then the same command. A running farhand is

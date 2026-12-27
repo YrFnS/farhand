@@ -31,7 +31,7 @@ private fun harmless(type: Class<*>): Any = when (type) {
 internal fun staleHandles() {
     val closed = openThing().also(::closeThing)
     val taking = natives.filter { it.parameterTypes.firstOrNull() == Long::class.java }
-    same(24 + 21 + 1, taking.size, "functions with a handle")
+    same(25 + 21 + 3 + 1, taking.size, "functions with a handle")
     for (method in taking) {
         for (handle in listOf(0L, -1L, 123_456_789L, Long.MAX_VALUE, Long.MIN_VALUE, closed)) {
             val with = method.parameterTypes.map(::harmless).toTypedArray()
@@ -43,7 +43,7 @@ internal fun staleHandles() {
                 error.targetException
             }
             val quiet = method.name == "clipboardChanged" ||
-                (method.name in listOf("nodeClose", "viewerClose") && handle == closed)
+                (method.name in listOf("nodeClose", "viewerClose", "browserClose") && handle == closed)
             val expected = when {
                 quiet -> null
                 method.name.startsWith("node") -> "farhand isn't running"

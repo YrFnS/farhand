@@ -178,8 +178,8 @@ abstract class FarhandActivity : Activity(), Approvals.Asker {
         if (text.isNotEmpty()) Toast.makeText(this, text, Toast.LENGTH_LONG).show()
     }
 
-    /** A scrolling page under a title. Returns the column to fill. */
-    protected fun page(title: CharSequence, back: Boolean = true, vararg actions: View): LinearLayout {
+    /** A page under a title, which scrolls unless what is in it does. Returns the column to fill. */
+    protected fun page(title: CharSequence, back: Boolean = true, vararg actions: View, scrolls: Boolean = true): LinearLayout {
         val bar = line().apply {
             setPaddingRelative(dp(if (back) 4 else 20), dp(8), dp(8), dp(8))
             if (back) addView(iconButton(R.drawable.ic_back, getString(R.string.back), ::finish))
@@ -189,15 +189,15 @@ abstract class FarhandActivity : Activity(), Approvals.Asker {
             )
             actions.forEach { addView(it) }
         }
-        val body = column().apply { setPaddingRelative(dp(16), 0, dp(16), dp(32)) }
-        val scroll = ScrollView(this).apply {
+        val body = column().apply { setPaddingRelative(dp(16), 0, dp(16), dp(if (scrolls) 32 else 16)) }
+        val content = if (!scrolls) body else ScrollView(this).apply {
             isFillViewport = true
             clipToPadding = false
             addView(body, ViewGroup.LayoutParams(MATCH_PARENT, WRAP_CONTENT))
         }
         val whole = column().apply {
             addView(bar, wide())
-            addView(scroll, LinearLayout.LayoutParams(MATCH_PARENT, 0, 1f))
+            addView(content, LinearLayout.LayoutParams(MATCH_PARENT, 0, 1f))
             setOnApplyWindowInsetsListener { view, insets ->
                 val free = insets.getInsets(
                     WindowInsets.Type.systemBars() or WindowInsets.Type.displayCutout() or WindowInsets.Type.ime(),

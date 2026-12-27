@@ -10,6 +10,7 @@ import com.yrfns.farhand.lock.AppLock
 import com.yrfns.farhand.node.Approvals
 import com.yrfns.farhand.node.Channels
 import com.yrfns.farhand.node.NodeHolder
+import com.yrfns.farhand.node.Notices
 import com.yrfns.farhand.settings.AppPrefs
 
 /** Owns the parts that live as long as the process. */
@@ -37,6 +38,7 @@ class FarhandApp : Application(), HostStarter {
         approvals = Approvals(this, node)
         transfers = TransferBook(this, node, prefs)
         WantedFiles(this, node, host)
+        Notices(this, node)
         registerActivityLifecycleCallbacks(Screens())
         node.refresh()
     }

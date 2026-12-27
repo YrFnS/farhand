@@ -7,13 +7,13 @@ use farhand_android::convert::{FromJava, ToJava, list};
 use farhand_android::enums::{self, BackendKind, Mirror, RelayKind, TransferPhase};
 use farhand_android::error::{Error, Result};
 use farhand_core::{
-    Direction, NearbyDevice, PairedDevice, PairingOffer, Rates, RelayMode, Role, SessionId,
+    Direction, Folder, NearbyDevice, PairedDevice, PairingOffer, Rates, RelayMode, Role, SessionId,
     SessionStatus, Settings, Stats, TransferId, TransferState, TransferStatus,
 };
 use farhand_proto::{
-    AudioParams, ClipboardContent, Codec, DeviceId, DeviceInfo, EndReason, MacAddress, Platform,
-    PointerButton, Rights, Screen, ScreenId, SystemKey, TouchPhase, VideoParams, VideoRequest,
-    WakeTarget,
+    AudioParams, ClipboardContent, Codec, DeviceId, DeviceInfo, EndReason, FolderEntry, MacAddress,
+    Platform, PointerButton, Rights, Screen, ScreenId, SystemKey, TouchPhase, VideoParams,
+    VideoRequest, WakeTarget,
 };
 use jni::Env;
 use jni::objects::JObject;
@@ -27,6 +27,7 @@ const RIGHTS: Rights = Rights {
     clipboard: true,
     files: false,
     unattended: true,
+    browse: false,
 };
 
 pub fn device() -> DeviceId {
@@ -180,6 +181,33 @@ pub fn sample<'local>(env: &mut Env<'local>, kind: &str) -> Result<JObject<'loca
             id: device(),
             name: NAME.into(),
             paired: true,
+        }
+        .to_java(env),
+        "Folder" => Folder {
+            path: "/a".into(),
+            parent: Some(String::new()),
+            entries: vec![
+                FolderEntry {
+                    name: NAME.into(),
+                    path: "/a/b".into(),
+                    folder: true,
+                    size: 0,
+                },
+                FolderEntry {
+                    name: "c".into(),
+                    path: "/a/c".into(),
+                    folder: false,
+                    size: 5_000_000_000,
+                },
+            ],
+            cut: true,
+        }
+        .to_java(env),
+        "Folder, the first" => Folder {
+            path: String::new(),
+            parent: None,
+            entries: Vec::new(),
+            cut: false,
         }
         .to_java(env),
         "PairingOffer" => PairingOffer {

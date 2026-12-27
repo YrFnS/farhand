@@ -1,6 +1,6 @@
 # What works
 
-As of December 26, 2026. The app has run between one Windows 11 PC with an
+As of December 27, 2026. The app has run between one Windows 11 PC with an
 NVIDIA card and one Android 13 phone. On one Hyprland PC with an NVIDIA card
 two farhands controlled each other, each on a private Hyprland 0.57.2 without a
 monitor, with keys and mouse played by the tests. Nobody has used it there by
@@ -28,6 +28,7 @@ is listed in
 | Clipboard | runs (Hyprland) | stand-in (Wine) | stand-in (emulator) |
 | Copied files, pasted on the other device | stand-in (Sway) | stand-in (Wine) | taking them compiles, giving them none |
 | Files | runs | runs | runs. Picking a folder compiles |
+| Looking through another device's files | stand-in (tests, made-up devices in the window) | compiles | stand-in (emulator), both ways |
 | A screen in the viewer's shape | stand-in (played Hyprland) | none | none |
 | Sound | runs | capture runs, playing compiles | stand-in (emulator), never listened to |
 | App windows, viewer | runs (Hyprland) | runs | runs |
@@ -103,8 +104,13 @@ without a graphics card.
 
 ## Choices
 
-- Files from the other device are picked in that device's own window, and need
-  the right to control it. farhand shows no list of its folders.
+- A device sees another one's files only with a right of its own, which pairing
+  never gives and which can't be turned on while that device controls this one.
+  It then sees all files the person at that device could open, except farhand's
+  own, and can fetch but not change them. The device says when somebody looks.
+  An Android phone also needs Android's own switch for all files.
+- During a session files can also be picked in the other device's own window.
+  That needs the right to control it and not the one above.
 - Files copied on a PC go to the other device at once, so that pasting never
   waits. The limit is the one for every copy, 16 MB at first. Larger ones go
   through "Send files". Both rights are needed, for the clipboard and for

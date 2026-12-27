@@ -49,6 +49,9 @@ class Node private constructor(private val handle: Long) : AutoCloseable {
     fun connect(device: String, events: ViewerEvents): Viewer =
         Viewer(nodeConnect(handle, device, events))
 
+    /** Looks through the files of another device. */
+    fun browse(device: String): Browser = Browser(nodeBrowse(handle, device))
+
     override fun close() = nodeClose(handle)
 
     companion object {
@@ -74,6 +77,18 @@ class Node private constructor(private val handle: Long) : AutoCloseable {
         /** A QR code as rows of dark (true) and light squares, with no border. */
         fun drawQr(text: String): Array<BooleanArray> = qrDraw(text)
     }
+}
+
+/**
+ * The files of another device. What it is asked for waits for that device, and maybe for a person
+ * there: not on the main thread. Files that were fetched still arrive after `close`.
+ */
+class Browser internal constructor(private val handle: Long) : AutoCloseable {
+    /** What is in a folder there. An empty path is where to start. */
+    fun list(path: String): Folder = browserList(handle, path)
+    /** Fetches files, and folders with all that is in them, and says how many files come. */
+    fun fetch(paths: List<String>): Int = browserFetch(handle, paths.toTypedArray())
+    override fun close() = browserClose(handle)
 }
 
 /** A session this phone looks through. `close` ends it. */

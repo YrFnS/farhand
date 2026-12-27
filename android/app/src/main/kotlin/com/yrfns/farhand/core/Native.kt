@@ -38,6 +38,11 @@ internal external fun nodeSendAgain(node: Long, transfer: Long): Long
 internal external fun nodeCancelTransfer(node: Long, transfer: Long)
 internal external fun nodeSendClipboard(node: Long, device: String, content: ClipboardContent)
 internal external fun nodeConnect(node: Long, device: String, events: ViewerEvents): Long
+internal external fun nodeBrowse(node: Long, device: String): Long
+
+internal external fun browserList(browser: Long, path: String): Folder
+internal external fun browserFetch(browser: Long, paths: Array<String>): Int
+internal external fun browserClose(browser: Long)
 
 internal external fun viewerId(viewer: Long): Long
 internal external fun viewerStartVideo(viewer: Long, request: VideoRequest)

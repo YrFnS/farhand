@@ -19,7 +19,26 @@ data class Rights(
     val clipboard: Boolean,
     val files: Boolean,
     val unattended: Boolean,
+    /** Look through all files here and fetch them. */
+    val browse: Boolean,
 )
+
+/** What [Browser.list] found. `path` is empty for the places that everything else is in. */
+data class Folder(
+    val path: String,
+    /** The way up, or null where there is none. */
+    val parent: String?,
+    /** Folders first. */
+    val entries: List<FolderEntry>,
+    /** There is more in it than this. */
+    val cut: Boolean,
+)
+
+/** `name` is for people, and `path` goes back as it came. */
+data class FolderEntry(val name: String, val path: String, val folder: Boolean, val size: Long)
+
+/** A folder of this phone from which another device may start to look. */
+data class Place(val name: String, val path: String)
 
 data class Screen(
     val id: Int,
