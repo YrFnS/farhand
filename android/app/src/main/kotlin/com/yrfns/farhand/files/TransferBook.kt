@@ -33,8 +33,8 @@ class TransferBook(private val context: Context, private val holder: NodeHolder,
     private val disk = Executors.newSingleThreadExecutor { Thread(it, "files") }
     private val items = LinkedHashMap<Long, Item>()
     private val watchers = LinkedHashSet<() -> Unit>()
-    /** Our copy of a folder, for each of its files that the core hasn't spoken of yet. */
-    private val folders = HashMap<Long, File>()
+    /** For each file of a folder that the core hasn't spoken of yet. */
+    private val folders = HashMap<Long, Outgoing>()
     /** Received since the owner last looked at the list, for one notification about all. */
     private var unseen = 0
 
@@ -67,7 +67,7 @@ class TransferBook(private val context: Context, private val holder: NodeHolder,
         val folder = files.singleOrNull()?.takeIf { it.isDirectory }
         if (folder != null) {
             // Which number is which file comes with the core's first word on each.
-            ids.forEach { folders[it] = folder.parentFile!! }
+            ids.forEach { folders[it] = Outgoing(device, folder) }
             changed()
             return true
         }
@@ -110,7 +110,7 @@ class TransferBook(private val context: Context, private val holder: NodeHolder,
     }
 
     private fun update(status: TransferStatus) {
-        val source = items[status.id]?.source ?: folders.remove(status.id)?.let { File(it, status.name) }?.takeIf(File::exists)
+        val source = items[status.id]?.source ?: folders.remove(status.id)?.let { File(it.copy.parentFile, status.name) }?.takeIf(File::exists)
         val received = status.phase == TransferPhase.Done && status.direction == Direction.Receiving
         items[status.id] = Item(status, null, source, moving = received && status.detail != null)
         if (status.phase == TransferPhase.Done && source != null) disk.execute { discard(source) }
@@ -120,11 +120,10 @@ class TransferBook(private val context: Context, private val holder: NodeHolder,
 
     /** With the node gone, no last word comes for what was running. */
     private fun interrupted() {
+        val left = afterStop(items, folders, context.getString(R.string.transfer_interrupted))
         folders.clear()
-        val reason = context.getString(R.string.transfer_interrupted)
-        for ((id, item) in items.filterValues { it.status.phase == TransferPhase.Running }) {
-            items[id] = Item(item.status.copy(phase = TransferPhase.Failed, detail = reason), null, item.source)
-        }
+        items.clear()
+        items.putAll(left)
         changed()
     }
 
@@ -142,13 +141,15 @@ class TransferBook(private val context: Context, private val holder: NodeHolder,
             }
             main.post {
                 if (problem == null) prefs.unmoved -= path
-                moved(status.copy(detail = problem), place)
+                moved(status.copy(detail = problem), path, place)
             }
         }
     }
 
-    private fun moved(status: TransferStatus, place: Uri?) {
-        if (status.id in items) items[status.id] = Item(status, place, null)
+    private fun moved(status: TransferStatus, path: String, place: Uri?) {
+        // It has another number if the node stopped meanwhile.
+        val id = items.entries.firstOrNull { (_, item) -> item.moving && item.status.detail == path }?.key
+        if (id != null) items[id] = Item(status.copy(id = id), place, null)
         changed()
         unseen++
         if (watchers.isEmpty()) announce(status, place) else unseen = 0
@@ -196,7 +197,7 @@ class TransferBook(private val context: Context, private val holder: NodeHolder,
         .addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_ACTIVITY_NEW_TASK)
 
     private fun discard(copy: File) {
-        copy.delete()
+        copy.deleteRecursively()
         // Each batch has a folder of its own, and so has each folder in one. This stops where
         // others are still in it.
         generateSequence(copy.parentFile) { it.parentFile }.takeWhile { outbox.owns(it) && it.delete() }.count()
