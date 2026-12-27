@@ -6,6 +6,13 @@
 # After a restart of the phone or an update of the app only the helper is
 # missing:
 #   adb shell sh /data/local/tmp/farhand-setup.sh helper
+# Or let farhand start it by itself from then on. Between the steps ADB has to
+# listen on a port, because only then Android asks about farhand's key:
+#   adb shell sh /data/local/tmp/farhand-setup.sh trust
+#   adb tcpip 5555
+#   adb shell sh /data/local/tmp/farhand-setup.sh key 5555
+#   adb usb
+#   adb shell sh /data/local/tmp/farhand-setup.sh return
 # `undo` puts back what `setup` changed. `status` changes nothing, and `log`
 # shows what the helper said last. On Windows use the Command Prompt or
 # PowerShell: Git Bash turns /data into a folder of its own.
@@ -16,6 +23,8 @@ OPS="PROJECT_MEDIA TURN_SCREEN_ON"
 # The last one exists since Android 17. RECORD_AUDIO is for what the phone
 # plays: farhand never opens the microphone.
 GRANTS="POST_NOTIFICATIONS RECORD_AUDIO ACCESS_LOCAL_NETWORK"
+# For "trust" alone: Android's switch for wireless debugging is one of these.
+SWITCH=android.permission.WRITE_SECURE_SETTINGS
 DIR=${FARHAND_DIR:-/data/local/tmp}
 LOG=$DIR/farhand-helper.log
 # How things were before the first setup, for undo.
@@ -86,6 +95,38 @@ helper_runs() {
     pgrep -f '[c]om.yrfns.farhand.helper.HelperMain' >/dev/null
 }
 
+# One step of farhand's own part in "trust". Says "wait", "ok" or what went wrong.
+ask_app() { # <step> [port]
+    am broadcast --receiver-foreground --include-stopped-packages -n "$APP/$APP.helper.ReturnReceiver" --es step "$1" --ei port "${2:-0}" |
+        sed -n 's/.*data="\(.*\)".*/\1/p'
+}
+
+# Android asks the owner meanwhile, and farhand gives up after a minute.
+wait_for_app() { # <step> [port]
+    answer=$(ask_app "$1" "$2")
+    tries=0
+    while [ "$answer" = wait ] && [ $tries -lt 120 ]; do
+        sleep 1
+        answer=$(ask_app state)
+        tries=$((tries + 1))
+    done
+    [ "$answer" = ok ] || fail "That didn't work: ${answer:-farhand on the phone said nothing}."
+}
+
+trust() {
+    need_app
+    pm grant "$APP" "$SWITCH" 2>/dev/null
+    granted "${SWITCH##*.}" || fail "This phone doesn't let ADB give farhand that right. $HINT"
+    echo "farhand may now turn wireless debugging on."
+}
+
+# Gives farhand's key and its right back, if it ever had them.
+untrust() {
+    [ -n "$(apk)" ] && granted "${SWITCH##*.}" || return
+    ask_app forget >/dev/null
+    pm revoke "$APP" "$SWITCH"
+}
+
 stop_helper() {
     pkill -f '[c]om.yrfns.farhand.helper.HelperMain'
     tries=0
@@ -150,12 +191,14 @@ status() {
         if granted "$grant"; then echo "$grant: allowed"; else echo "$grant: not allowed"; fi
     done
     if touch_is_on; then echo "Touch service: on"; else echo "Touch service: off"; fi
+    if granted "${SWITCH##*.}"; then echo "Helper after a restart: farhand may start it"; else echo "Helper after a restart: from a computer"; fi
     if helper_runs; then echo "Helper: runs"; else echo "Helper: doesn't run"; fi
 }
 
 undo() {
     stop_helper
     rm -f "$LOG"
+    untrust
     [ -e "$STATE" ] || fail "There is no setup to undo."
     if [ "$(saved touch)" = no ]; then
         # Services that were turned on since then stay on.
@@ -198,6 +241,16 @@ helper)
     need_app
     start_helper
     ;;
+trust) trust ;;
+key)
+    wait_for_app key "$2"
+    echo "The phone trusts farhand's key."
+    ;;
+return)
+    wait_for_app return
+    echo "It worked: farhand has just started the helper by itself. It does so again after each"
+    echo "restart, on a Wi-Fi that you allowed. The switch to end that is in farhand's settings."
+    ;;
 stop) stop_helper ;;
 status)
     need_app
@@ -206,7 +259,7 @@ status)
 undo) undo ;;
 log) cat "$LOG" ;;
 *)
-    echo "usage: farhand-setup.sh setup | helper | stop | status | log | undo"
+    echo "usage: farhand-setup.sh setup | helper | trust | key <port> | return | stop | status | log | undo"
     exit 1
     ;;
 esac

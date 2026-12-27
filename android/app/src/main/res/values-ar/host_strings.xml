@@ -23,5 +23,16 @@
     <string name="host_step_ask">مشاركة الشاشة من دون سؤال</string>
     <string name="host_step_ask_why">يسأل Android كلما أراد جهاز آخر رؤية الشاشة، وقد يوقف العرض عند قفل الهاتف. الإعداد من حاسوب ينهي ذلك.</string>
     <string name="host_step_helper">تشغيل المساعد</string>
-    <string name="host_step_helper_why">يلمس أسرع، ويعمل على شاشة القفل، ويقرأ الحافظة في الخلفية. يشغّله الإعداد من حاسوب، ويلزم ذلك من جديد بعد كل إعادة تشغيل للهاتف.</string>
+    <string name="host_step_helper_why">يلمس أسرع، ويعمل على شاشة القفل، ويقرأ الحافظة في الخلفية. يشغّله الإعداد من حاسوب، ويلزم ذلك من جديد بعد كل إعادة تشغيل للهاتف، ما لم تسمح لـfarhand بأن يفعل ذلك بنفسه: انظر الإعدادات.</string>
+
+    <string name="return_title">تشغيل المساعد بعد إعادة التشغيل</string>
+    <string name="return_why">من دون حاسوب. يشغّل farhand عندها «تصحيح الأخطاء اللاسلكي» في Android لبضع ثوانٍ، وعلى شبكة Wi-Fi سمحت بها لذلك فقط.</string>
+    <string name="return_how">يحتاج هذا إلى حاسوب مرة واحدة، مع تشغيل تصحيح أخطاء USB. الأوامر موجودة في دليل التثبيت على صفحة farhand. بعدها يسألك Android سؤالين: عن مفتاح farhand وعن شبكة Wi-Fi هذه.\n\nالثمن: يحتفظ farhand بمفتاح يستطيع فعل أي شيء على هذا الهاتف، مثل حاسوب سمحت له. المفتاح مقفل بمخزن مفاتيح Android ولا يُستخدم إلا لتشغيل المساعد. كما أن Android لن ينسى بعد ذلك الحواسيب التي سمحت لها إذا غابت أسبوعًا.</string>
+    <string name="return_off">يتخلّص farhand من مفتاحه. لتشغيل هذا من جديد تحتاج إلى الحاسوب.</string>
+    <string name="return_waiting">الآن: ينتظر شبكة Wi-Fi.</string>
+    <string name="return_started">آخر مرة: نجح ذلك.</string>
+    <string name="return_wifi">آخر مرة: لم تكن شبكة Wi-Fi هذه مسموحًا بها. شغّل «تصحيح الأخطاء اللاسلكي» هنا مرة واحدة من خيارات المطوّرين، وحدّد «السماح دائمًا».</string>
+    <string name="return_debugging">آخر مرة: كان تصحيح أخطاء USB متوقفًا، والمساعد يحتاج إليه.</string>
+    <string name="return_again">آخر مرة: لم يسمح Android لـfarhand بالدخول. أعد الإعداد من الحاسوب.</string>
+    <string name="return_failed">آخر مرة: لم يستجب تصحيح الأخطاء اللاسلكي.</string>
 </resources>

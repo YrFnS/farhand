@@ -13,6 +13,7 @@ import android.os.PowerManager
 import android.os.Process
 import com.yrfns.farhand.core.BackendException
 import com.yrfns.farhand.helper.HelperLink
+import com.yrfns.farhand.helper.HelperReturn
 import java.io.File
 import java.io.IOException
 import java.time.Instant
@@ -82,6 +83,7 @@ object HostReport {
         part("Clipboard") { status.clipboard.name }
         part("Switches") { switches(context, status) }
         part("Helper") { HelperLink.of(context).story }
+        part("Helper after a restart") { HelperReturn.of(context).run { if (on) "by itself, last: $outcome" else "from a computer" } }
         part("Encoders") { encoders() }
         part("Problems") { problems.lines().ifEmpty { listOf("none since the app started") }.joinToString("\n  ", "\n  ") }
         part("Earlier ends") { ends(context) }

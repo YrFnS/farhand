@@ -44,6 +44,27 @@ for grant in "$PHONE"/grants/*; do
     [ -e "$grant" ] && echo "      $(basename "$grant"): granted=true, flags=[ USER_SET ]"
 done
 P
+# farhand's own part: the owner's yes comes after the second look.
+command_file am <<'P'
+while [ $# -gt 0 ]; do [ "$1 $2" = "--es step" ] && step=$3; [ "$1 $2" = "--ei port" ] && port=$3; shift; done
+echo "$step $port" >>"$PHONE/asked"
+case "$step" in
+key | return) answer=wait; echo 2 >"$PHONE/looks" ;;
+state)
+    looks=$(cat "$PHONE/looks")
+    if [ "$looks" -gt 0 ]; then answer=wait; echo $((looks - 1)) >"$PHONE/looks"
+    elif [ -e "$PHONE/no" ]; then answer="the owner said no"
+    else answer=ok; fi ;;
+*) answer=ok ;;
+esac
+echo "Broadcasting: Intent { cmp=com.yrfns.farhand/.helper.ReturnReceiver (has extras) }"
+echo "Broadcast completed: result=0, data=\"$answer\""
+P
+# So that a wait for the owner doesn't take long. The others wait for real.
+command_file sleep <<P
+case "\$1" in 1) set -- 0.02 ;; esac
+exec "$(command -v sleep)" "\$@"
+P
 command_file setsid <<'P'
 exec "$@"
 P
@@ -109,6 +130,20 @@ run undo >/dev/null
 is "undo keeps later changes of others" "$(cat "$phone/secure/enabled_accessibility_services")" "c.d/c.d.Buttons:e.f/.New"
 echo "a.b/.Reader:c.d/c.d.Buttons" >"$phone/secure/enabled_accessibility_services"
 is "undo on a used phone" "$(snapshot)" "$before"
+
+run setup >/dev/null
+is "a restart takes a computer" "$(run status | tail -n 2 | head -n 1)" "Helper after a restart: from a computer"
+run trust >/dev/null
+is "farhand may start it" "$(run status | tail -n 2 | head -n 1)" "Helper after a restart: farhand may start it"
+run key 5555 >/dev/null
+run return >/dev/null
+is "farhand was asked each step" "$(tr '\n' ',' <"$phone/asked")" "key 5555,state 0,state 0,state 0,return 0,state 0,state 0,state 0,"
+: >"$phone/no"
+refuses "a key that the owner refused" run key 5555
+unlink "$phone/no"
+run undo >/dev/null
+is "undo makes farhand forget its key" "$(tail -n 1 "$phone/asked")" "forget 0"
+is "undo takes farhand's right" "$(snapshot)" "$before"
 
 : >"$phone/broken"
 refuses "a helper that doesn't start" run helper

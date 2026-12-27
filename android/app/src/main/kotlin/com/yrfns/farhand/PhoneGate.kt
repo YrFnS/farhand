@@ -3,6 +3,8 @@ package com.yrfns.farhand
 import android.content.Context
 import android.content.Intent
 import com.yrfns.farhand.core.ClipboardContent
+import com.yrfns.farhand.helper.HelperReturn
+import com.yrfns.farhand.helper.Outcome
 import com.yrfns.farhand.host.ClipboardReading
 import com.yrfns.farhand.host.HostNotice
 import com.yrfns.farhand.host.HostReport
@@ -81,6 +83,23 @@ class PhoneGate(private val context: Context) : HostGate {
     }
 
     override fun stayReachable(on: Boolean) = HostStart.setAtBoot(context, on)
+
+    override fun helperReturn(): HostGate.Toggle {
+        val returns = HelperReturn.of(context)
+        val last = when (returns.outcome) {
+            Outcome.Never -> null
+            Outcome.Waiting -> R.string.return_waiting
+            Outcome.Started -> R.string.return_started
+            Outcome.WifiNotAllowed -> R.string.return_wifi
+            Outcome.DebuggingOff -> R.string.return_debugging
+            Outcome.KeyRefused, Outcome.NoRight, Outcome.NoScript -> R.string.return_again
+            Outcome.Failed -> R.string.return_failed
+        }.takeIf { returns.on }
+        val lines = listOfNotNull(R.string.return_why, last)
+        return HostGate.Toggle(returns.on, lines.joinToString("\n") { context.getString(it) })
+    }
+
+    override fun endHelperReturn() = HelperReturn.of(context).forget()
     override fun inFront() = phone.appOpened()
     override fun readClipboard(done: (ClipboardContent?) -> Unit) = phone.readClipboard(done)
 

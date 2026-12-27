@@ -12,12 +12,14 @@ import com.yrfns.farhand.node.NodeEvent
 import com.yrfns.farhand.node.NodeHolder
 import com.yrfns.farhand.ui.FarhandActivity
 import com.yrfns.farhand.ui.askText
+import com.yrfns.farhand.ui.askYes
 import com.yrfns.farhand.ui.button
 import com.yrfns.farhand.ui.card
 import com.yrfns.farhand.ui.choose
 import com.yrfns.farhand.ui.rightsRows
 import com.yrfns.farhand.ui.row
 import com.yrfns.farhand.ui.switchRow
+import com.yrfns.farhand.ui.tell
 import com.yrfns.farhand.ui.wide
 
 /** Everything a person could want changed. Safety isn't in here, because it isn't a choice. */
@@ -122,6 +124,7 @@ class SettingsActivity : FarhandActivity() {
                 getString(R.string.stay_reachable), getString(R.string.stay_reachable_why), prefs.reachable,
                 app::stayReachable,
             )
+            helperReturn()
             switchRow(getString(R.string.lock_opening), getString(R.string.lock_opening_why), prefs.lockOpening) { on ->
                 weaken(on) { prefs.lockOpening = on }
             }
@@ -135,6 +138,22 @@ class SettingsActivity : FarhandActivity() {
                         prefs.lockAfterSeconds = seconds
                         refresh()
                     }
+                }
+            }
+        }
+    }
+
+    /** It takes a computer to turn it on, so the switch can only say how. */
+    private fun LinearLayout.helperReturn() {
+        val now = app.host.helperReturn()
+        switchRow(getString(R.string.return_title), now.detail, now.on) { on ->
+            refresh()
+            if (on) {
+                tell(getString(R.string.return_title), getString(R.string.return_how))
+            } else {
+                askYes(getString(R.string.return_title), getString(R.string.return_off), getString(R.string.turn_off)) {
+                    app.host.endHelperReturn()
+                    refresh()
                 }
             }
         }

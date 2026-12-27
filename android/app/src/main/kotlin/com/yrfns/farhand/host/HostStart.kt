@@ -3,6 +3,7 @@ package com.yrfns.farhand.host
 import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.Intent
+import com.yrfns.farhand.helper.HelperReturn
 
 /**
  * Implemented by the app's Application class: starts the node, if it isn't
@@ -30,6 +31,7 @@ object HostStart {
      */
     internal fun phoneIsUp(context: Context) {
         if (atBoot(context)) (context.applicationContext as? HostStarter)?.startHost()
+        HelperReturn.of(context).phoneIsUp()
     }
 
     internal fun prefs(context: Context) = context.getSharedPreferences("host", Context.MODE_PRIVATE)

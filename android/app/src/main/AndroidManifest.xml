@@ -1,5 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
-<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+<manifest xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:tools="http://schemas.android.com/tools">
     <!-- viewer -->
     <uses-permission android:name="android.permission.INTERNET" />
     <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />
@@ -32,6 +33,8 @@
     <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED" />
     <!-- Only for a paired device that the owner lets look through all files. Android asks in its settings. -->
     <uses-permission android:name="android.permission.MANAGE_EXTERNAL_STORAGE" />
+    <!-- Only ADB can give it. Turns wireless debugging on for a moment, to start the helper after a restart. -->
+    <uses-permission android:name="android.permission.WRITE_SECURE_SETTINGS" tools:ignore="ProtectedPermissions" />
     <!-- /host -->
 
     <application
@@ -160,6 +163,10 @@
         <!-- Only ADB and the system hold DUMP: no app can pass itself off as the helper. -->
         <receiver
             android:name=".helper.HelperReceiver"
+            android:exported="true"
+            android:permission="android.permission.DUMP" />
+        <receiver
+            android:name=".helper.ReturnReceiver"
             android:exported="true"
             android:permission="android.permission.DUMP" />
 

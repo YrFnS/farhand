@@ -4,6 +4,7 @@
 #
 #   scripts/android.sh            build, install, set up
 #   scripts/android.sh helper     after the phone restarted: only the helper
+#   scripts/android.sh trust      let the phone start it by itself from now on
 #   scripts/android.sh status     what the phone allows now
 #   scripts/android.sh uninstall  put the phone back and remove the app
 #
@@ -115,6 +116,41 @@ on_phone() {
     "$adb" shell sh "$there" "$1"
 }
 
+# ADB comes back a moment after it was told to listen elsewhere.
+come_back() {
+    sleep 2
+    "$adb" wait-for-device
+}
+
+# Only while ADB listens on a port does Android ask about a key that comes from
+# the phone itself. That port is open for as long as this takes, and lets in
+# nobody without a key either.
+trust_phone() {
+    local port=5555 trusted=yes
+    case "$("$adb" get-serialno)" in
+    *:*) stop "Plug the phone in with a cable for this." ;;
+    esac
+    on_phone trust
+    "$adb" tcpip $port
+    come_back
+    say
+    say "The phone now asks whether to allow USB debugging. This time the \"computer\" is farhand on"
+    say "the phone itself. Tick \"Always allow from this computer\", then press Allow."
+    "$adb" shell sh "$there" key $port || trusted=no
+    "$adb" usb
+    come_back
+    [ $trusted = yes ] || without_trust
+    say
+    say "If the phone asks about wireless debugging on this network, tick \"Always allow\" and press Allow."
+    "$adb" shell sh "$there" return || without_trust
+}
+
+# The helper ended when ADB listened elsewhere.
+without_trust() {
+    "$adb" shell sh "$there" helper || true
+    stop "The phone can't start it by itself yet. Run this again with the word trust."
+}
+
 find_sdk
 case "${1:-install}" in
 install)
@@ -127,10 +163,15 @@ install)
     say
     say "farhand is on the phone. Open it there and pair it with your other devices."
     say "After each restart of the phone, plug it in and run: scripts/android.sh helper"
+    say "Or let the phone do that by itself: scripts/android.sh trust"
     ;;
 helper | status)
     check_phone
     on_phone "$1"
+    ;;
+trust)
+    check_phone
+    trust_phone
     ;;
 uninstall)
     check_phone

@@ -23,5 +23,16 @@
     <string name="host_step_ask">Share the screen without asking</string>
     <string name="host_step_ask_why">Android asks each time another device wants to see the screen, and may stop when the phone locks. The setup from a computer ends that.</string>
     <string name="host_step_helper">Start the helper</string>
-    <string name="host_step_helper_why">It touches faster, works on the lock screen and reads the clipboard in the background. The setup from a computer starts it, again after each restart of the phone.</string>
+    <string name="host_step_helper_why">It touches faster, works on the lock screen and reads the clipboard in the background. The setup from a computer starts it, again after each restart of the phone unless farhand may do that itself: see the settings.</string>
+
+    <string name="return_title">Start the helper after a restart</string>
+    <string name="return_why">Without a computer. farhand turns Android\'s wireless debugging on for a few seconds then, and only on a Wi-Fi that you allowed for it.</string>
+    <string name="return_how">This takes a computer once, with USB debugging on. The install guide on farhand\'s page has the commands. Android then asks you two questions, about farhand\'s key and about this Wi-Fi.\n\nWhat it costs: farhand keeps a key that can do anything on this phone, as a computer can that you allowed. It is locked with Android\'s key store and only starts the helper. And Android no longer forgets the computers that you allowed when they stay away for a week.</string>
+    <string name="return_off">farhand throws its key away. To turn this on again you need the computer.</string>
+    <string name="return_waiting">Now: waiting for a Wi-Fi.</string>
+    <string name="return_started">Last time: it worked.</string>
+    <string name="return_wifi">Last time: this Wi-Fi wasn\'t allowed. Turn wireless debugging on once in Android\'s developer options here, and tick \"Always allow\".</string>
+    <string name="return_debugging">Last time: USB debugging was off, and the helper needs it.</string>
+    <string name="return_again">Last time: Android didn\'t let farhand in. Do the setup from the computer again.</string>
+    <string name="return_failed">Last time: wireless debugging didn\'t answer.</string>
 </resources>
