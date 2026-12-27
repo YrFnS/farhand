@@ -1,11 +1,12 @@
 #!/usr/bin/env bash
-# Builds a small FFmpeg for farhand on Windows, on a Linux PC. It has what
+# Builds a small FFmpeg for farhand's downloads, on a Linux PC. It has what
 # farhand uses and nothing else: a third of the files' size.
 #
-#   scripts/ffmpeg.sh            into target/ffmpeg-windows
-#   scripts/ffmpeg.sh <folder>   the same from sources that are there already
+#   scripts/ffmpeg.sh                    for Windows, into target/ffmpeg-windows
+#   scripts/ffmpeg.sh --linux            for the AppImage, into target/ffmpeg-linux
+#   scripts/ffmpeg.sh [--linux] <folder> the same from sources that are there already
 #
-# Take the finished folder to the Windows PC and name it before the usual
+# For Windows, take the finished folder to the Windows PC and name it before the usual
 # script: $env:FFMPEG_DIR = 'C:\...\ffmpeg-windows'
 #
 # For NVIDIA, AMD and Intel cards and the processor. x264 makes the result GPL.
@@ -13,7 +14,12 @@ set -euo pipefail
 
 repo=$(cd "$(dirname "$0")/.." && pwd)
 work=$repo/target/ffmpeg-build
-done=$repo/target/ffmpeg-windows
+system=windows
+if [ "${1:-}" = --linux ]; then
+    system=linux
+    shift
+fi
+done=$repo/target/ffmpeg-$system
 host=x86_64-w64-mingw32
 sources=${1:-}
 [ -z "$sources" ] || sources=$(cd "$sources" && pwd)
@@ -41,14 +47,22 @@ stop() {
 }
 
 missing=()
-for tool in "$host-gcc:mingw-w64-gcc" "$host-g++:mingw-w64-gcc" cmake:cmake nasm:nasm make:make pkg-config:pkgconf curl:curl xz:xz; do
+tools=(gcc:gcc)
+[ $system = linux ] || tools=("$host-gcc:mingw-w64-gcc" "$host-g++:mingw-w64-gcc" cmake:cmake)
+for tool in "${tools[@]}" nasm:nasm make:make pkg-config:pkgconf curl:curl xz:xz; do
     command -v "${tool%%:*}" >/dev/null || missing+=("${tool#*:}")
 done
 [ ${#missing[@]} -eq 0 ] ||
     stop "This PC still needs: sudo pacman -S --needed ${missing[*]}
 (These are Arch's names.) Run this, then this script again."
 
-rm -rf "$repo/target/ffmpeg-build" "$repo/target/ffmpeg-windows"
+if [ $system = linux ]; then
+    pkg-config --exists libva libva-drm libdrm || stop "This PC still needs the headers of libva and libdrm."
+    # The last two are for Windows only.
+    parts=("${parts[@]:0:4}")
+fi
+
+rm -rf "$repo/target/ffmpeg-build" "$done"
 mkdir -p "$work" "$done"
 cd "$work"
 
@@ -66,7 +80,14 @@ for part in "${parts[@]}"; do
 done
 
 libs=$work/libs
-export PKG_CONFIG_LIBDIR=$libs/lib/pkgconfig
+# A shared library takes only code that can lie anywhere.
+opus=(--with-pic) x264=(--enable-pic)
+if [ $system = linux ]; then
+    export PKG_CONFIG_PATH=$libs/lib/pkgconfig
+else
+    export PKG_CONFIG_LIBDIR=$libs/lib/pkgconfig
+    opus=(--host=$host) x264=(--host=$host --cross-prefix=$host-)
+fi
 jobs=$(nproc)
 quietly() {
     "$@" >>"$work/log" 2>&1 || {
@@ -77,17 +98,39 @@ quietly() {
 
 echo "Building opus"
 cd "$work/opus"
-quietly ./configure --host=$host --prefix="$libs" --disable-shared --enable-static \
+quietly ./configure "${opus[@]}" --prefix="$libs" --disable-shared --enable-static \
     --disable-doc --disable-extra-programs CFLAGS="-O2 -D_FORTIFY_SOURCE=0"
 quietly make -j"$jobs" install
 
 echo "Building x264"
 cd "$work/x264"
-quietly ./configure --host=$host --cross-prefix=$host- --prefix="$libs" --enable-static \
+quietly ./configure "${x264[@]}" --prefix="$libs" --enable-static \
     --disable-cli --bit-depth=8 --chroma-format=420
 quietly make -j"$jobs" install
 
 quietly make -C "$work/nv-codec-headers" PREFIX="$libs" install
+
+common=(--prefix="$done" --pkg-config=pkg-config --pkg-config-flags=--static
+    --enable-shared --disable-static --enable-gpl
+    --disable-autodetect --disable-everything --disable-programs --disable-doc
+    --disable-avdevice --disable-avformat --disable-network --disable-debug
+    --enable-pthreads --enable-libx264 --enable-libopus --enable-ffnvcodec --enable-nvenc
+    --enable-decoder=h264,hevc,opus)
+
+if [ $system = linux ]; then
+    echo "Building FFmpeg"
+    cd "$work/ffmpeg"
+    quietly ./configure "${common[@]}" --enable-pic \
+        --enable-vaapi --enable-libdrm --enable-cuda --enable-cuvid --enable-nvdec \
+        --enable-encoder=h264_nvenc,hevc_nvenc,h264_vaapi,hevc_vaapi,libx264,libopus \
+        --enable-hwaccel=h264_vaapi,hevc_vaapi,h264_nvdec,hevc_nvdec \
+        --enable-filter=hwmap,scale_vaapi
+    quietly make -j"$jobs" install
+    cp COPYING.GPLv2 "$done/"
+    echo "Done: $done"
+    exit
+fi
+
 cp -r "$work/amf-headers/AMF" "$libs/include/"
 
 # Only what finds Intel's driver, which has the encoder itself.
@@ -101,16 +144,10 @@ quietly cmake --build "$work/libvpl/made" -j"$jobs" --target install
 
 echo "Building FFmpeg"
 cd "$work/ffmpeg"
-quietly ./configure --prefix="$done" --target-os=mingw32 --arch=x86_64 \
-    --cross-prefix=$host- --pkg-config=pkg-config --pkg-config-flags=--static \
-    --enable-shared --disable-static --enable-gpl \
-    --disable-autodetect --disable-everything --disable-programs --disable-doc \
-    --disable-avdevice --disable-avformat --disable-avfilter --disable-network --disable-debug \
-    --disable-w32threads --enable-pthreads \
-    --enable-libx264 --enable-libopus --enable-ffnvcodec --enable-nvenc --enable-d3d11va \
+quietly ./configure "${common[@]}" --target-os=mingw32 --arch=x86_64 \
+    --cross-prefix=$host- --disable-avfilter --disable-w32threads --enable-d3d11va \
     --enable-amf --enable-libvpl \
     --enable-encoder=h264_nvenc,hevc_nvenc,h264_amf,hevc_amf,h264_qsv,hevc_qsv,libx264,libopus \
-    --enable-decoder=h264,hevc,opus \
     --enable-hwaccel=h264_d3d11va,h264_d3d11va2,hevc_d3d11va,hevc_d3d11va2 \
     --extra-ldflags=-static-libgcc --extra-libs="-Wl,-Bstatic,-lstdc++,-lwinpthread"
 quietly make -j"$jobs" install

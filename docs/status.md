@@ -21,7 +21,7 @@ is listed in
 | Screen capture | runs (Hyprland) | runs | runs |
 | Capture kept on the graphics card | runs, on NVIDIA | runs, on NVIDIA | runs |
 | Encoding and decoding on the processor | runs | encoding runs, decoding stand-in (Wine) | none |
-| Encoding on the graphics card | compiles | runs, on NVIDIA | runs |
+| Encoding on the graphics card | runs, on NVIDIA | runs, on NVIDIA | runs |
 | Decoding on the graphics card | runs, on NVIDIA | runs, on NVIDIA | runs |
 | Mouse and keyboard | runs (Hyprland) | mouse runs, keyboard stand-in (Wine) | stand-in (emulator) |
 | Touch | as the mouse | compiles | runs |
@@ -36,7 +36,7 @@ is listed in
 | Wake on LAN | runs, packet only | stand-in (Wine) | compiles |
 | Lock screen and admin prompts | none | none | through its helper: stand-in (emulator) |
 | Install script | runs, on Ubuntu | unbuilt | stand-in |
-| Installer | none | runs | compiles |
+| Installer | AppImage: stand-in (Sway) | runs | compiles |
 | Sleep and restart from a viewer | stand-in (a played systemctl) | compiles | none |
 | Back after a crash | compiles | stand-in (Wine) | none |
 

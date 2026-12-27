@@ -14,7 +14,7 @@ with no account, no ads and no server.
 | --- | --- |
 | **Windows 10 or 11** | The file that ends in `windows-x64-setup.exe` |
 | **Android 13 or newer** | The file that ends in `android.apk` |
-| **Arch with Hyprland** | One command builds it: [`docs/install.md`](docs/install.md#linux) |
+| **Linux with Hyprland or Sway** | The file that ends in `linux-x86_64.AppImage` |
 
 **[Get the newest release](https://github.com/YrFnS/farhand/releases/latest)**
 

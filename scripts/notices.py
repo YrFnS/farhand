@@ -13,6 +13,7 @@ from pathlib import Path
 
 BUILDS = [
     ("farhand-desktop", "x86_64-pc-windows-msvc"),
+    ("farhand-desktop", "x86_64-unknown-linux-gnu"),
     ("farhand-android", "aarch64-linux-android"),
 ]
 TEXTS = re.compile(r"(licen[sc]e|copying|notice|unlicense|copyright)", re.IGNORECASE)
