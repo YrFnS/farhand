@@ -52,6 +52,7 @@ bind_java_type! {
             fps: jint,
         ),
         static fn viewer_drop_own_screen(viewer: jlong),
+        static fn viewer_set_dark_screen(viewer: jlong, on: jboolean),
         static fn viewer_pick_files(viewer: jlong),
         static fn viewer_power(viewer: jlong, act: jint),
         static fn viewer_pointer_to(viewer: jlong, screen: jint, x: jfloat, y: jfloat),
@@ -176,6 +177,16 @@ impl ViewerCallsNativeInterface for ViewerCallsAPI {
         handle: jlong,
     ) -> Result<()> {
         viewer(handle)?.set_own_screen(None);
+        Ok(())
+    }
+
+    fn viewer_set_dark_screen<'local>(
+        _env: &mut Env<'local>,
+        _class: JClass<'local>,
+        handle: jlong,
+        on: jboolean,
+    ) -> Result<()> {
+        viewer(handle)?.set_dark_screen(on);
         Ok(())
     }
 

@@ -28,6 +28,7 @@ pub fn connect(ui: &ViewerUi, id: WindowId) {
             "grab" => viewer.local(Local::Grab),
             "pointer" => viewer.local(Local::GameMouse),
             "stats" => viewer.local(Local::Stats),
+            "dark" => viewer.set_dark(),
             "full" => viewer.local(Local::FullScreen),
             other => debug_assert!(false, "no such switch: {other}"),
         }));

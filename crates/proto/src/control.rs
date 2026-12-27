@@ -65,6 +65,10 @@ pub enum ViewerMessage {
     /// that screen and may press there. What is picked is sent here.
     PickFiles,
     Power(PowerAct),
+    /// Whether the host's own screens show nothing to whoever is in front of
+    /// them, while this viewer goes on seeing them. When the session ends the
+    /// host locks itself and lights them again.
+    DarkScreen(bool),
 }
 
 /// What a viewer can do to a PC as a whole. Locking it is a `SystemKey`.
@@ -117,6 +121,9 @@ pub enum HostMessage {
     OwnScreen(Option<ScreenId>),
     /// In place of `Pointer`, from a system that only shows it.
     PointerPicture(PointerPicture),
+    /// Whether they are dark now, because this viewer asked for it. The first
+    /// one comes right after the welcome, and only from a host that has a way.
+    DarkScreen(bool),
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]

@@ -116,6 +116,10 @@ fn the_wire_format_is_pinned() {
     assert_eq!(encode(&ViewerMessage::PickFiles).unwrap(), [12]);
     let restart = encode(&ViewerMessage::Power(PowerAct::Restart)).unwrap();
     assert_eq!(restart, [13, 1]);
+    let dark = encode(&ViewerMessage::DarkScreen(true)).unwrap();
+    assert_eq!(dark, [14, 1]);
+    let dark = encode(&HostMessage::DarkScreen(true)).unwrap();
+    assert_eq!(dark, [14, 1]);
 }
 
 #[test]

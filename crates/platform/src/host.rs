@@ -47,6 +47,23 @@ pub trait HostBackend: Send + Sync {
     /// Takes the added screen away, and puts everything back.
     fn remove_screen(&self) {}
 
+    /// Whether `darken` has a chance here.
+    fn darkens(&self) -> bool {
+        false
+    }
+
+    /// Shows nothing on any screen to whoever is in front of this device,
+    /// while what `open_video` gives stays as it is. Asked for once at a
+    /// time.
+    ///
+    /// The screens must never stay dark without this program, also when it
+    /// crashes. `on_light` hears why when they light up by themselves.
+    fn darken(&self, _on_light: OnLight) -> Result<Box<dyn Darkness>> {
+        Err(Error::Unsupported(
+            "this device can't make its screen dark".into(),
+        ))
+    }
+
     /// Called on the thread that will feed it.
     fn open_input(&self) -> Result<Box<dyn InputSink>> {
         Err(Error::Unsupported("this device can't be controlled".into()))
@@ -105,6 +122,15 @@ pub trait HostBackend: Send + Sync {
     fn wake_targets(&self) -> Vec<WakeTarget> {
         Vec::new()
     }
+}
+
+/// Called from any thread, once at most.
+pub type OnLight = Box<dyn FnOnce(Error) + Send>;
+
+/// Screens that are dark. Dropping it locks the device and then lights them.
+pub trait Darkness: Send {
+    /// Lights them for someone who goes on, and locks nothing.
+    fn light(self: Box<Self>);
 }
 
 /// What a pointer looks like, as far as the system says.

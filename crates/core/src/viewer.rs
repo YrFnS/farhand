@@ -51,6 +51,13 @@ impl Viewer {
         let _ = self.handle.tell(ViewerMessage::OwnScreen(shape));
     }
 
+    /// Whether the other device's own screens show nothing to whoever is in
+    /// front of them. It locks itself when the session ends.
+    /// [`crate::ViewerEvents::dark_screen`] tells what came of it.
+    pub fn set_dark_screen(&self, on: bool) {
+        let _ = self.handle.tell(ViewerMessage::DarkScreen(on));
+    }
+
     /// Opens the other device's own window to pick files in. What is picked
     /// there comes here like any file.
     pub fn pick_files(&self) {

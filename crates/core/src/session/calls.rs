@@ -24,6 +24,7 @@ pub(crate) enum Call {
     Pointer(PointerLook),
     PointerPicture(PointerPicture),
     OwnScreen(Option<ScreenId>),
+    DarkScreen(bool),
 }
 
 /// The way to those threads. All queues are short: a slow app slows the
@@ -134,5 +135,6 @@ fn give(events: &dyn ViewerEvents, call: Call, audio_known: &watch::Sender<bool>
         Call::Pointer(look) => events.pointer(look),
         Call::PointerPicture(picture) => events.pointer_picture(&picture),
         Call::OwnScreen(screen) => events.own_screen(screen),
+        Call::DarkScreen(on) => events.dark_screen(on),
     }
 }

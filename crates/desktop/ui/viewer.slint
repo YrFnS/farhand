@@ -23,6 +23,9 @@ export component ViewerUi inherits Window {
     in property <bool> fullscreen;
     in property <bool> can-control;
     in property <bool> can-send;
+    // Whether the other device has a way to make its own screen dark.
+    in property <bool> can-darken;
+    in property <bool> dark;
     in property <string> stats-text;
     in property <string> toast;
     in property <string> message;
@@ -30,7 +33,8 @@ export component ViewerUi inherits Window {
     in property <bool> can-retry;
 
     in-out property <bool> open;
-    // 0 is none, 1 the screens, 2 the quality, 3 files, 4 sleep and restart.
+    // 0 is none, 1 the screens, 2 the quality, 3 files, 4 sleep and restart,
+    // 5 the dark screen.
     in-out property <int> panel;
     // What was pressed once and needs a second press.
     private property <string> sure;
@@ -102,6 +106,7 @@ export component ViewerUi inherits Window {
             if root.can-control && root.platform == "android" : ViewBtn { icon: @image-url("icons/recents.svg"); tip: @tr("Recent apps"); clicked => { root.system("recents"); } }
             if root.can-control && root.platform == "android" : ViewBtn { icon: @image-url("icons/power.svg"); tip: @tr("Power"); clicked => { root.system("power"); } }
             if root.can-control && root.platform == "windows" : ViewBtn { word: "Ctrl+Alt+Del"; tip: @tr("Send Ctrl+Alt+Del"); clicked => { root.system("attention"); } }
+            if root.can-control && root.can-darken : ViewBtn { icon: @image-url("icons/dark.svg"); tip: root.dark ? @tr("The screen there is dark") : @tr("Dark screen there"); on: root.dark || root.panel == 5; clicked => { root.panel = root.panel == 5 ? 0 : 5; } }
             if root.can-control && root.platform != "android" : ViewBtn { icon: @image-url("icons/power.svg"); tip: @tr("Lock, sleep or restart"); on: root.panel == 4; clicked => { root.panel = root.panel == 4 ? 0 : 4; } }
             Rectangle { width: 8px; }
             ViewBtn { icon: @image-url("icons/up.svg"); tip: @tr("Hide this bar"); clicked => { root.open = false; root.panel = 0; } }
@@ -171,6 +176,16 @@ export component ViewerUi inherits Window {
                     if (root.sure == "restart") { root.panel = 0; root.power("restart"); } else { root.sure = "restart"; }
                 } }
                 Text { horizontal-alignment: Theme.start; text: @tr("After a restart it can be reached once someone has signed in there."); color: #b9c4c8; font-size: 12px; wrap: word-wrap; }
+            }
+            if root.panel == 5 : VerticalLayout {
+                spacing: 8px;
+                Text { horizontal-alignment: Theme.start; text: @tr("Dark screen there"); color: #b9c4c8; }
+                Line {
+                    spacing: 4px;
+                    Choice { text: @tr("Off"); on: !root.dark; clicked => { if (root.dark) { root.toggle("dark"); } } }
+                    Choice { text: @tr("On"); on: root.dark; clicked => { if (!root.dark) { root.toggle("dark"); } } }
+                }
+                Text { horizontal-alignment: Theme.start; text: @tr("Whoever is near it sees nothing, and you see everything as before. When you disconnect, it is locked and its screen works as before."); color: #b9c4c8; font-size: 12px; wrap: word-wrap; }
             }
         }
     }

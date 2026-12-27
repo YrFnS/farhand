@@ -79,6 +79,7 @@ impl ViewerEvents for NobodyLooks {
     fn pointer(&self, _: PointerLook) {}
     fn pointer_picture(&self, _: &PointerPicture) {}
     fn own_screen(&self, _: Option<ScreenId>) {}
+    fn dark_screen(&self, _: bool) {}
     fn stats(&self, _: &crate::Stats) {}
     fn refused(&self, _: &str) {}
     fn ended(&self, _: EndReason) {}

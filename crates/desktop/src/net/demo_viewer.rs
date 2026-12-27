@@ -18,6 +18,7 @@ use super::demo_picture::Drawing;
 enum Ask {
     Video(VideoRequest),
     Audio(bool),
+    Dark(bool),
 }
 
 /// When each picture left, until it is on the screen, and how long the ones
@@ -99,6 +100,7 @@ impl DemoViewer {
                 return;
             }
             run.events.welcome(&info, &rights, &run.screens);
+            run.events.dark_screen(false);
             run.pictures();
             run.events.ended(EndReason::Closed);
         });
@@ -143,6 +145,10 @@ impl DemoViewer {
     pub fn pick_files(&self) {}
 
     pub fn power(&self, _act: PowerAct) {}
+
+    pub fn set_dark_screen(&self, on: bool) {
+        let _ = self.asks.send(Ask::Dark(on));
+    }
 
     pub fn input(&self, event: InputEvent) {
         if std::env::var_os("FARHAND_DEMO_INPUT").is_some() {
@@ -202,6 +208,7 @@ impl Run {
                     seq = 0;
                     continue;
                 }
+                Ok(Ask::Dark(on)) => self.events.dark_screen(on),
                 Ok(Ask::Audio(on)) => {
                     sound = on;
                     if on {

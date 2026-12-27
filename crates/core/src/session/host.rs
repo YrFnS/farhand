@@ -3,8 +3,7 @@
 use std::sync::Arc;
 
 use farhand_proto::{
-    EndReason, FrameError, HostMessage, PROTOCOL, Rights, Screen, ScreenShape, StreamKind,
-    ViewerMessage,
+    EndReason, FrameError, HostMessage, PROTOCOL, Rights, Screen, StreamKind, ViewerMessage,
 };
 use iroh::endpoint::{Connection, RecvStream, SendStream};
 use tokio::sync::mpsc;
@@ -14,10 +13,11 @@ use super::streams::{self, PROMPT};
 use super::worker::Worker;
 use super::{FAREWELL, Session, asks, begin, finish};
 use crate::audio::AudioThread;
+use crate::dark_screen::DarkScreen;
 use crate::input::host::{InputDesk, InputThread, read};
 use crate::input::silence::let_go_in_silence;
 use crate::line::Line;
-use crate::own_screen::ScreenThread;
+use crate::own_screen::OwnScreen;
 use crate::shared::Shared;
 use crate::video::desk::VideoDesk;
 use crate::video::send::VideoThread;
@@ -145,8 +145,8 @@ struct Host {
     audio_thread: Worker,
     input: Arc<InputDesk>,
     input_thread: Worker,
-    own_screen: Arc<Wanted<Option<ScreenShape>>>,
-    own_screen_thread: Worker,
+    own_screen: OwnScreen,
+    dark_screen: DarkScreen,
 }
 
 async fn serve(shared: &Arc<Shared>, session: &Arc<Session>, entered: Entered) -> EndReason {
@@ -164,6 +164,9 @@ async fn serve(shared: &Arc<Shared>, session: &Arc<Session>, entered: Entered) -
     begin(shared, session);
     if shared.backend.makes_screens() {
         host.tell(HostMessage::OwnScreen(None)).await;
+    }
+    if shared.backend.darkens() {
+        host.tell(HostMessage::DarkScreen(false)).await;
     }
 
     let reason = tokio::select! {
@@ -228,14 +231,9 @@ impl Host {
             control: control.clone(),
             video: Arc::clone(&video),
         };
-        let own_screen = Arc::new(Wanted::new());
-        let own_screen_thread = ScreenThread {
-            desk: Arc::clone(&own_screen),
-            shared: Arc::clone(shared),
-            session: Arc::clone(session),
-            control: control.clone(),
-        };
         Self {
+            own_screen: OwnScreen::new(shared, session, &control),
+            dark_screen: DarkScreen::new(shared, session, &control),
             shared: Arc::clone(shared),
             session: Arc::clone(session),
             control,
@@ -245,8 +243,6 @@ impl Host {
             audio_thread: Worker::new("farhand-audio", move || audio_thread.run()),
             input,
             input_thread: Worker::new("farhand-input", move || input_thread.run()),
-            own_screen,
-            own_screen_thread: Worker::new("farhand-screen", move || own_screen_thread.run()),
         }
     }
 
@@ -291,10 +287,8 @@ impl Host {
                     reach::heard(&self.shared, self.session.device, told);
                 }
                 ViewerMessage::PointerApart(apart) => self.video.set_pointer_apart(apart),
-                ViewerMessage::OwnScreen(shape) => {
-                    self.own_screen.set(Some(shape));
-                    self.own_screen_thread.start();
-                }
+                ViewerMessage::OwnScreen(shape) => self.own_screen.ask(shape),
+                ViewerMessage::DarkScreen(on) => self.dark_screen.ask(on),
                 ViewerMessage::PickFiles => {
                     asks::pick_files(&self.shared, &self.session, &self.control).await;
                 }
@@ -327,7 +321,8 @@ impl Host {
                 self.expect_input();
             }
             if !(rights.control && rights.view) {
-                self.own_screen.set(Some(None));
+                self.own_screen.taken();
+                self.dark_screen.taken();
             }
             self.video.wake();
             self.audio.poke();
@@ -380,7 +375,6 @@ impl Host {
         self.input.close();
         self.video.close();
         self.audio.close();
-        self.own_screen.close();
         if self.session.conn.close_reason().is_none() {
             let told = async {
                 self.tell(HostMessage::End(reason)).await;
@@ -392,6 +386,8 @@ impl Host {
         self.input_thread.ended().await;
         self.video_thread.ended().await;
         self.audio_thread.ended().await;
-        self.own_screen_thread.ended().await;
+        self.own_screen.close().await;
+        // Last, for what goes back to the real screens isn't for everyone.
+        self.dark_screen.close().await;
     }
 }

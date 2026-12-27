@@ -5,14 +5,16 @@ use std::thread::sleep;
 use std::time::{Duration, Instant};
 
 use farhand_platform::{
-    AudioPacket, AudioSource, Clipboard, Copied, EncodedPicture, Error, HostBackend, InputSink,
-    OnClipboard, Place, PointerShape, Result, VideoSource,
+    AudioSource, Clipboard, Copied, Darkness, EncodedPicture, Error, HostBackend, InputSink,
+    OnClipboard, OnLight, Place, PointerShape, Result, VideoSource,
 };
 use farhand_proto::{
-    AudioParams, ClipboardContent, Codec, InputEvent, PowerAct, Screen, ScreenId, ScreenShape,
-    VideoParams, VideoRequest, WakeTarget,
+    ClipboardContent, Codec, InputEvent, PowerAct, Screen, ScreenId, ScreenShape, VideoParams,
+    VideoRequest, WakeTarget,
 };
 
+use super::fake_dark::FakeDark;
+use super::fake_sound::FakeSound;
 use super::log::Log;
 use crate::util::lock;
 
@@ -36,6 +38,11 @@ pub(super) enum Done {
     FilesSet(Vec<PathBuf>),
     ScreenShaped(ScreenShape),
     ScreenRemoved,
+    Darkened,
+    /// The screens were lit again, and whether it was locked before.
+    Lit {
+        locked: bool,
+    },
     Power(PowerAct),
 }
 
@@ -51,6 +58,7 @@ pub(super) struct FakeSystem {
     pub pointer_at: Mutex<Option<(i32, i32)>>,
     pub makes_screens: AtomicBool,
     pub places: Mutex<Vec<Place>>,
+    pub dark: FakeDark,
 }
 
 /// The knobs of the made-up camera.
@@ -98,6 +106,7 @@ impl FakeSystem {
             pointer_at: Mutex::new(None),
             makes_screens: AtomicBool::new(false),
             places: Mutex::new(Vec::new()),
+            dark: FakeDark::default(),
             log,
         }
     }
@@ -172,6 +181,14 @@ impl HostBackend for FakeSystem {
         self.log.push(Done::ScreenRemoved);
     }
 
+    fn darkens(&self) -> bool {
+        self.dark.can.load(Ordering::Relaxed)
+    }
+
+    fn darken(&self, on_light: OnLight) -> Result<Box<dyn Darkness>> {
+        self.dark.darken(&self.log, on_light)
+    }
+
     fn opens_input_early(&self) -> bool {
         self.early_input.load(Ordering::Relaxed)
     }
@@ -196,7 +213,7 @@ impl HostBackend for FakeSystem {
 
     fn open_audio(&self) -> Result<Box<dyn AudioSource>> {
         self.log.push(Done::AudioOpened);
-        Ok(Box::new(FakeSound(Arc::clone(&self.log), 0)))
+        Ok(Box::new(FakeSound::new(&self.log)))
     }
 
     fn clipboard(&self) -> Option<Arc<dyn Clipboard>> {
@@ -315,33 +332,6 @@ impl InputSink for FakeSink {
 impl Drop for FakeSink {
     fn drop(&mut self) {
         self.log.push(Done::Released);
-    }
-}
-
-struct FakeSound(Arc<Log<Done>>, u8);
-
-impl AudioSource for FakeSound {
-    fn params(&self) -> AudioParams {
-        AudioParams {
-            sample_rate: 48_000,
-            channels: 2,
-            packet_us: 5_000,
-        }
-    }
-
-    fn next(&mut self, _timeout: Duration) -> Result<Option<AudioPacket>> {
-        sleep(Duration::from_millis(5));
-        self.1 = self.1.wrapping_add(1);
-        Ok(Some(AudioPacket {
-            captured: Instant::now(),
-            bytes: vec![self.1; 80],
-        }))
-    }
-}
-
-impl Drop for FakeSound {
-    fn drop(&mut self) {
-        self.0.push(Done::AudioClosed);
     }
 }
 

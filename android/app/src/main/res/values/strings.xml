@@ -327,6 +327,13 @@
     <string name="get_files_not_allowed">Let %1$s send files here first, under what it may do on this phone.</string>
     <string name="files_wanted">%1$s asks for files</string>
     <string name="files_wanted_text">Tap to pick them.</string>
+    <string name="dark_screen">Dark screen</string>
+    <string name="dark_is_on">Screen is dark</string>
+    <string name="dark_do">Make it dark</string>
+    <string name="dark_sure">Make the screen of %1$s dark?</string>
+    <string name="dark_why">Whoever is near it sees nothing, and you see everything as before. When you disconnect, it is locked and its screen works as before.</string>
+    <string name="dark_now">The screen there is dark now.</string>
+    <string name="dark_over">The screen there is lit again.</string>
     <string name="power">Lock, sleep</string>
     <string name="power_sleep">Sleep</string>
     <string name="power_sleep_why">farhand can\'t reach it until it is awake again.</string>

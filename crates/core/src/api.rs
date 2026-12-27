@@ -194,6 +194,10 @@ pub trait ViewerEvents: Send + Sync {
     /// `Viewer::set_own_screen`. The first call, with none, says that the
     /// host can make one, and never comes from a host that can't.
     fn own_screen(&self, screen: Option<ScreenId>);
+    /// Whether the host's own screens are dark, after
+    /// `Viewer::set_dark_screen`. The first call, with false, says that the
+    /// host has a way, and never comes from a host that hasn't.
+    fn dark_screen(&self, on: bool);
     /// The host refused something, in words for people.
     fn refused(&self, reason: &str);
     /// The last call. The connection is tried again only by a new

@@ -101,6 +101,11 @@ interface ViewerEvents {
      * [NO_SCREEN], says that the other device can make one. One that can't never calls this.
      */
     fun ownScreen(screen: Int)
+    /**
+     * Whether the other device's own screen is dark, after [Viewer.setDarkScreen]. The first call,
+     * with false, says that it has a way. One that hasn't never calls this.
+     */
+    fun darkScreen(on: Boolean)
     fun refused(reason: String)
     fun ended(reason: EndReason)
 }

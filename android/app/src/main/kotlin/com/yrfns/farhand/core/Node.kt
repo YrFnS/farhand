@@ -107,6 +107,9 @@ class Viewer internal constructor(private val handle: Long) : InputSink {
         if (shape == null) viewerDropOwnScreen(handle)
         else viewerSetOwnScreen(handle, shape.width, shape.height, shape.scale, shape.fps)
 
+    /** Whether the other device's own screen shows nothing. It locks itself when the session ends. */
+    fun setDarkScreen(on: Boolean) = viewerSetDarkScreen(handle, on)
+
     /** Opens the other device's own window to pick files in. What is picked comes here. */
     fun pickFiles() = viewerPickFiles(handle)
     fun power(act: PowerAct) = viewerPower(handle, act.ordinal)

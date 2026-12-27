@@ -34,6 +34,7 @@ impl ViewerEvents for Ears {
     fn own_screen(&self, _: Option<ScreenId>) {
         _ = self.0.send(());
     }
+    fn dark_screen(&self, _: bool) {}
     fn welcome(&self, _: &DeviceInfo, _: &Rights, _: &[Screen]) {}
     fn screens(&self, _: &[Screen]) {}
     fn rights(&self, _: &Rights) {}

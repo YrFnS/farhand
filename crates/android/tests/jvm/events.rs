@@ -63,6 +63,7 @@ pub fn viewer(env: &mut Env<'_>, events: &JObject<'_>) -> Result<()> {
         });
         events.own_screen(None);
         events.own_screen(Some(ScreenId(2)));
+        events.dark_screen(true);
         events.refused("not allowed");
         events.ended(EndReason::Version);
     })

@@ -156,7 +156,8 @@ impl Viewer {
                 | HostMessage::Reach(_)
                 | HostMessage::Pointer(_)
                 | HostMessage::PointerPicture(_)
-                | HostMessage::OwnScreen(_),
+                | HostMessage::OwnScreen(_)
+                | HostMessage::DarkScreen(_),
             )
             | Err(FrameError::TooLarge(_) | FrameError::Malformed(_)) => Err(EndReason::Failed),
         }
@@ -263,6 +264,7 @@ impl Viewer {
                 }
                 HostMessage::PointerPicture(_) => return EndReason::Failed,
                 HostMessage::OwnScreen(screen) => Call::OwnScreen(screen),
+                HostMessage::DarkScreen(on) => Call::DarkScreen(on),
                 HostMessage::Refused { reason } => Call::Refused(heard::words(&reason)),
                 HostMessage::End(reason) => return reason,
                 HostMessage::Reach(told) => {
