@@ -31,6 +31,7 @@ use winit::window::WindowId;
 
 use crate::backend::Pc;
 use crate::control::Instance;
+use crate::lang::tr;
 use crate::net::Net;
 use crate::prefs::{Prefs, Store};
 use crate::viewer::{Viewers, Wants, make_window};
@@ -161,6 +162,7 @@ pub fn run(instance: Instance, background: bool, demo: bool) -> Result<(), Strin
     // The first look also tidies up after a farhand that crashed.
     _ = pc.trouble();
     let (prefs, trouble) = store.load();
+    crate::lang::choose(prefs.language);
     let config = NodeConfig {
         data_dir: folder,
         platform: if cfg!(windows) {
@@ -175,7 +177,7 @@ pub fn run(instance: Instance, background: bool, demo: bool) -> Result<(), Strin
     };
     let net = Net::start(config, demo)
         .map(Arc::new)
-        .map_err(|error| format!("Nothing can connect: {error}"));
+        .map_err(|error| tr!("Nothing can connect: {why}", why = error));
     let weak = net.as_ref().ok().map(Arc::downgrade);
     let listening = instance.listen(requests::handler(weak));
     #[cfg(windows)]
@@ -219,7 +221,10 @@ pub fn run(instance: Instance, background: bool, demo: bool) -> Result<(), Strin
         app.say(trouble, true);
     }
     if let Err(error) = listening {
-        app.say(format!("farhand's commands won't work: {error}"), true);
+        app.say(
+            tr!("farhand's commands won't work: {why}", why = error),
+            true,
+        );
     }
     if !background {
         app.show_main();

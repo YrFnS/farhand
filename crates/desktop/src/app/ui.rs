@@ -16,10 +16,12 @@ use winit::event::WindowEvent;
 use super::acts::{connect_devices, connect_rest};
 use super::browse::connect_browse;
 use super::{App, post, quit};
+use crate::lang::tr;
+use crate::prefs::Language;
 use crate::sys::autostart;
 use crate::{
-    Act, Data, Device, Entry, MainWindow, Near, Offer, Session, Transfer, Tray, files, options,
-    words,
+    Act, Data, Device, Entry, MainWindow, Near, Offer, Session, Transfer, Tray, files, lang,
+    options, words,
 };
 
 /// The rows behind the lists. They outlive the window, and change in place,
@@ -65,6 +67,7 @@ impl App {
         if self.main.is_none() {
             let made = MainWindow::new();
             self.main = self.check(made);
+            lang::tell_windows();
             self.connect_main();
             self.show_all();
         }
@@ -102,6 +105,7 @@ impl App {
         let Ok(tray) = Tray::new() else {
             return;
         };
+        lang::tell_windows();
         tray.on_open(|| post(App::show_main));
         tray.on_stop(App::stop_hosting);
         tray.on_quit(quit);
@@ -162,6 +166,16 @@ impl App {
         self.show_notice();
     }
 
+    /// `before` is the language until now.
+    pub(super) fn speak(&mut self, before: Language) {
+        if before == self.prefs.language {
+            return;
+        }
+        lang::choose(self.prefs.language);
+        self.sessions_changed();
+        self.show_all();
+    }
+
     pub(super) fn name_of(&self, id: DeviceId) -> String {
         let devices = self
             .net
@@ -170,7 +184,7 @@ impl App {
         devices
             .into_iter()
             .find(|device| device.id == id)
-            .map_or_else(|| "a device".into(), |device| device.name)
+            .map_or_else(|| tr!("a device"), |device| device.name)
     }
 
     pub(super) fn show_devices(&self) {

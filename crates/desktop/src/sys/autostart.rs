@@ -43,6 +43,7 @@ mod here {
     use std::process::Command;
 
     use super::unit;
+    use crate::lang::tr;
     use crate::sys::hyprland::Line;
 
     const NAME: &str = "farhand.service";
@@ -50,7 +51,7 @@ mod here {
     fn folder() -> Result<PathBuf, String> {
         dirs::config_dir()
             .map(|folder| folder.join("systemd/user"))
-            .ok_or_else(|| "This account has no folder for its settings.".into())
+            .ok_or_else(|| tr!("This account has no folder for its settings."))
     }
 
     /// `systemctl --user enable` makes this link and nothing else.
@@ -70,9 +71,14 @@ mod here {
     pub fn set(on: bool) -> Result<Option<String>, String> {
         let folder = folder()?;
         let program = crate::sys::program::program()
-            .map_err(|error| format!("farhand can't tell where it is: {error}"))?;
-        change(&folder, &program, on)
-            .map_err(|error| format!("{} can't be changed: {error}", folder.display()))?;
+            .map_err(|error| tr!("farhand can't tell where it is: {why}", why = error))?;
+        change(&folder, &program, on).map_err(|error| {
+            tr!(
+                "{file} can't be changed: {why}",
+                file = folder.display(),
+                why = error
+            )
+        })?;
         // Systemd reads its files again by itself at the next login. This is
         // for someone who uses systemctl before that.
         let _ = Command::new("systemctl")
@@ -85,8 +91,10 @@ mod here {
     /// it runs.
     fn no_target() -> String {
         let (file, line) = Line::Start.here();
-        format!(
-            "It is set, but this desktop doesn't tell systemd when it starts. Add this line to {file}: {line}"
+        tr!(
+            "It is set, but this desktop doesn't tell systemd when it starts. Add this line to {file}: {line}",
+            file = file,
+            line = line
         )
     }
 
@@ -121,6 +129,8 @@ mod here {
 mod here {
     use windows_registry::CURRENT_USER;
 
+    use crate::lang::tr;
+
     const RUN: &str = r"Software\Microsoft\Windows\CurrentVersion\Run";
     /// Where the Task Manager and the Settings switch such an entry off.
     pub(super) const SWITCHES: &str =
@@ -128,7 +138,7 @@ mod here {
     const NAME: &str = "farhand";
 
     fn odd(error: impl std::fmt::Display) -> String {
-        format!("Windows didn't take the change: {error}")
+        tr!("Windows didn't take the change: {why}", why = error)
     }
 
     pub fn is_on() -> bool {
@@ -154,7 +164,7 @@ mod here {
         let key = CURRENT_USER.create(RUN).map_err(odd)?;
         if on {
             let program = std::env::current_exe()
-                .map_err(|error| format!("farhand can't tell where it is: {error}"))?;
+                .map_err(|error| tr!("farhand can't tell where it is: {why}", why = error))?;
             key.set_string(name, format!("\"{}\" --background", program.display()))
                 .map_err(odd)?;
         } else if key.get_string(name).is_ok() {

@@ -1,3 +1,6 @@
+import { Theme } from "theme.slint";
+import { Line } from "widgets.slint";
+
 // What the button under the pointer does.
 export global Hint { in-out property <string> text; }
 
@@ -53,13 +56,13 @@ export component MessageCard inherits Rectangle {
     inner := VerticalLayout {
         padding: 22px;
         spacing: 10px;
-        Text { text: root.message; color: white; font-size: 17px; font-weight: 650; wrap: word-wrap; }
-        if root.hint != "" : Text { text: root.hint; color: #b9c4c8; wrap: word-wrap; }
-        HorizontalLayout {
+        Text { horizontal-alignment: Theme.start; text: root.message; color: white; font-size: 17px; font-weight: 650; wrap: word-wrap; }
+        if root.hint != "" : Text { horizontal-alignment: Theme.start; text: root.hint; color: #b9c4c8; wrap: word-wrap; }
+        Line {
             padding-top: 6px;
             spacing: 8px;
-            if root.can-retry : Choice { text: "Try now"; on: true; clicked => { root.retry(); } }
-            Choice { text: "Close"; clicked => { root.leave(); } }
+            if root.can-retry : Choice { text: @tr("Try now"); on: true; clicked => { root.retry(); } }
+            Choice { text: @tr("Close"); clicked => { root.leave(); } }
         }
     }
 }

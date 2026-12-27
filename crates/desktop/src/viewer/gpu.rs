@@ -9,6 +9,7 @@ use winit::window::Window;
 use super::gpu_start::{choose, configuration, pipelines};
 use super::paint::{Layer, Place};
 use super::planes::planes;
+use crate::lang::tr;
 
 #[repr(C)]
 #[derive(Clone, Copy, PartialEq, bytemuck::Pod, bytemuck::Zeroable)]
@@ -182,8 +183,9 @@ impl Gpu {
         let size = (frame.width, frame.height);
         let largest = self.device.limits().max_texture_dimension_2d;
         if size.0 > largest || size.1 > largest {
-            return Err(format!(
-                "The picture is larger than this graphics card can show ({largest})."
+            return Err(tr!(
+                "The picture is larger than this graphics card can show ({largest}).",
+                largest = largest
             ));
         }
         let picture = match self.picture.take() {

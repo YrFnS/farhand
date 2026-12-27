@@ -1,4 +1,5 @@
 import { Theme } from "theme.slint";
+import { Line } from "widgets.slint";
 
 // Above everything while someone controls this PC.
 export component Strip inherits Window {
@@ -8,7 +9,7 @@ export component Strip inherits Window {
     callback stop();
     out property <length> wide: min(460px, Math.ceil(row.preferred-width / 1px) * 1px);
     out property <length> high: 34px;
-    title: "farhand: this PC is controlled";
+    title: @tr("farhand: this PC is controlled");
     icon: @image-url("../assets/icon.png");
     always-on-top: true;
     no-frame: true;
@@ -19,12 +20,12 @@ export component Strip inherits Window {
         background: #a52a22;
         border-radius: root.bare ? 10px : 0px;
     }
-    row := HorizontalLayout {
-        padding-left: 13px;
-        padding-right: 5px;
+    row := Line {
+        padding-left: Theme.rtl ? 5px : 13px;
+        padding-right: Theme.rtl ? 13px : 5px;
         spacing: 10px;
         VerticalLayout { alignment: center; Rectangle { width: 9px; height: 9px; border-radius: 4.5px; background: white; } }
-        Text { text: root.text; color: white; font-size: 13px; font-weight: 600; vertical-alignment: center; overflow: elide; horizontal-stretch: 1; }
+        Text { text: root.text; color: white; font-size: 13px; font-weight: 600; vertical-alignment: center; horizontal-alignment: Theme.start; overflow: elide; horizontal-stretch: 1; }
         VerticalLayout {
             alignment: center;
             Rectangle {
@@ -33,9 +34,9 @@ export component Strip inherits Window {
                 border-radius: 6px;
                 background: touch.has-hover ? #ffe9e7 : white;
                 accessible-role: button;
-                accessible-label: "Stop";
+                accessible-label: @tr("Stop");
                 accessible-action-default => { root.stop(); }
-                Text { text: "Stop"; color: #a52a22; font-size: 13px; font-weight: 700; }
+                Text { text: @tr("Stop"); color: #a52a22; font-size: 13px; font-weight: 700; }
                 touch := TouchArea { clicked => { root.stop(); } }
             }
         }

@@ -12,6 +12,7 @@ use slint::{ComponentHandle, Model};
 use super::acts::for_device;
 use super::ui::sync;
 use super::{App, post};
+use crate::lang::tr;
 use crate::net::Look;
 use crate::{Act, Data, Entry, FilesShown, words};
 
@@ -131,7 +132,7 @@ impl App {
             .name("farhand-browse".into())
             .spawn(asking);
         if let Err(error) = started {
-            self.show_files(false, &format!("Nothing can be asked: {error}"));
+            self.show_files(false, &tr!("Nothing can be asked: {why}", why = error));
         } else {
             self.show_files(true, "");
         }

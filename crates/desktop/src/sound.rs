@@ -9,6 +9,7 @@ use cpal::{BufferSize, ErrorKind, SampleFormat, StreamConfig, SupportedBufferSiz
 use farhand_platform::{CHANNELS, SAMPLE_RATE};
 
 use crate::codec::{self, DecodeSound};
+use crate::lang::tr;
 
 const fn samples(milliseconds: usize) -> usize {
     SAMPLE_RATE as usize / 1000 * CHANNELS as usize * milliseconds
@@ -100,7 +101,7 @@ impl Player {
         let decode = codec::sound().map_err(|error| error.to_string())?;
         let device = cpal::default_host()
             .default_output_device()
-            .ok_or("This PC has no sound output.")?;
+            .ok_or_else(|| tr!("This PC has no sound output."))?;
         let config = StreamConfig {
             channels: CHANNELS.into(),
             sample_rate: SAMPLE_RATE,
@@ -111,7 +112,7 @@ impl Player {
             ring: Arc::clone(&ring),
             filling: true,
         };
-        let failed = |error: cpal::Error| format!("The sound can't be played: {error}");
+        let failed = |error: cpal::Error| tr!("The sound can't be played: {why}", why = error);
         let stream = device
             .build_output_stream(
                 config,
@@ -123,7 +124,7 @@ impl Player {
                     )]
                     match error.kind() {
                         ErrorKind::Xrun | ErrorKind::DeviceChanged | ErrorKind::RealtimeDenied => {}
-                        _ => on_trouble(format!("The sound stopped: {error}")),
+                        _ => on_trouble(tr!("The sound stopped: {why}", why = error)),
                     }
                 },
                 None,

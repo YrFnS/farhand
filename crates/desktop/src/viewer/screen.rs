@@ -16,6 +16,7 @@ use super::session::Session;
 use crate::backoff::Backoff;
 use crate::input::router::{Local, Router};
 use crate::input::view::View;
+use crate::lang::tr;
 use crate::net::Peer;
 use crate::prefs::Size;
 use crate::sys::grab::Grab;
@@ -82,8 +83,8 @@ impl Screen {
     ) -> Result<Self, String> {
         let id = window.id();
         let now = Arc::new(Mutex::new(Weak::new()));
-        let overlay =
-            Overlay::new().map_err(|error| format!("The viewer can't be opened: {error}"))?;
+        let overlay = Overlay::new()
+            .map_err(|error| tr!("The viewer can't be opened: {why}", why = error))?;
         let painter = Painter::start(
             &window,
             {
@@ -184,9 +185,13 @@ impl Screen {
             return false;
         };
         let left = at.saturating_duration_since(now).as_secs_f32().ceil();
-        self.overlay
-            .ui
-            .set_message_hint(format!("Trying again in {left:.0} s").into());
+        self.overlay.ui.set_message_hint(
+            tr!(
+                "Trying again in {n} second" | "Trying again in {n} seconds",
+                left as u64
+            )
+            .into(),
+        );
         left <= 0.0
     }
 
@@ -220,7 +225,11 @@ impl Screen {
             .map_or((0, 0), |video| (video.width, video.height));
         let mut text = words::stats(stats, decode, size);
         text.push('\n');
-        text.push_str(&self.painter.with);
+        if self.painter.is_soft() {
+            text.push_str(&tr!("Drawn by the processor"));
+        } else {
+            text.push_str(&self.painter.with);
+        }
         self.overlay.ui.set_stats_text(text.into());
     }
 
@@ -262,12 +271,12 @@ impl Screen {
                     self.lock_pointer(false);
                 }
                 let taken = self.apply_grab();
-                self.toast(match (self.wants.grab, taken) {
+                self.toast(&match (self.wants.grab, taken) {
                     (true, true) => {
-                        "System shortcuts go to the other device. Ctrl+Alt+Shift+Z takes them back."
+                        tr!("System shortcuts go to the other device. Ctrl+Alt+Shift+Z takes them back.")
                     }
-                    (true, false) => "This desktop keeps its own shortcuts.",
-                    (false, _) => "System shortcuts stay here.",
+                    (true, false) => tr!("This desktop keeps its own shortcuts."),
+                    (false, _) => tr!("System shortcuts stay here."),
                 });
             }
             Local::GameMouse => self.lock_pointer(!self.mouse.locked),

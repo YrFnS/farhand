@@ -1,6 +1,6 @@
 import { ListView, CheckBox } from "std-widgets.slint";
 import { Theme } from "theme.slint";
-import { Btn, Kind, Card, Title, Body, Hint } from "widgets.slint";
+import { Btn, Kind, Card, Title, Body, Hint, Line } from "widgets.slint";
 import { Data, Act, Entry } from "data.slint";
 
 component EntryRow inherits Rectangle {
@@ -11,7 +11,7 @@ component EntryRow inherits Rectangle {
     height: 42px;
     background: focus.has-focus || touch.has-hover ? Theme.hover : transparent;
     accessible-role: button;
-    accessible-label: root.entry.folder ? "Open " + root.entry.name : root.entry.name;
+    accessible-label: root.entry.folder ? @tr("Open {}", root.entry.name) : root.entry.name;
     accessible-action-default => { root.pressed(); }
     touch := TouchArea { clicked => { root.pressed(); } }
     focus := FocusScope {
@@ -22,13 +22,13 @@ component EntryRow inherits Rectangle {
             return reject;
         }
     }
-    HorizontalLayout {
-        padding-left: 14px;
-        padding-right: 16px;
+    Line {
+        padding-left: Theme.rtl ? 16px : 14px;
+        padding-right: Theme.rtl ? 14px : 16px;
         spacing: 12px;
         if root.pickable : VerticalLayout {
             alignment: center;
-            CheckBox { checked: root.entry.picked; accessible-label: "Get " + root.entry.name; toggled => { root.picked(self.checked); } }
+            CheckBox { checked: root.entry.picked; accessible-label: @tr("Get {}", root.entry.name); toggled => { root.picked(self.checked); } }
         }
         VerticalLayout {
             alignment: center;
@@ -45,21 +45,21 @@ export component FilesPage inherits Rectangle {
     VerticalLayout {
         padding: 24px;
         spacing: 12px;
-        HorizontalLayout {
+        Line {
             spacing: 8px;
-            Btn { icon: @image-url("icons/back.svg"); label: "Back"; kind: Kind.quiet; clicked => { root.back(); } }
-            Title { text: "Files on " + Data.files.device; horizontal-stretch: 1; overflow: elide; }
+            Btn { icon: Theme.rtl ? @image-url("icons/chevron.svg") : @image-url("icons/back.svg"); label: @tr("Back"); kind: Kind.quiet; clicked => { root.back(); } }
+            Title { text: @tr("Files on {}", Data.files.device); horizontal-stretch: 1; overflow: elide; }
             Btn {
-                text: Data.files.picked == 0 ? "Get" : "Get " + Data.files.picked;
+                text: Data.files.picked == 0 ? @tr("Get") : @tr("Get {}", Data.files.picked);
                 kind: Kind.primary;
                 enabled: Data.files.picked > 0 && !Data.files.busy;
                 clicked => { Act.get-picked(); }
             }
         }
-        HorizontalLayout {
+        Line {
             spacing: 8px;
-            Btn { icon: @image-url("icons/up.svg"); label: "The folder above"; enabled: Data.files.can-go-up && !Data.files.busy; clicked => { Act.browse-up(); } }
-            Hint { text: Data.files.path == "" ? "Pick a place to start" : Data.files.path; overflow: elide; wrap: no-wrap; vertical-alignment: center; horizontal-stretch: 1; }
+            Btn { icon: @image-url("icons/up.svg"); label: @tr("The folder above"); enabled: Data.files.can-go-up && !Data.files.busy; clicked => { Act.browse-up(); } }
+            Hint { text: Data.files.path == "" ? @tr("Pick a place to start") : Data.files.path; overflow: elide; wrap: no-wrap; vertical-alignment: center; horizontal-stretch: 1; }
         }
         if Data.files.trouble != "" : Card {
             vertical-stretch: 0;
@@ -67,7 +67,7 @@ export component FilesPage inherits Rectangle {
                 padding: 20px;
                 spacing: 12px;
                 Hint { text: Data.files.trouble; color: Theme.text; font-size: Theme.body; }
-                HorizontalLayout { alignment: start; Btn { text: "Try again"; clicked => { Act.browse-again(); } } }
+                Line { alignment: start; Btn { text: @tr("Try again"); clicked => { Act.browse-again(); } } }
             }
         }
         if Data.files.trouble != "" : Rectangle { vertical-stretch: 1; }
@@ -83,11 +83,11 @@ export component FilesPage inherits Rectangle {
                 }
             }
             if Data.files.busy || Data.entries.length == 0 : Hint {
-                text: Data.files.busy ? "Asking " + Data.files.device + "…" : "This folder is empty.";
+                text: Data.files.busy ? @tr("Asking {}…", Data.files.device) : @tr("This folder is empty.");
                 horizontal-alignment: center;
                 vertical-alignment: center;
             }
         }
-        if Data.files.cut : Hint { text: "This folder holds more than fits here. Get the whole folder to have all of it."; }
+        if Data.files.cut : Hint { text: @tr("This folder holds more than fits here. Get the whole folder to have all of it."); }
     }
 }

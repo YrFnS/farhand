@@ -3,6 +3,7 @@
 use std::thread;
 
 use super::App;
+use crate::lang::tr;
 use crate::prefs::Prefs;
 use crate::sys::admin::{self, Standing};
 
@@ -14,7 +15,9 @@ impl App {
         }
         self.net()?.may_give().map_err(|error| error.to_string())?;
         if admin::standing() == Standing::Neither {
-            return Err("Windows can't give farhand more rights in this account.".into());
+            return Err(tr!(
+                "Windows can't give farhand more rights in this account."
+            ));
         }
         Ok(())
     }
@@ -24,7 +27,7 @@ impl App {
         match (was, self.prefs.as_administrator) {
             (false, true) => self.become_administrator(false),
             (true, false) if admin::standing() == Standing::Is => self.say(
-                "farhand runs as administrator until you quit it and start it again.".into(),
+                tr!("farhand runs as administrator until you quit it and start it again."),
                 false,
             ),
             _ => {}
@@ -41,7 +44,10 @@ impl App {
         thread::spawn(move || {
             if let Err(why) = admin::become_one(background) {
                 super::say(
-                    format!("farhand goes on without an administrator's rights: {why}."),
+                    tr!(
+                        "farhand goes on without an administrator's rights: {why}.",
+                        why = why
+                    ),
                     true,
                 );
             }

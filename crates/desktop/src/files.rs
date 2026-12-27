@@ -5,6 +5,7 @@ use std::io;
 use std::path::{Path, PathBuf};
 use std::thread;
 
+use crate::lang::tr;
 use farhand_core::Files;
 use rfd::FileDialog;
 
@@ -24,7 +25,7 @@ fn ask<T: Send + 'static>(
 
 pub fn pick_files(done: impl FnOnce(Vec<PathBuf>) + Send + 'static) {
     ask(
-        |dialog| dialog.set_title("Files to send").pick_files(),
+        |dialog| dialog.set_title(tr!("Files to send")).pick_files(),
         done,
     );
 }
@@ -32,7 +33,7 @@ pub fn pick_files(done: impl FnOnce(Vec<PathBuf>) + Send + 'static) {
 /// A folder that is sent goes with all that is in it.
 pub fn pick_folders(done: impl FnOnce(Vec<PathBuf>) + Send + 'static) {
     ask(
-        |dialog| dialog.set_title("Folder to send").pick_folders(),
+        |dialog| dialog.set_title(tr!("Folder to send")).pick_folders(),
         done,
     );
 }
@@ -40,7 +41,7 @@ pub fn pick_folders(done: impl FnOnce(Vec<PathBuf>) + Send + 'static) {
 /// For a device that controls this PC. Whoever sits there works the window,
 /// so it has to be on the screen.
 pub fn pick_files_for(name: &str, done: impl FnOnce(Vec<PathBuf>) + Send + 'static) {
-    let title = format!("Files for {name}");
+    let title = tr!("Files for {name}", name = name);
     ask(
         move |dialog| {
             #[cfg(windows)]
@@ -55,7 +56,7 @@ pub fn pick_folder(start: PathBuf, done: impl FnOnce(PathBuf) + Send + 'static) 
     ask(
         move |dialog| {
             dialog
-                .set_title("Where received files go")
+                .set_title(tr!("Where received files go"))
                 .set_directory(start)
                 .pick_folder()
         },
@@ -72,7 +73,10 @@ pub fn find(paths: Vec<PathBuf>, done: impl FnOnce(Result<Files, String>) + Send
         .name("farhand-files".into())
         .spawn(look)
     {
-        crate::app::say(format!("The files can't be looked for: {error}"), true);
+        crate::app::say(
+            tr!("The files can't be looked for: {why}", why = error),
+            true,
+        );
     }
 }
 

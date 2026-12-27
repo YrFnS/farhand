@@ -1,6 +1,6 @@
 import { Palette } from "std-widgets.slint";
 import { Theme } from "theme.slint";
-import { Btn, Kind, Card, Body, Hint, Badge } from "widgets.slint";
+import { Btn, Kind, Card, Body, Hint, Badge, Line, Side } from "widgets.slint";
 import { Data, Act } from "data.slint";
 import { DevicesPage, DetailsPage } from "devices.slint";
 import { PairPage } from "pair.slint";
@@ -28,8 +28,9 @@ component Tab inherits Rectangle {
     accessible-role: tab;
     accessible-label: root.text;
     accessible-action-default => { root.clicked(); }
-    HorizontalLayout {
+    Line {
         padding-left: root.small ? 11px : 12px;
+        padding-right: self.padding-left;
         spacing: 11px;
         VerticalLayout { alignment: center; Image { source: root.icon; width: 19px; height: 19px; colorize: root.here ? Theme.text : Theme.muted; } }
         if !root.small : Body { text: root.text; color: root.here ? Theme.text : Theme.muted; font-weight: root.here ? 600 : 500; horizontal-stretch: 1; }
@@ -62,7 +63,7 @@ export component MainWindow inherits Window {
         triggered => { Data.notice = ""; }
     }
 
-    HorizontalLayout {
+    Line {
         // Its size must not decide the window's, which decides `small`.
         x: 0px;
         width: parent.width;
@@ -74,19 +75,20 @@ export component MainWindow inherits Window {
                 padding: root.small ? 9px : 12px;
                 padding-top: 18px;
                 spacing: 4px;
-                HorizontalLayout {
+                Line {
                     padding-left: root.small ? 9px : 10px;
+                    padding-right: self.padding-left;
                     padding-bottom: 14px;
                     spacing: 9px;
                     alignment: start;
                     Image { source: @image-url("../assets/icon.png"); width: 24px; height: 24px; }
                     if !root.small : Text { text: "farhand"; color: Theme.text; font-size: 16px; font-weight: 700; vertical-alignment: center; }
                 }
-                Tab { icon: @image-url("icons/devices.svg"); small: root.small; text: "Devices"; here: root.page == 0 || root.page >= 4; clicked => { root.page = 0; } }
-                Tab { icon: @image-url("icons/transfers.svg"); small: root.small; text: "Transfers"; here: root.page == 1; clicked => { root.page = 1; } }
-                Tab { icon: @image-url("icons/settings.svg"); small: root.small; text: "Settings"; here: root.page == 2; clicked => { root.page = 2; } }
+                Tab { icon: @image-url("icons/devices.svg"); small: root.small; text: @tr("Devices"); here: root.page == 0 || root.page >= 4; clicked => { root.page = 0; } }
+                Tab { icon: @image-url("icons/transfers.svg"); small: root.small; text: @tr("Transfers"); here: root.page == 1; clicked => { root.page = 1; } }
+                Tab { icon: @image-url("icons/settings.svg"); small: root.small; text: @tr("Settings"); here: root.page == 2; clicked => { root.page = 2; } }
                 Rectangle { vertical-stretch: 1; }
-                Tab { icon: @image-url("icons/info.svg"); small: root.small; text: "About"; here: root.page == 3; clicked => { root.page = 3; } }
+                Tab { icon: @image-url("icons/info.svg"); small: root.small; text: @tr("About"); here: root.page == 3; clicked => { root.page = 3; } }
             }
         }
         VerticalLayout {
@@ -94,7 +96,7 @@ export component MainWindow inherits Window {
             if Data.broken != "" : Rectangle {
                 background: Theme.danger.with-alpha(0.14);
                 vertical-stretch: 0;
-                HorizontalLayout { padding: 12px; padding-left: 24px; Hint { text: Data.broken; color: Theme.danger; } }
+                HorizontalLayout { padding: 12px; padding-left: 24px; padding-right: 24px; Hint { text: Data.broken; color: Theme.danger; } }
             }
             Rectangle {
                 vertical-stretch: 1;
@@ -116,7 +118,7 @@ export component MainWindow inherits Window {
     pair-target := Rectangle { property <string> id; width: 0px; height: 0px; }
 
     if Data.notice != "" : Rectangle {
-        x: root.side + (parent.width - root.side - self.width) / 2;
+        x: (Theme.rtl ? 0px : root.side) + (parent.width - root.side - self.width) / 2;
         y: parent.height - self.height - 18px;
         width: min(parent.width - root.side - 32px, 520px);
         height: say.min-height;
@@ -124,12 +126,13 @@ export component MainWindow inherits Window {
         border-radius: 10px;
         border-width: 1px;
         border-color: Data.notice-bad ? Theme.danger : Theme.line;
-        say := HorizontalLayout {
+        say := GridLayout {
             padding: 10px;
-            padding-left: 16px;
+            padding-left: Theme.rtl ? 10px : 16px;
+            padding-right: Theme.rtl ? 16px : 10px;
             spacing: 10px;
-            VerticalLayout { alignment: center; horizontal-stretch: 1; Hint { text: Data.notice; color: Theme.text; font-size: 13px; } }
-            VerticalLayout { alignment: center; Btn { icon: @image-url("icons/close.svg"); label: "Close"; kind: Kind.quiet; clicked => { Data.notice = ""; } } }
+            VerticalLayout { row: 0; col: Side.first; alignment: center; horizontal-stretch: 1; Hint { text: Data.notice; color: Theme.text; font-size: 13px; } }
+            VerticalLayout { row: 0; col: Side.second; alignment: center; Btn { icon: @image-url("icons/close.svg"); label: @tr("Close"); kind: Kind.quiet; clicked => { Data.notice = ""; } } }
         }
     }
 
@@ -143,9 +146,9 @@ export component MainWindow inherits Window {
                 padding: 20px;
                 spacing: 10px;
                 Body { text: Data.dropped; font-weight: 600; wrap: word-wrap; }
-                if Data.devices.length == 0 : Hint { text: "Pair a device first."; }
+                if Data.devices.length == 0 : Hint { text: @tr("Pair a device first."); }
                 for device in Data.devices : Btn { text: device.name; clicked => { Act.send-dropped(device.id); } }
-                Btn { text: "Don't send"; kind: Kind.quiet; clicked => { Act.drop-over(); } }
+                Btn { text: @tr("Don't send"); kind: Kind.quiet; clicked => { Act.drop-over(); } }
             }
         }
     }

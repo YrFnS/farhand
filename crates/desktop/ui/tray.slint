@@ -6,12 +6,12 @@ export component Tray inherits SystemTrayIcon {
     callback quit();
     icon: root.controlled-by != "" ? @image-url("../assets/tray-on.png") : @image-url("../assets/tray.png");
     title: "farhand";
-    tooltip: root.controlled-by != "" ? root.controlled-by : "farhand is running";
+    tooltip: root.controlled-by != "" ? root.controlled-by : @tr("farhand is running");
     clicked => { root.open(); }
     Menu {
-        MenuItem { title: "Open farhand"; activated => { root.open(); } }
-        if root.controlled-by != "" : MenuItem { title: root.controlled-by + ": stop"; activated => { root.stop(); } }
+        MenuItem { title: @tr("Open farhand"); activated => { root.open(); } }
+        if root.controlled-by != "" : MenuItem { title: @tr("{}: stop", root.controlled-by); activated => { root.stop(); } }
         MenuSeparator { }
-        MenuItem { title: "Quit"; activated => { root.quit(); } }
+        MenuItem { title: @tr("Quit"); activated => { root.quit(); } }
     }
 }

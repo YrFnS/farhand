@@ -1,6 +1,7 @@
 //! The parts of a decoded picture, checked once so that nothing after it can
 //! read past an end.
 
+use crate::lang::tr;
 use farhand_platform::{Frame, PixelFormat, Pixels};
 
 #[derive(Debug, Clone, Copy)]
@@ -13,7 +14,9 @@ pub struct PlaneBytes<'a> {
 /// Brightness, then colour: one plane of pairs, or two.
 pub fn planes(frame: &Frame) -> Result<(PixelFormat, Vec<PlaneBytes<'_>>), String> {
     let Pixels::Cpu(pixels) = &frame.pixels else {
-        return Err("The decoder keeps its pictures where this window can't read them.".into());
+        return Err(tr!(
+            "The decoder keeps its pictures where this window can't read them."
+        ));
     };
     let (w, h) = (frame.width as usize, frame.height as usize);
     let half = (w.div_ceil(2), h.div_ceil(2));
@@ -21,7 +24,9 @@ pub fn planes(frame: &Frame) -> Result<(PixelFormat, Vec<PlaneBytes<'_>>), Strin
         PixelFormat::Nv12 => &[(w, h), (half.0 * 2, half.1)],
         PixelFormat::I420 => &[(w, h), half, half],
         PixelFormat::Bgrx | PixelFormat::Rgbx => {
-            return Err("The decoder made a kind of picture this window can't show.".into());
+            return Err(tr!(
+                "The decoder made a kind of picture this window can't show."
+            ));
         }
     };
     let bytes = (*pixels.bytes).as_ref();
@@ -45,5 +50,5 @@ pub fn planes(frame: &Frame) -> Result<(PixelFormat, Vec<PlaneBytes<'_>>), Strin
         .collect();
     planes
         .map(|planes| (pixels.format, planes))
-        .ok_or_else(|| "The decoder made a damaged picture.".into())
+        .ok_or_else(|| tr!("The decoder made a damaged picture."))
 }

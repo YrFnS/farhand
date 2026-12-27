@@ -5,6 +5,10 @@ export global Theme {
     public function choose(choice: int) {
         Palette.color-scheme = choice == 1 ? ColorScheme.light : choice == 2 ? ColorScheme.dark : ColorScheme.unknown;
     }
+    // For a language that is read from right to left. Its translation says so,
+    // and `Line` then goes the other way.
+    out property <bool> rtl: @tr("left-to-right") == "right-to-left";
+    out property <TextHorizontalAlignment> start: rtl ? TextHorizontalAlignment.right : TextHorizontalAlignment.left;
     out property <bool> dark: Palette.foreground == #FFFFFF;
     out property <color> page: dark ? #15181a : #f4f6f7;
     out property <color> side: dark ? #1a1e20 : #eaeef0;

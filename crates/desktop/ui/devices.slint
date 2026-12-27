@@ -1,6 +1,6 @@
-import { ScrollView, LineEdit } from "std-widgets.slint";
+import { LineEdit } from "std-widgets.slint";
 import { Theme } from "theme.slint";
-import { Btn, Kind, Card, Title, Section, Body, Hint, Row, Toggle, Badge } from "widgets.slint";
+import { Btn, Kind, Card, Title, Section, Body, Hint, Row, Toggle, Badge, Line, Page } from "widgets.slint";
 import { Data, Act, Device } from "data.slint";
 
 component Picture inherits Rectangle {
@@ -17,7 +17,7 @@ component Picture inherits Rectangle {
     }
 }
 
-component Who inherits HorizontalLayout {
+component Who inherits Line {
     in property <Device> device;
     spacing: 14px;
     VerticalLayout { alignment: center; Picture { platform: root.device.platform; } }
@@ -26,7 +26,7 @@ component Who inherits HorizontalLayout {
         spacing: 3px;
         horizontal-stretch: 1;
         Body { text: root.device.name; font-weight: 600; overflow: elide; vertical-alignment: top; }
-        HorizontalLayout {
+        Line {
             spacing: 6px;
             VerticalLayout {
                 alignment: center;
@@ -37,21 +37,21 @@ component Who inherits HorizontalLayout {
     }
 }
 
-component Acts inherits HorizontalLayout {
+component Acts inherits Line {
     in property <Device> device;
     spacing: 8px;
-    if root.device.can-wake : Btn { text: "Wake"; clicked => { Act.wake(root.device.id); } }
-    Btn { text: "Connect"; kind: Kind.primary; clicked => { Act.connect(root.device.id); } }
-    Btn { icon: @image-url("icons/send.svg"); label: "Send files to " + root.device.name; clicked => { Act.send-files(root.device.id); } }
-    Btn { icon: @image-url("icons/folder.svg"); label: "Send a folder to " + root.device.name; clicked => { Act.send-folder(root.device.id); } }
-    Btn { icon: @image-url("icons/receive.svg"); label: "Get files from " + root.device.name; clicked => { Act.browse(root.device.id); } }
+    if root.device.can-wake : Btn { text: @tr("Wake"); clicked => { Act.wake(root.device.id); } }
+    Btn { text: @tr("Connect"); kind: Kind.primary; clicked => { Act.connect(root.device.id); } }
+    Btn { icon: @image-url("icons/send.svg"); label: @tr("Send files to {}", root.device.name); clicked => { Act.send-files(root.device.id); } }
+    Btn { icon: @image-url("icons/folder.svg"); label: @tr("Send a folder to {}", root.device.name); clicked => { Act.send-folder(root.device.id); } }
+    Btn { icon: @image-url("icons/receive.svg"); label: @tr("Get files from {}", root.device.name); clicked => { Act.browse(root.device.id); } }
 }
 
 component More inherits VerticalLayout {
     in property <Device> device;
     callback details();
     alignment: center;
-    Btn { icon: @image-url("icons/chevron.svg"); label: "Rights and name of " + root.device.name; kind: Kind.quiet; clicked => { root.details(); } }
+    Btn { icon: Theme.rtl ? @image-url("icons/back.svg") : @image-url("icons/chevron.svg"); label: @tr("Rights and name of {}", root.device.name); kind: Kind.quiet; clicked => { root.details(); } }
 }
 
 component DeviceCard inherits Card {
@@ -60,7 +60,7 @@ component DeviceCard inherits Card {
     in property <bool> narrow;
     callback details();
     height: root.narrow ? 120px : 74px;
-    if !root.narrow : HorizontalLayout {
+    if !root.narrow : Line {
         padding: 14px;
         spacing: 8px;
         Who { device: root.device; horizontal-stretch: 1; }
@@ -70,12 +70,12 @@ component DeviceCard inherits Card {
     if root.narrow : VerticalLayout {
         padding: 14px;
         spacing: 12px;
-        HorizontalLayout {
+        Line {
             spacing: 8px;
             Who { device: root.device; horizontal-stretch: 1; }
             More { device: root.device; details => { root.details(); } }
         }
-        HorizontalLayout { alignment: start; Acts { device: root.device; } }
+        Line { alignment: start; Acts { device: root.device; } }
     }
 }
 
@@ -83,18 +83,18 @@ export component DevicesPage inherits Rectangle {
     callback pair();
     callback details(int);
     callback pair-near(string);
-    ScrollView {
+    Page {
         VerticalLayout {
             padding: 24px;
             spacing: 12px;
             alignment: start;
-            HorizontalLayout {
-                Title { text: "Devices"; horizontal-stretch: 1; }
-                Btn { text: "Pair a device"; icon: @image-url("icons/plus.svg"); clicked => { root.pair(); } }
+            Line {
+                Title { text: @tr("Devices"); horizontal-stretch: 1; }
+                Btn { text: @tr("Pair a device"); icon: @image-url("icons/plus.svg"); clicked => { root.pair(); } }
             }
-            if Data.sessions.length > 0 : Section { text: "Connected now"; }
+            if Data.sessions.length > 0 : Section { text: @tr("Connected now"); }
             for session in Data.sessions : Card {
-                HorizontalLayout {
+                Line {
                     padding: 14px;
                     spacing: 14px;
                     VerticalLayout {
@@ -102,12 +102,12 @@ export component DevicesPage inherits Rectangle {
                         spacing: 3px;
                         horizontal-stretch: 1;
                         Body { text: session.name; font-weight: 600; overflow: elide; }
-                        Hint { text: session.detail; }
+                        Hint { text: session.detail; wrap: no-wrap; overflow: elide; }
                     }
-                    Btn { text: session.hosting ? "Stop" : "Disconnect"; kind: session.hosting ? Kind.danger : Kind.plain; clicked => { Act.end-session(session.id); } }
+                    Btn { text: session.hosting ? @tr("Stop") : @tr("Disconnect"); kind: session.hosting ? Kind.danger : Kind.plain; clicked => { Act.end-session(session.id); } }
                 }
             }
-            if Data.sessions.length > 0 && Data.devices.length > 0 : Section { text: "Paired"; }
+            if Data.sessions.length > 0 && Data.devices.length > 0 : Section { text: @tr("Paired"); }
             for device[i] in Data.devices : DeviceCard {
                 device: device;
                 narrow: root.width < 560px;
@@ -118,22 +118,23 @@ export component DevicesPage inherits Rectangle {
                     padding: 28px;
                     spacing: 10px;
                     alignment: center;
-                    Body { text: "No device is paired yet"; font-weight: 600; horizontal-alignment: center; }
-                    Hint { text: "Open farhand on your phone or other PC, then pair it with this one. After that either can control the other."; horizontal-alignment: center; }
-                    HorizontalLayout {
+                    Body { text: @tr("No device is paired yet"); font-weight: 600; horizontal-alignment: center; }
+                    Hint { text: @tr("Open farhand on your phone or other PC, then pair it with this one. After that either can control the other."); horizontal-alignment: center; }
+                    Line {
                         alignment: center;
-                        Btn { text: "Pair a device"; kind: Kind.primary; clicked => { root.pair(); } }
+                        Btn { text: @tr("Pair a device"); kind: Kind.primary; clicked => { root.pair(); } }
                     }
                 }
             }
-            if Data.nearby.length > 0 : Section { text: "Nearby, not paired"; }
+            if Data.nearby.length > 0 : Section { text: @tr("Nearby, not paired"); }
             for near in Data.nearby : Card {
-                HorizontalLayout {
+                Line {
                     padding: 12px;
-                    padding-left: 16px;
+                    padding-left: Theme.rtl ? 12px : 16px;
+                    padding-right: Theme.rtl ? 16px : 12px;
                     spacing: 14px;
                     Body { text: near.name; horizontal-stretch: 1; overflow: elide; }
-                    Btn { text: "Pair"; clicked => { root.pair-near(near.id); } }
+                    Btn { text: @tr("Pair"); clicked => { root.pair-near(near.id); } }
                 }
             }
         }
@@ -144,55 +145,55 @@ export component DetailsPage inherits Rectangle {
     in property <Device> device;
     callback back();
     private property <bool> sure;
-    ScrollView {
+    Page {
         VerticalLayout {
             padding: 24px;
             spacing: 12px;
             alignment: start;
-            HorizontalLayout {
+            Line {
                 spacing: 8px;
-                Btn { icon: @image-url("icons/back.svg"); label: "Back"; kind: Kind.quiet; clicked => { root.back(); } }
+                Btn { icon: Theme.rtl ? @image-url("icons/chevron.svg") : @image-url("icons/back.svg"); label: @tr("Back"); kind: Kind.quiet; clicked => { root.back(); } }
                 Title { text: root.device.name; horizontal-stretch: 1; overflow: elide; }
-                if root.device.can-wake : Btn { text: "Wake"; clicked => { Act.wake(root.device.id); } }
-                Btn { text: "Connect"; kind: Kind.primary; clicked => { Act.connect(root.device.id); } }
+                if root.device.can-wake : Btn { text: @tr("Wake"); clicked => { Act.wake(root.device.id); } }
+                Btn { text: @tr("Connect"); kind: Kind.primary; clicked => { Act.connect(root.device.id); } }
             }
             Hint { text: root.device.status; }
-            Section { text: "What it may do on this PC"; }
+            Section { text: @tr("What it may do on this PC"); }
             Card {
                 VerticalLayout {
-                    Row { name: "See the screen"; hint: "It can watch everything on this PC's screens and hear its sound.";
-                        Toggle { label: "See the screen"; checked: root.device.view; toggled(on) => { Act.set-right(root.device.id, 0, on); } } }
-                    Row { name: "Control mouse and keyboard"; hint: "It can click, type and open anything, as if it sat here.";
-                        Toggle { label: "Control"; checked: root.device.control; toggled(on) => { Act.set-right(root.device.id, 1, on); } } }
-                    Row { name: "Share the clipboard"; hint: "What you copy on one side can be pasted on the other while connected. Copied files need the right below as well.";
-                        Toggle { label: "Clipboard"; checked: root.device.clipboard; toggled(on) => { Act.set-right(root.device.id, 2, on); } } }
-                    Row { name: "Send files here"; hint: "They land in your download folder and never replace a file.";
-                        Toggle { label: "Files"; checked: root.device.files; toggled(on) => { Act.set-right(root.device.id, 3, on); } } }
-                    Row { name: "Connect without asking"; hint: "It gets in while nobody is here to say yes. When off, this PC asks each time.";
-                        Toggle { label: "Unattended"; checked: root.device.unattended; toggled(on) => { Act.set-right(root.device.id, 4, on); } } }
-                    Row { name: "Look through all files here"; hint: "It can open every folder that you can, and copy any file to itself. It can't change or delete anything."; last: true;
-                        Toggle { label: "All files"; checked: root.device.browse; toggled(on) => { Act.set-right(root.device.id, 5, on); } } }
+                    Row { name: @tr("See the screen"); hint: @tr("It can watch everything on this PC's screens and hear its sound.");
+                        Toggle { label: @tr("See the screen"); checked: root.device.view; toggled(on) => { Act.set-right(root.device.id, 0, on); } } }
+                    Row { name: @tr("Control mouse and keyboard"); hint: @tr("It can click, type and open anything, as if it sat here.");
+                        Toggle { label: @tr("Control"); checked: root.device.control; toggled(on) => { Act.set-right(root.device.id, 1, on); } } }
+                    Row { name: @tr("Share the clipboard"); hint: @tr("What you copy on one side can be pasted on the other while connected. Copied files need the right below as well.");
+                        Toggle { label: @tr("Clipboard"); checked: root.device.clipboard; toggled(on) => { Act.set-right(root.device.id, 2, on); } } }
+                    Row { name: @tr("Send files here"); hint: @tr("They land in your download folder and never replace a file.");
+                        Toggle { label: @tr("Files"); checked: root.device.files; toggled(on) => { Act.set-right(root.device.id, 3, on); } } }
+                    Row { name: @tr("Connect without asking"); hint: @tr("It gets in while nobody is here to say yes. When off, this PC asks each time.");
+                        Toggle { label: @tr("Unattended"); checked: root.device.unattended; toggled(on) => { Act.set-right(root.device.id, 4, on); } } }
+                    Row { name: @tr("Look through all files here"); hint: @tr("It can open every folder that you can, and copy any file to itself. It can't change or delete anything."); last: true;
+                        Toggle { label: @tr("All files"); checked: root.device.browse; toggled(on) => { Act.set-right(root.device.id, 5, on); } } }
                 }
             }
-            Section { text: "Name"; }
+            Section { text: @tr("Name"); }
             Card {
-                HorizontalLayout {
+                Line {
                     padding: 14px;
                     spacing: 10px;
-                    name := LineEdit { text: root.device.name; horizontal-stretch: 1; accepted(text) => { Act.rename(root.device.id, text); } }
-                    Btn { text: "Rename"; enabled: name.text != "" && name.text != root.device.name; clicked => { Act.rename(root.device.id, name.text); } }
+                    name := LineEdit { horizontal-alignment: Theme.start; text: root.device.name; horizontal-stretch: 1; accepted(text) => { Act.rename(root.device.id, text); } }
+                    Btn { text: @tr("Rename"); enabled: name.text != "" && name.text != root.device.name; clicked => { Act.rename(root.device.id, name.text); } }
                 }
             }
-            Section { text: "Forget"; }
+            Section { text: @tr("Forget"); }
             Card {
                 Row {
-                    name: root.sure ? "Forget " + root.device.name + "?" : "Forget this device";
-                    hint: "Ends its sessions. It can't connect again until you pair it again.";
+                    name: root.sure ? @tr("Forget {}?", root.device.name) : @tr("Forget this device");
+                    hint: @tr("Ends its sessions. It can't connect again until you pair it again.");
                     last: true;
-                    HorizontalLayout {
+                    Line {
                         spacing: 8px;
-                        if root.sure : Btn { text: "Keep"; clicked => { root.sure = false; } }
-                        Btn { text: "Forget"; kind: root.sure ? Kind.danger : Kind.plain; clicked => {
+                        if root.sure : Btn { text: @tr("Keep"); clicked => { root.sure = false; } }
+                        Btn { text: @tr("Forget"); kind: root.sure ? Kind.danger : Kind.plain; clicked => {
                             if (root.sure) { root.sure = false; Act.forget(root.device.id); root.back(); } else { root.sure = true; }
                         } }
                     }

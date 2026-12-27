@@ -18,6 +18,7 @@ mod control;
 mod files;
 mod icon;
 mod input;
+mod lang;
 mod net;
 mod options;
 mod prefs;

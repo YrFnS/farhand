@@ -12,6 +12,7 @@ use slint::ComponentHandle;
 use winit::window::WindowId;
 
 use super::{App, post, quit};
+use crate::lang::tr;
 use crate::sys::autostart;
 use crate::viewer::Wants;
 use crate::{Act, Data, files, options, shell, words};
@@ -21,11 +22,10 @@ impl App {
         self.dropped.push(path);
         let n = self.dropped.len();
         if let Some(main) = &self.main {
-            let text = if n == 1 {
-                "Send this file to which device?".into()
-            } else {
-                format!("Send these {n} files to which device?")
-            };
+            let text = tr!(
+                "Send this file to which device?" | "Send these {n} files to which device?",
+                n as u64
+            );
             main.global::<Data>().set_dropped(text.into());
         }
     }
@@ -75,7 +75,9 @@ impl App {
             if may {
                 screen.get_files();
             } else {
-                screen.toast("Let that device send files here first, under its rights.");
+                screen.toast(&tr!(
+                    "Let that device send files here first, under its rights."
+                ));
             }
         });
     }
@@ -99,7 +101,9 @@ impl App {
         prefs.remember(wants, &settings);
         if prefs != self.prefs {
             let saved = self.store.save(&prefs);
-            self.check(saved.map_err(|error| format!("The settings can't be saved: {error}")));
+            self.check(
+                saved.map_err(|error| tr!("The settings can't be saved: {why}", why = error)),
+            );
             self.prefs = prefs;
         }
         self.show_settings();
@@ -138,8 +142,10 @@ impl App {
             return;
         };
         let page = main.global::<Data>().get_options();
+        let language = self.prefs.language;
         let result = self.apply_page(&page);
         self.check(result);
+        self.speak(language);
         self.settings_changed();
         // What was refused jumps back to what is true.
         self.show_settings();
@@ -155,7 +161,7 @@ impl App {
         if prefs != self.prefs {
             self.store
                 .save(&prefs)
-                .map_err(|error| format!("The settings can't be saved: {error}"))?;
+                .map_err(|error| tr!("The settings can't be saved: {why}", why = error))?;
             self.prefs = prefs;
         }
         #[cfg(windows)]
@@ -173,7 +179,7 @@ impl App {
                 .map_err(|error| error.to_string())?;
             if restart {
                 self.say(
-                    "Part of this starts to work when farhand is started again.".into(),
+                    tr!("Part of this starts to work when farhand is started again."),
                     false,
                 );
             }
@@ -308,7 +314,7 @@ pub(super) fn connect_rest(act: &Act<'_>) {
             if let Some((offer, _)) = &app.offer {
                 shell::copy(&offer.link);
                 app.say(
-                    "The link is copied. It works until the code runs out.".into(),
+                    tr!("The link is copied. It works until the code runs out."),
                     false,
                 );
             }
@@ -317,7 +323,7 @@ pub(super) fn connect_rest(act: &Act<'_>) {
     act.on_copy(|text| {
         post(move |app| {
             shell::copy(&text);
-            app.say("The line is copied.".into(), false);
+            app.say(tr!("The line is copied."), false);
         });
     });
     act.on_pair_link(|link| {
@@ -343,7 +349,7 @@ pub(super) fn connect_rest(act: &Act<'_>) {
     act.on_show_folder(|path| {
         post(move |app| {
             let shown = files::show(Path::new(path.as_str()))
-                .map_err(|error| format!("The folder can't be opened: {error}"));
+                .map_err(|error| tr!("The folder can't be opened: {why}", why = error));
             app.check(shown);
         });
     });
@@ -355,7 +361,7 @@ pub(super) fn connect_rest(act: &Act<'_>) {
             } else {
                 files::show(path)
             };
-            app.check(opened.map_err(|error| format!("The file can't be opened: {error}")));
+            app.check(opened.map_err(|error| tr!("The file can't be opened: {why}", why = error)));
         });
     });
     act.on_end_session(|id| {

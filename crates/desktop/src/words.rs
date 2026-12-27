@@ -2,6 +2,7 @@
 
 use std::time::{SystemTime, UNIX_EPOCH};
 
+use crate::lang::tr;
 use farhand_core::{
     Direction, PairedDevice, Role, SessionStatus, Stats, TransferState, TransferStatus,
 };
@@ -15,11 +16,11 @@ pub fn platform(platform: Platform) -> &'static str {
     }
 }
 
-fn platform_name(platform: Platform) -> &'static str {
+fn platform_name(platform: Platform) -> String {
     match platform {
-        Platform::Windows => "Windows PC",
-        Platform::Linux => "Linux PC",
-        Platform::Android => "Android",
+        Platform::Windows => tr!("Windows PC"),
+        Platform::Linux => tr!("Linux PC"),
+        Platform::Android => tr!("Android"),
     }
 }
 
@@ -33,57 +34,71 @@ pub fn now() -> u64 {
 /// Coarse on purpose: "3 hours ago" says enough.
 pub fn ago(now: u64, then: u64) -> String {
     let seconds = now.saturating_sub(then);
-    let some = |n: u64, what: &str| {
-        if n == 1 {
-            format!("{n} {what} ago")
-        } else {
-            format!("{n} {what}s ago")
-        }
-    };
     match seconds {
-        0..60 => String::from("just now"),
-        60..3600 => some(seconds / 60, "minute"),
-        3600..86_400 => some(seconds / 3600, "hour"),
-        _ => some(seconds / 86_400, "day"),
+        0..60 => tr!("just now"),
+        60..3600 => tr!("{n} minute ago" | "{n} minutes ago", seconds / 60),
+        3600..86_400 => tr!("{n} hour ago" | "{n} hours ago", seconds / 3600),
+        _ => tr!("{n} day ago" | "{n} days ago", seconds / 86_400),
     }
+}
+
+/// As coarse, and nothing for less than a minute.
+fn lasting(seconds: u64) -> Option<String> {
+    Some(match seconds {
+        0..60 => return None,
+        60..3600 => tr!("{n} minute" | "{n} minutes", seconds / 60),
+        3600..86_400 => tr!("{n} hour" | "{n} hours", seconds / 3600),
+        _ => tr!("{n} day" | "{n} days", seconds / 86_400),
+    })
 }
 
 pub fn device_status(device: &PairedDevice, nearby: bool, now: u64) -> String {
     let kind = platform_name(device.platform);
     match (nearby, device.last_seen) {
-        (true, _) => format!("{kind}, nearby"),
-        (false, Some(then)) => format!("{kind}, last connected {}", ago(now, then)),
-        (false, None) => format!("{kind}, not seen yet"),
+        (true, _) => tr!("{kind}, nearby", kind = kind),
+        (false, Some(then)) => {
+            tr!(
+                "{kind}, last connected {when}",
+                kind = kind,
+                when = ago(now, then)
+            )
+        }
+        (false, None) => tr!("{kind}, not seen yet", kind = kind),
     }
 }
 
 /// Nobody answers a wake-up packet, so this promises nothing.
 pub fn waking(name: &str) -> String {
-    format!("{name} was asked to wake up. Give it up to a minute, then connect.")
+    tr!(
+        "{name} was asked to wake up. Give it up to a minute, then connect.",
+        name = name
+    )
 }
 
 pub fn sending(name: &str) -> String {
-    format!("Sending to {name}")
+    tr!("Sending to {name}", name = name)
 }
 
 pub fn session(status: &SessionStatus, now: u64) -> String {
     let what = match status.role {
-        Role::Host => "Controls this PC",
-        Role::Viewer => "Shown in a window here",
+        Role::Host => tr!("Controls this PC"),
+        Role::Viewer => tr!("Shown in a window here"),
     };
-    let since = ago(now, status.since).replace(" ago", "");
-    if since == "just now" {
-        String::from(what)
-    } else {
-        format!("{what}, for {since}")
+    match lasting(now.saturating_sub(status.since)) {
+        Some(time) => tr!("{what}, for {time}", what = what, time = time),
+        None => what,
     }
 }
 
 pub fn controlled_by(names: &[String]) -> String {
     match names {
         [] => String::new(),
-        [one] => format!("{one} controls this PC"),
-        [one, rest @ ..] => format!("{one} and {} more control this PC", rest.len()),
+        [one] => tr!("{name} controls this PC", name = one),
+        [one, rest @ ..] => tr!(
+            "{name} and {n} more controls this PC" | "{name} and {n} more control this PC",
+            rest.len() as u64,
+            name = one
+        ),
     }
 }
 
@@ -105,28 +120,33 @@ pub fn bytes(n: u64) -> String {
 }
 
 pub fn transfer(status: &TransferStatus, device: &str) -> String {
-    let (going, went) = match status.direction {
-        Direction::Sending => ("to", "Sent to"),
-        Direction::Receiving => ("from", "Received from"),
-    };
-    match &status.state {
-        TransferState::Running => format!(
-            "{} of {} {going} {device}",
-            bytes(status.done),
-            bytes(status.size)
+    let (done, size) = (bytes(status.done), bytes(status.size));
+    match (&status.state, status.direction) {
+        (TransferState::Running, Direction::Sending) => tr!(
+            "{done} of {size} to {name}",
+            done = done,
+            size = size,
+            name = device
         ),
-        TransferState::Done(_) => format!("{went} {device}, {}", bytes(status.size)),
-        TransferState::Failed(why) => why.clone(),
+        (TransferState::Running, Direction::Receiving) => tr!(
+            "{done} of {size} from {name}",
+            done = done,
+            size = size,
+            name = device
+        ),
+        (TransferState::Done(_), Direction::Sending) => {
+            tr!("Sent to {name}, {size}", name = device, size = size)
+        }
+        (TransferState::Done(_), Direction::Receiving) => {
+            tr!("Received from {name}, {size}", name = device, size = size)
+        }
+        (TransferState::Failed(why), _) => why.clone(),
     }
 }
 
 /// What came of some files of one device, for a notification that has its
 /// name above.
 pub fn files_ended(files: &[TransferStatus]) -> String {
-    let count = |files: &[&TransferStatus]| match files {
-        [one] => one.name.clone(),
-        files => format!("{} files", files.len()),
-    };
     let (mut arrived, mut failed) = (Vec::new(), Vec::new());
     for file in files {
         match &file.state {
@@ -136,11 +156,24 @@ pub fn files_ended(files: &[TransferStatus]) -> String {
     }
     let mut lines = Vec::new();
     if !arrived.is_empty() {
-        lines.push(format!("{} arrived", count(&arrived)));
+        lines.push(match arrived.as_slice() {
+            [one] => tr!("{name} arrived", name = one.name),
+            files => tr!("{n} file arrived" | "{n} files arrived", files.len() as u64),
+        });
     }
     if let Some((_, why)) = failed.first() {
-        let files: Vec<_> = failed.iter().map(|(file, _)| *file).collect();
-        lines.push(format!("{} didn't get through: {why}", count(&files)));
+        lines.push(match failed.as_slice() {
+            [(one, _)] => tr!(
+                "{name} didn't get through: {why}",
+                name = one.name,
+                why = why
+            ),
+            files => tr!(
+                "{n} file didn't get through: {why}" | "{n} files didn't get through: {why}",
+                files.len() as u64,
+                why = why
+            ),
+        });
     }
     lines.join("\n")
 }
@@ -160,61 +193,79 @@ pub fn plain_code(typed: &str) -> String {
 }
 
 pub fn left(seconds: u64) -> String {
-    format!("Works for {}:{:02} more", seconds / 60, seconds % 60)
+    tr!(
+        "Works for {time} more",
+        time = format!("{}:{:02}", seconds / 60, seconds % 60)
+    )
 }
 
 /// The headline, what to do about it, and whether trying again by itself
 /// makes sense.
-pub fn ended(reason: EndReason, name: &str) -> (String, &'static str, bool) {
+pub fn ended(reason: EndReason, name: &str) -> (String, String, bool) {
     match reason {
-        EndReason::Closed => (format!("{name} ended the session"), "", false),
+        EndReason::Closed => (
+            tr!("{name} ended the session", name = name),
+            String::new(),
+            false,
+        ),
         EndReason::Stopped => (
-            format!("Someone at {name} stopped the session"),
-            "Ask them before you connect again.",
+            tr!("Someone at {name} stopped the session", name = name),
+            tr!("Ask them before you connect again."),
             false,
         ),
         EndReason::NotAllowed => (
-            format!("{name} didn't let this PC in"),
-            "Someone there has to say yes. You can turn on \"Connect without asking\" for this PC there.",
+            tr!("{name} didn't let this PC in", name = name),
+            tr!(
+                "Someone there has to say yes. You can turn on \"Connect without asking\" for this PC there."
+            ),
             false,
         ),
         EndReason::Unpaired => (
-            format!("{name} has forgotten this PC"),
-            "Pair the two again.",
+            tr!("{name} has forgotten this PC", name = name),
+            tr!("Pair the two again."),
             false,
         ),
         EndReason::Version => (
-            format!("{name} runs another version of farhand"),
-            "Update farhand on both devices.",
+            tr!("{name} runs another version of farhand", name = name),
+            tr!("Update farhand on both devices."),
             false,
         ),
         EndReason::Failed => (
-            format!("The connection to {name} broke"),
-            "Check that it is on and on the network.",
+            tr!("The connection to {name} broke", name = name),
+            tr!("Check that it is on and on the network."),
             true,
         ),
     }
 }
 
 pub fn stats(stats: &Stats, decode_us: u32, size: (u32, u32)) -> String {
-    let ms = |us: u32| f64::from(us) / 1000.0;
-    format!(
-        "{} x {}, {:.0} a second\n{:.1} Mbit/s{}\nDelay {:.0} ms, at worst {:.0} ms\nRound trip {:.1} ms\nEncode {:.1} ms, decode {:.1} ms",
-        size.0,
-        size.1,
-        stats.fps,
-        f64::from(stats.kbps) / 1000.0,
+    let whole = |us: u32| format!("{:.0} ms", f64::from(us) / 1000.0);
+    let ms = |us: u32| format!("{:.1} ms", f64::from(us) / 1000.0);
+    let rate = format!("{:.1} Mbit/s", f64::from(stats.kbps) / 1000.0);
+    [
+        tr!(
+            "{size}, {fps} a second",
+            size = format!("{} x {}", size.0, size.1),
+            fps = format!("{:.0}", stats.fps)
+        ),
         if stats.relayed {
-            ", through a relay"
+            tr!("{rate}, through a relay", rate = rate)
         } else {
-            ""
+            rate
         },
-        ms(stats.glass_us),
-        ms(stats.glass_worst_us),
-        ms(stats.round_trip_us),
-        ms(stats.encode_us),
-        ms(decode_us),
-    )
+        tr!(
+            "Delay {time}, at worst {worst}",
+            time = whole(stats.glass_us),
+            worst = whole(stats.glass_worst_us)
+        ),
+        tr!("Round trip {time}", time = ms(stats.round_trip_us)),
+        tr!(
+            "Encode {there}, decode {here}",
+            there = ms(stats.encode_us),
+            here = ms(decode_us)
+        ),
+    ]
+    .join("\n")
 }
 
 /// Enough of an id to tell two devices apart by eye.
@@ -229,7 +280,7 @@ pub fn id(id: DeviceId) -> String {
 /// Why nobody can look at this PC, for the person who sits at it.
 pub fn uncontrollable(error: &farhand_platform::Error) -> String {
     let error = sentence(&error.to_string());
-    format!("Other devices can't control this PC. {error}")
+    tr!("Other devices can't control this PC. {why}", why = error)
 }
 
 /// What a system says about itself often starts small, because it can follow

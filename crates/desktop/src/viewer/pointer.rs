@@ -8,6 +8,7 @@ use super::cursor::drawn;
 use super::screen::Screen;
 use super::twins::Twins;
 use crate::app;
+use crate::lang::tr;
 
 /// What the host said about it.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -179,12 +180,12 @@ impl Screen {
                     .set_cursor_grab(CursorGrabMode::Confined)
                     .is_err()
             {
-                self.toast("This desktop doesn't let farhand keep the pointer.");
+                self.toast(&tr!("This desktop doesn't let farhand keep the pointer."));
                 return;
             }
             let x11 = cfg!(target_os = "linux") && !locked;
             self.mouse.twins = x11.then(Twins::default);
-            self.toast("Game mouse is on. Ctrl+Alt+Shift+M turns it off.");
+            self.toast(&tr!("Game mouse is on. Ctrl+Alt+Shift+M turns it off."));
         } else {
             // Letting go can't fail in a way that anyone could act on.
             let _ = self.window.set_cursor_grab(CursorGrabMode::None);

@@ -5,6 +5,7 @@ use std::time::Instant;
 use farhand_core::{Event, Role, TransferState};
 
 use super::{App, post};
+use crate::lang::tr;
 
 /// More finished transfers than this and the oldest leave the list.
 const MOST_TRANSFERS: usize = 200;
@@ -27,7 +28,7 @@ impl App {
                 self.show_offer(Instant::now());
                 self.pairing_busy(false);
                 self.show_devices();
-                self.say(format!("{} is paired", device.name), false);
+                self.say(tr!("{name} is paired", name = device.name), false);
                 // On to where it can be connected to.
                 if let Some(main) = self.main.as_ref().filter(|main| main.get_page() == PAIRING) {
                     main.set_page(0);
@@ -89,7 +90,7 @@ impl App {
         }
     }
 
-    fn sessions_changed(&mut self) {
+    pub(super) fn sessions_changed(&mut self) {
         let names: Vec<String> = self
             .sessions
             .iter()
