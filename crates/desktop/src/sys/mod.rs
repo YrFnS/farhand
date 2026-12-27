@@ -32,6 +32,8 @@ pub mod notify;
 pub mod notify;
 #[cfg(windows)]
 pub mod owner;
+#[cfg(target_os = "linux")]
+pub mod program;
 #[cfg(windows)]
 #[path = "restart_windows.rs"]
 pub mod restart;

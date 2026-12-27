@@ -45,7 +45,19 @@ before you install the download, and pair again.
 
 ## Linux
 
-Made for Arch with Hyprland. There is no download: the script below builds it.
+1. Take the file that ends in `linux-x86_64.AppImage` and put it where it can
+   stay, such as `~/.local/bin/farhand`.
+2. Make it a program and start it: `chmod +x ~/.local/bin/farhand`, then
+   `~/.local/bin/farhand`. If something is missing on your system, it says what.
+3. `farhand --help` ends with the lines for Hyprland's settings, among them the
+   key that ends every session. If your PC has a firewall, let UDP port 47800 in
+   from your home network.
+
+It starts on Ubuntu 24.04 and on anything newer. To be controlled it needs
+Hyprland or Sway: GNOME and KDE don't offer what farhand uses.
+
+A newer farhand takes the place of the file. To take it away, turn off its start
+with the PC in its settings and delete the file.
 
 # Building it yourself
 

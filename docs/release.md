@@ -1,7 +1,7 @@
 # Making a release
 
-Two downloads: an installer for Windows and an APK for phones. Linux builds
-its own with `scripts/linux.sh`.
+Three downloads: an installer for Windows, an APK for phones and an AppImage for
+Linux.
 
 Raise `version` in `Cargo.toml`, and `versionCode` and `versionName` in
 `android/app/build.gradle.kts`. Then, from the repository's own folder:
@@ -22,6 +22,11 @@ Raise `version` in `Cargo.toml`, and `versionCode` and `versionName` in
 5. **The APK.** With `FARHAND_KEYSTORE` and `FARHAND_KEYSTORE_PASSWORD` set:
    `gradlew assembleRelease` in `android/`. Always the same key: Android takes
    an update only from the key that signed the first one.
-6. **Try both** on a device that has never built farhand.
-7. **Publish** them with `THIRD-PARTY.txt`, `SHA256SUMS.txt` and the six source
+6. **The AppImage.** With `THIRD-PARTY.txt` in `target/`: `scripts/appimage.sh`
+   on Ubuntu 24.04, where a container will do. It needs Rust, and `build-essential
+   clang libclang-dev pkg-config nasm curl xz-utils squashfs-tools patchelf
+   libva-dev libdrm-dev libpipewire-0.3-dev libgbm-dev libasound2-dev
+   libxkbcommon-dev libwayland-dev libfontconfig1-dev`.
+7. **Try each** on a device that has never built farhand.
+8. **Publish** them with `THIRD-PARTY.txt`, `SHA256SUMS.txt` and the six source
    archives. x264 makes this FFmpeg GPL, and the GPL wants its source beside it.
