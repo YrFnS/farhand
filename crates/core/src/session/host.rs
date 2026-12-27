@@ -159,7 +159,7 @@ async fn serve(shared: &Arc<Shared>, session: &Arc<Session>, entered: Entered) -
     crate::endpoint::allow_streams(
         &session.conn,
         ONE_WAY_STREAMS,
-        crate::transfers::STREAMS + 1,
+        crate::transfers::STREAMS + crate::folders::STREAMS + 1,
     );
     begin(shared, session);
     if shared.backend.makes_screens() {
@@ -367,7 +367,7 @@ impl Host {
                 StreamKind::CopiedFiles => {
                     streams::copy(&self.shared, &self.session, stream, true);
                 }
-                StreamKind::Audio | StreamKind::Video | StreamKind::File => {
+                StreamKind::Audio | StreamKind::Video | StreamKind::File | StreamKind::Folder => {
                     return EndReason::Failed;
                 }
             }

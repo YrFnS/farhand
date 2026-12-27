@@ -10,7 +10,7 @@ use tokio::sync::mpsc;
 use super::Session;
 use crate::shared::Shared;
 use crate::wire::{self, read_message, write_message};
-use crate::{sync, transfers};
+use crate::{folders, sync, transfers};
 
 /// A stream has to say what it is for by then.
 pub(crate) const PROMPT: Duration = Duration::from_secs(5);
@@ -31,7 +31,7 @@ pub(crate) async fn next_one_way(session: &Session) -> Result<(StreamKind, RecvS
     }
 }
 
-/// Files are the only thing that streams in both directions are for.
+/// Files, and looking for them, are what streams in both directions are for.
 pub(crate) async fn two_way(shared: &Arc<Shared>, session: &Arc<Session>) -> EndReason {
     loop {
         let (send, mut recv) = match session.conn.accept_bi().await {
@@ -43,6 +43,12 @@ pub(crate) async fn two_way(shared: &Arc<Shared>, session: &Arc<Session>) -> End
                 let (shared, session) = (Arc::clone(shared), Arc::clone(session));
                 tokio::spawn(async move {
                     transfers::receive(&shared, &session, send, recv).await;
+                });
+            }
+            Ok(Some(StreamKind::Folder)) => {
+                let (shared, session) = (Arc::clone(shared), Arc::clone(session));
+                tokio::spawn(async move {
+                    folders::serve(&shared, &session, send, recv).await;
                 });
             }
             Ok(Some(

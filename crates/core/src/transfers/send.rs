@@ -28,7 +28,17 @@ pub(crate) fn send(
     device: DeviceId,
     files: Files,
 ) -> Result<Vec<TransferId>> {
-    line_up(shared, device, files.into_outgoing())
+    line_up(shared, device, files.into_outgoing(), false)
+}
+
+/// The same for files that the device asked for. They stop when it may not
+/// browse any more.
+pub(crate) fn send_fetched(
+    shared: &Arc<Shared>,
+    device: DeviceId,
+    files: Files,
+) -> Result<Vec<TransferId>> {
+    line_up(shared, device, files.into_outgoing(), true)
 }
 
 /// Sends a file again that didn't go through. It carries on where it stopped.
@@ -39,7 +49,7 @@ pub(crate) fn again(shared: &Arc<Shared>, id: TransferId) -> Result<TransferId> 
         ))
     };
     let unsent = shared.transfers.take(id).ok_or_else(unknown)?;
-    let ids = line_up(shared, unsent.device, vec![unsent.file])?;
+    let ids = line_up(shared, unsent.device, vec![unsent.file], unsent.fetched)?;
     ids.into_iter().next().ok_or_else(unknown)
 }
 
@@ -47,6 +57,7 @@ fn line_up(
     shared: &Arc<Shared>,
     device: DeviceId,
     files: Vec<Outgoing>,
+    fetched: bool,
 ) -> Result<Vec<TransferId>> {
     if shared.store.device(device).is_none() {
         return Err(Error::NotPaired);
@@ -56,6 +67,7 @@ fn line_up(
         .map(|file| Job {
             ticket: shared.transfers.ticket(),
             file,
+            fetched,
         })
         .collect();
     let ids = jobs.iter().map(|job| job.ticket.id).collect();
@@ -142,7 +154,14 @@ async fn work(shared: &Arc<Shared>, device: DeviceId, queue: &Arc<Queue>) {
 /// for files, when nothing has been for a moment.
 async fn idle(places: &Semaphore, own: Option<&ViewerHandle>) {
     let _all = places.acquire_many(STREAMS).await;
-    let Some(own) = own else { return };
+    if let Some(own) = own {
+        linger(own).await;
+    }
+}
+
+/// Resolves when no file has been on its way over a connection for a moment,
+/// or when it is over.
+pub(crate) async fn linger(own: &ViewerHandle) {
     let Progress::Open(session) = own.progress.borrow().clone() else {
         return;
     };
@@ -162,7 +181,7 @@ async fn idle(places: &Semaphore, own: Option<&ViewerHandle>) {
 /// One that never got as far as a stream.
 fn fail(shared: &Shared, device: DeviceId, job: Job, reason: &str) {
     let report = start(shared, device, &job);
-    shared.transfers.keep(job.ticket.id, device, job.file);
+    shared.transfers.keep(device, job);
     report.failed(reason);
 }
 
@@ -192,6 +211,7 @@ pub(super) fn explain_break(session: &Session, error: &Error) -> String {
 async fn send_one(shared: &Shared, session: &Session, job: Job) {
     let _on_its_way = OnItsWay::new(session);
     let mut report = start(shared, session.device, &job);
+    let mut rights = session.rights.subscribe();
     let sending = async {
         let (mut send, mut recv) = open_bi(&session.conn, StreamKind::File)
             .await
@@ -203,6 +223,9 @@ async fn send_one(shared: &Shared, session: &Session, job: Job) {
                 biased;
                 () = job.ticket.cancel.cancelled() => Err(String::from("Cancelled.")),
                 _ = session.over() => Err(String::from(BROKE_OFF)),
+                _ = rights.wait_for(|rights| job.fetched && !rights.browse) => {
+                    Err(String::from("The device may not take files from here any more."))
+                }
                 result = sending => result.map_err(|error| explain_break(session, &error)),
             }
         };
@@ -217,9 +240,7 @@ async fn send_one(shared: &Shared, session: &Session, job: Job) {
         Ok(()) => report.done(None),
         Err(reason) => {
             // Before the app hears of it, which may send it again at once.
-            shared
-                .transfers
-                .keep(job.ticket.id, session.device, job.file);
+            shared.transfers.keep(session.device, job);
             report.failed(reason);
         }
     }

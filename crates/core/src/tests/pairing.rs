@@ -34,7 +34,7 @@ fn by_link() {
     let host = Device::with(Settings {
         new_device_rights: Rights {
             unattended: false,
-            ..Rights::ALL
+            ..Rights::FIRST
         },
         ..settings("host")
     });
@@ -48,7 +48,7 @@ fn by_link() {
     assert_eq!((on_host.id, on_host.name.as_str()), (viewer.id(), "viewer"));
     assert_eq!((on_viewer.id, on_viewer.name.as_str()), (host.id(), "host"));
     assert!(!on_host.rights.unattended && on_host.rights.control);
-    assert_eq!(on_viewer.rights, Rights::ALL);
+    assert_eq!(on_viewer.rights, Rights::FIRST);
     assert!(!on_viewer.addresses.is_empty());
     assert_eq!(host.node.devices(), [on_host]);
 

@@ -89,6 +89,10 @@ pub struct Rights {
     pub files: bool,
     /// Connect while nobody is here to say yes.
     pub unattended: bool,
+    /// Look through all files here and fetch some. A list that an older
+    /// farhand saved doesn't have it.
+    #[serde(default)]
+    pub browse: bool,
 }
 
 impl Rights {
@@ -98,6 +102,7 @@ impl Rights {
         clipboard: false,
         files: false,
         unattended: false,
+        browse: false,
     };
     pub const ALL: Self = Self {
         view: true,
@@ -105,6 +110,13 @@ impl Rights {
         clipboard: true,
         files: true,
         unattended: true,
+        browse: true,
+    };
+    /// What a device may do that was just paired, until its owner says
+    /// otherwise. All files are a thing to give knowingly.
+    pub const FIRST: Self = Self {
+        browse: false,
+        ..Self::ALL
     };
 }
 

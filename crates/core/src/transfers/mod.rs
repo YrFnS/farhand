@@ -14,7 +14,7 @@ use tokio::sync::Notify;
 use tokio_util::sync::CancellationToken;
 
 pub(crate) use receive::receive;
-pub(crate) use send::{again, send};
+pub(crate) use send::{again, linger, send, send_fetched};
 
 use crate::TransferId;
 use crate::files::Outgoing;
@@ -41,6 +41,7 @@ struct Unsent {
     id: TransferId,
     device: DeviceId,
     file: Outgoing,
+    fetched: bool,
 }
 
 #[derive(Default)]
@@ -52,6 +53,9 @@ struct Queue {
 struct Job {
     ticket: Ticket,
     file: Outgoing,
+    /// The other device took it itself, and may only as long as it may
+    /// browse.
+    fetched: bool,
 }
 
 /// A transfer that a person can cancel. Dropping it takes it off that list.
@@ -68,12 +72,23 @@ impl Transfers {
         }
     }
 
-    fn keep(&self, id: TransferId, device: DeviceId, file: Outgoing) {
+    fn keep(&self, device: DeviceId, job: Job) {
         let mut failed = lock(&self.failed);
         if failed.len() == KEPT {
             failed.pop_front();
         }
-        failed.push_back(Unsent { id, device, file });
+        failed.push_back(Unsent {
+            id: job.ticket.id,
+            device,
+            file: job.file,
+            fetched: job.fetched,
+        });
+    }
+
+    /// How many files are in line for the device.
+    pub(crate) fn waiting(&self, device: DeviceId) -> usize {
+        let queue = lock(&self.queues).get(&device).cloned();
+        queue.map_or(0, |queue| lock(&queue.jobs).len())
     }
 
     fn take(&self, id: TransferId) -> Option<Unsent> {

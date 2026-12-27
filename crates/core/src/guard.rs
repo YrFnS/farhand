@@ -72,4 +72,5 @@ pub(crate) fn gives(old: Rights, new: Rights) -> bool {
         || (new.clipboard && !old.clipboard)
         || (new.files && !old.files)
         || (new.unattended && !old.unattended)
+        || (new.browse && !old.browse)
 }

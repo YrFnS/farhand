@@ -12,7 +12,7 @@ pub(crate) mod streams;
 pub(crate) mod viewer;
 pub(crate) mod worker;
 
-use std::sync::atomic::{AtomicU64, Ordering};
+use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
 use std::sync::{Arc, Mutex, OnceLock};
 use std::time::Duration;
 
@@ -53,6 +53,9 @@ pub(crate) struct Session {
     /// Counts the copies that began to arrive, so that a large one that was
     /// overtaken doesn't replace a newer one.
     pub copies: AtomicU64,
+    /// Whoever is here was told that the other device looks through the
+    /// files.
+    pub browsed: AtomicBool,
     /// Files on their way, in both directions.
     pub files: watch::Sender<usize>,
     pub stop: CancellationToken,
@@ -141,6 +144,7 @@ impl Sessions {
             theirs: watch::Sender::new(None),
             copy: watch::Sender::new(None),
             copies: AtomicU64::new(0),
+            browsed: AtomicBool::new(false),
             files: watch::Sender::new(0),
             stop,
             reason: OnceLock::new(),

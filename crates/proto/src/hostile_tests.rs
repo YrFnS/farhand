@@ -190,6 +190,26 @@ fn what_comes_on_the_other_streams() {
         StreamKind::Clipboard,
         StreamKind::CopiedFiles,
         StreamKind::File,
+        StreamKind::Folder,
+    ]);
+    hurt(&[
+        FolderAsk::List("/home".into()),
+        FolderAsk::Fetch(vec!["/home/a".into(), "C:\\b".into()]),
+    ]);
+    hurt(&[
+        FolderAnswer::Folder {
+            path: "/home".into(),
+            parent: Some("/".into()),
+        },
+        FolderAnswer::Entries(vec![FolderEntry {
+            name: "صورة.jpg".into(),
+            path: "/home/صورة.jpg".into(),
+            folder: false,
+            size: 1 << 40,
+        }]),
+        FolderAnswer::End { cut: true },
+        FolderAnswer::Coming(7),
+        FolderAnswer::Refused("No.".into()),
     ]);
     let place = |phase| InputEvent::Touch {
         id: 1,

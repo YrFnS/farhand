@@ -19,16 +19,30 @@ const MAX_FILES: usize = 100_000;
 /// folder. Devices, pipes and sockets are left out, and so are empty folders:
 /// only files travel.
 pub(crate) fn collect(paths: &[PathBuf]) -> Result<Vec<Outgoing>> {
-    collect_up_to(paths, MAX_FILES)
+    collect_up_to(paths, MAX_FILES, &[])
 }
 
-pub(super) fn collect_up_to(paths: &[PathBuf], most: usize) -> Result<Vec<Outgoing>> {
+/// The same, without what is in the folders `closed`, however it is reached.
+/// Their paths have to be the real ones.
+pub(crate) fn collect_outside(paths: &[PathBuf], closed: &[PathBuf]) -> Result<Vec<Outgoing>> {
+    collect_up_to(paths, MAX_FILES, closed)
+}
+
+pub(super) fn collect_up_to(
+    paths: &[PathBuf],
+    most: usize,
+    closed: &[PathBuf],
+) -> Result<Vec<Outgoing>> {
     let mut found = Found {
         files: Vec::new(),
         most,
+        closed,
     };
     for path in paths {
         let info = fs::metadata(path).map_err(|e| storage(path, e))?;
+        if found.is_closed(path) {
+            continue;
+        }
         if info.is_dir() {
             found.folder(path)?;
         } else if info.is_file() {
@@ -41,12 +55,13 @@ pub(super) fn collect_up_to(paths: &[PathBuf], most: usize) -> Result<Vec<Outgoi
     Ok(found.files)
 }
 
-struct Found {
+struct Found<'a> {
     files: Vec<Outgoing>,
     most: usize,
+    closed: &'a [PathBuf],
 }
 
-impl Found {
+impl Found<'_> {
     fn add(&mut self, path: PathBuf, relative: String, size: u64) -> Result<()> {
         if self.files.len() == self.most {
             return Err(Error::File(format!(
@@ -67,6 +82,9 @@ impl Found {
         let real_root = fs::canonicalize(root).map_err(|e| storage(root, e))?;
         let mut open = vec![(root.to_owned(), own_name(root)?)];
         while let Some((folder, relative)) = open.pop() {
+            if self.is_closed(&folder) {
+                continue;
+            }
             let list = fs::read_dir(&folder).and_then(Iterator::collect::<io::Result<Vec<_>>>);
             let mut entries: Vec<DirEntry> = list.map_err(|e| storage(&folder, e))?;
             entries.sort_by_key(DirEntry::file_name);
@@ -82,7 +100,7 @@ impl Found {
                 if kind.is_dir() {
                     check_depth(&path, &relative)?;
                     below.push((path, relative));
-                } else if kind.is_file() || leads_inside(&path, &real_root) {
+                } else if kind.is_file() || self.leads_inside(&path, &real_root) {
                     match fs::metadata(&path) {
                         Ok(info) if info.is_file() => self.add(path, relative, info.len())?,
                         Ok(_) => {}
@@ -96,6 +114,20 @@ impl Found {
         }
         Ok(())
     }
+
+    /// Whether a link's end is inside the folder. A link that goes nowhere
+    /// isn't.
+    fn leads_inside(&self, path: &Path, real_root: &Path) -> bool {
+        fs::canonicalize(path).is_ok_and(|end| end.starts_with(real_root) && !self.holds(&end))
+    }
+
+    fn is_closed(&self, path: &Path) -> bool {
+        !self.closed.is_empty() && fs::canonicalize(path).map_or(true, |real| self.holds(&real))
+    }
+
+    fn holds(&self, real: &Path) -> bool {
+        self.closed.iter().any(|closed| real.starts_with(closed))
+    }
 }
 
 /// The receiver takes no more than this.
@@ -107,11 +139,6 @@ fn check_depth(path: &Path, relative: &str) -> Result<()> {
         )));
     }
     Ok(())
-}
-
-/// Whether a link's end is inside the folder. A link that goes nowhere isn't.
-fn leads_inside(path: &Path, real_root: &Path) -> bool {
-    fs::canonicalize(path).is_ok_and(|end| end.starts_with(real_root))
 }
 
 /// The last name of a path a person picked, also for "." and "..".

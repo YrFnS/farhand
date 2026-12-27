@@ -8,6 +8,7 @@ mod clipboard;
 mod control;
 mod device;
 mod file;
+mod folder;
 mod frame;
 mod input;
 mod keys;
@@ -21,6 +22,7 @@ pub use device::{
     DeviceId, DeviceInfo, ParseDeviceIdError, Platform, Rights, Screen, ScreenId, ScreenShape,
 };
 pub use file::{CopiedFile, CopiedFiles, FileAnswer, FileOffer, FileOutcome};
+pub use folder::{FolderAnswer, FolderAsk, FolderEntry};
 pub use frame::{FrameError, MAX_MESSAGE, decode, encode, read_frame, write_frame};
 pub use input::{InputEvent, PointerButton, SystemKey, TouchPhase};
 pub use keys::Key;
@@ -29,7 +31,7 @@ pub use pointer::PointerLook;
 pub use reach::{MacAddress, Reach, WakeTarget};
 
 /// Raised with every change to a message.
-pub const PROTOCOL: u16 = 6;
+pub const PROTOCOL: u16 = 7;
 
 /// The name a control session is asked for by. A device answers it only to a
 /// key it is paired with.

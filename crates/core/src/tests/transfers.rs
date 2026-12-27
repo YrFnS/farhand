@@ -102,7 +102,7 @@ fn the_right_is_the_receiver_s() {
     let folder = downloads(&host);
     let rights = Rights {
         files: false,
-        ..Rights::ALL
+        ..Rights::FIRST
     };
     host.node.set_rights(viewer.id(), rights).unwrap();
     let path = file(&viewer, "a", 10);
@@ -138,7 +138,7 @@ fn cancelling_works_in_line_and_under_way() {
     // The host asks first, so the files have to wait in line.
     let rights = Rights {
         unattended: false,
-        ..Rights::ALL
+        ..Rights::FIRST
     };
     host.node.set_rights(viewer.id(), rights).unwrap();
     let paths = vec![file(&viewer, "a", 10), file(&viewer, "b", 10)];
@@ -155,7 +155,7 @@ fn cancelling_works_in_line_and_under_way() {
         );
     }
     eventually(|| viewer.node.shared().sessions.all().is_empty());
-    host.node.set_rights(viewer.id(), Rights::ALL).unwrap();
+    host.node.set_rights(viewer.id(), Rights::FIRST).unwrap();
 
     let big = file(&viewer, "big", 60 << 20);
     let id = viewer.node.send_files(host.id(), vec![big]).unwrap()[0];
@@ -191,7 +191,7 @@ fn taking_the_right_away_stops_a_file_and_so_does_the_stop_key() {
     running(&host);
     let rights = Rights {
         files: false,
-        ..Rights::ALL
+        ..Rights::FIRST
     };
     host.node.set_rights(viewer.id(), rights).unwrap();
     assert!(matches!(result(&viewer, id), TransferState::Failed(_)));
@@ -200,7 +200,7 @@ fn taking_the_right_away_stops_a_file_and_so_does_the_stop_key() {
 
     // After the stop key the rest doesn't come over a new connection.
     host.wait_alone();
-    host.node.set_rights(viewer.id(), Rights::ALL).unwrap();
+    host.node.set_rights(viewer.id(), Rights::FIRST).unwrap();
     host.events.clear();
     let mut paths = vec![big; 4];
     paths.push(small);

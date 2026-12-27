@@ -6,7 +6,7 @@ use std::time::{Duration, Instant};
 
 use farhand_platform::{
     AudioPacket, AudioSource, Clipboard, Copied, EncodedPicture, Error, HostBackend, InputSink,
-    OnClipboard, Result, VideoSource,
+    OnClipboard, Place, Result, VideoSource,
 };
 use farhand_proto::{
     AudioParams, ClipboardContent, Codec, InputEvent, PointerLook, PowerAct, Screen, ScreenId,
@@ -50,6 +50,7 @@ pub(super) struct FakeSystem {
     pub look: Mutex<Option<PointerLook>>,
     pub pointer_at: Mutex<Option<(i32, i32)>>,
     pub makes_screens: AtomicBool,
+    pub places: Mutex<Vec<Place>>,
 }
 
 /// The knobs of the made-up camera.
@@ -96,6 +97,7 @@ impl FakeSystem {
             look: Mutex::new(None),
             pointer_at: Mutex::new(None),
             makes_screens: AtomicBool::new(false),
+            places: Mutex::new(Vec::new()),
             log,
         }
     }
@@ -207,6 +209,14 @@ impl HostBackend for FakeSystem {
             PowerAct::Sleep => Ok(()),
             PowerAct::Restart => Err(Error::NotAllowed("Someone else is signed in.".into())),
         }
+    }
+
+    fn places(&self) -> Result<Vec<Place>> {
+        let places = lock(&self.places).clone();
+        if places.is_empty() {
+            return Err(Error::NotAllowed("Allow all files first.".into()));
+        }
+        Ok(places)
     }
 
     fn wake_targets(&self) -> Vec<WakeTarget> {

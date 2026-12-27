@@ -20,6 +20,7 @@ mod endpoint;
 mod error;
 mod events;
 mod files;
+mod folders;
 mod gate;
 mod guard;
 mod identity;
@@ -57,6 +58,7 @@ pub use api::{
 };
 pub use error::{Error, Result};
 pub use files::Files;
+pub use folders::{Browser, Folder};
 pub use node::{Node, NodeConfig};
 pub use settings::{RelayMode, Settings};
 pub use viewer::Viewer;

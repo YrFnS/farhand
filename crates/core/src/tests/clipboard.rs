@@ -78,7 +78,7 @@ fn the_right_and_the_setting_hold_on_each_side() {
     // Without control, as nothing can be given to a device that has it.
     let open = Rights {
         control: false,
-        ..Rights::ALL
+        ..Rights::FIRST
     };
     host.node.set_rights(viewer.id(), open).unwrap();
     let (_looking, _view) = viewer.look_at(&host);
@@ -198,7 +198,7 @@ fn copied_files_can_be_pasted_with_both_rights() {
     // Without control, as nothing can be given to a device that has it.
     let open = Rights {
         control: false,
-        ..Rights::ALL
+        ..Rights::FIRST
     };
     host.node.set_rights(viewer.id(), open).unwrap();
     let folder = tempfile::TempDir::new().unwrap();
@@ -249,7 +249,7 @@ fn files_on_their_way_stop_when_they_may_not_go_any_more() {
     // Without control, as nothing can be given to a device that has it.
     let open = Rights {
         control: false,
-        ..Rights::ALL
+        ..Rights::FIRST
     };
     host.node.set_rights(caller.id(), open).unwrap();
     let no_files = Rights {
@@ -297,7 +297,7 @@ fn a_small_file_that_has_not_left_yet_stays() {
     let caller = Caller::paired(&host);
     let open = Rights {
         control: false,
-        ..Rights::ALL
+        ..Rights::FIRST
     };
     host.node.set_rights(caller.id(), open).unwrap();
     let folder = tempfile::TempDir::new().unwrap();
@@ -338,7 +338,7 @@ fn files_that_may_not_come_any_more_are_turned_down_at_once() {
     let caller = Caller::paired(&host);
     let open = Rights {
         control: false,
-        ..Rights::ALL
+        ..Rights::FIRST
     };
     host.node.set_rights(caller.id(), open).unwrap();
     caller.block_on(async {

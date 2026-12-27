@@ -68,7 +68,7 @@ fn who_cannot_see_or_press_gets_no_window_to_pick_files_in() {
         let rights = Rights {
             view,
             control,
-            ..Rights::ALL
+            ..Rights::FIRST
         };
         host.wait_alone();
         host.node.set_rights(viewer.id(), rights).unwrap();
@@ -96,7 +96,7 @@ fn the_right_to_control_counts_at_the_moment_of_the_press() {
     let (looks, view) = viewer.look_at(&host);
     let rights = Rights {
         control: false,
-        ..Rights::ALL
+        ..Rights::FIRST
     };
     host.node.set_rights(viewer.id(), rights).unwrap();
     looks.power(PowerAct::Sleep);
@@ -120,7 +120,7 @@ fn a_copy_that_the_other_device_does_not_take_says_so() {
     let copy = ClipboardContent::text("not for you");
     let rights = Rights {
         clipboard: false,
-        ..Rights::ALL
+        ..Rights::FIRST
     };
     host.wait_alone();
     host.node.set_rights(viewer.id(), rights).unwrap();
@@ -128,7 +128,7 @@ fn a_copy_that_the_other_device_does_not_take_says_so() {
     assert!(why.to_string().contains("doesn't take copies"), "{why}");
     // The person there switched copies off for all devices.
     host.wait_alone();
-    host.node.set_rights(viewer.id(), Rights::ALL).unwrap();
+    host.node.set_rights(viewer.id(), Rights::FIRST).unwrap();
     host.change(|settings| settings.sync_clipboard = false);
     for copy in [copy, ClipboardContent::text("x".repeat(4_000_000))] {
         let why = viewer.node.send_clipboard(host.id(), &copy).unwrap_err();
@@ -164,7 +164,7 @@ fn a_file_that_failed_is_sent_again_by_its_number() {
     std::fs::write(&file, "still here").unwrap();
     let rights = Rights {
         files: false,
-        ..Rights::ALL
+        ..Rights::FIRST
     };
     host.wait_alone();
     host.node.set_rights(viewer.id(), rights).unwrap();
@@ -177,7 +177,7 @@ fn a_file_that_failed_is_sent_again_by_its_number() {
     });
     downloads(&host);
     host.wait_alone();
-    host.node.set_rights(viewer.id(), Rights::ALL).unwrap();
+    host.node.set_rights(viewer.id(), Rights::FIRST).unwrap();
     let second = viewer.node.send_again(first).unwrap();
     assert_ne!(first, second);
     viewer.events.wait(|event| match event {

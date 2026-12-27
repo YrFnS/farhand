@@ -172,7 +172,11 @@ impl Viewer {
             recv,
             welcome,
         } = entered;
-        allow_streams(&session.conn, ONE_WAY_STREAMS, crate::transfers::STREAMS);
+        allow_streams(
+            &session.conn,
+            ONE_WAY_STREAMS,
+            crate::transfers::STREAMS + crate::folders::STREAMS,
+        );
         begin(&self.shared, session);
         self.handle
             .progress
@@ -293,7 +297,9 @@ impl Viewer {
                 }
                 StreamKind::Clipboard => streams::copy(&self.shared, session, stream, false),
                 StreamKind::CopiedFiles => streams::copy(&self.shared, session, stream, true),
-                StreamKind::Input | StreamKind::File => return EndReason::Failed,
+                StreamKind::Input | StreamKind::File | StreamKind::Folder => {
+                    return EndReason::Failed;
+                }
             }
         }
     }

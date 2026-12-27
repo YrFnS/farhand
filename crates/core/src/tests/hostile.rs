@@ -82,7 +82,8 @@ fn rubbish_from_a_viewer_harms_nobody() {
             if let Ok(Ok((mut stream, _answers))) =
                 tokio::time::timeout(Duration::from_millis(50), control.conn.open_bi()).await
             {
-                let _ = write_message(&mut stream, &StreamKind::File).await;
+                let kind = [StreamKind::File, StreamKind::Folder][round % 2];
+                let _ = write_message(&mut stream, &kind).await;
                 let _ = write_bytes(&mut stream, &rubbish(&mut seed, 3000)).await;
                 let _ = stream.finish();
             }

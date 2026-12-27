@@ -1,3 +1,4 @@
+use std::path::PathBuf;
 use std::sync::Arc;
 use std::time::Duration;
 
@@ -89,11 +90,28 @@ pub trait HostBackend: Send + Sync {
         ))
     }
 
+    /// Where a device that may browse finds this one's files, such as the
+    /// disks and the person's own folder. It gets no further than what is in
+    /// them. The error says what is missing here.
+    fn places(&self) -> Result<Vec<Place>> {
+        Err(Error::Unsupported(
+            "this device can't show its files".into(),
+        ))
+    }
+
     /// The network cards that a sleeping device listens on, with the
     /// networks they are in now. None for a device that can't be woken.
     fn wake_targets(&self) -> Vec<WakeTarget> {
         Vec::new()
     }
+}
+
+/// A folder to start from.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Place {
+    /// For people.
+    pub name: String,
+    pub path: PathBuf,
 }
 
 /// Encoded pictures of one screen. A PC joins a [`ScreenCapture`] and an

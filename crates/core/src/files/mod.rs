@@ -19,7 +19,7 @@ use std::fs::File;
 use std::io::{self, Read};
 use std::path::PathBuf;
 
-use collect::collect;
+use collect::{collect, collect_outside};
 pub(crate) use copied::{came_here, forget, receive_copied, send_copied, sendable};
 pub(crate) use receive::receive_file;
 pub(crate) use send::send_file;
@@ -44,6 +44,12 @@ impl Files {
     /// Reads the disk, which may take a while: not for a thread that draws.
     pub fn find(paths: &[PathBuf]) -> Result<Self> {
         collect(paths).map(Self)
+    }
+
+    /// The same for another device, which gets nothing from the folders in
+    /// `closed`.
+    pub(crate) fn find_outside(paths: &[PathBuf], closed: &[PathBuf]) -> Result<Self> {
+        collect_outside(paths, closed).map(Self)
     }
 
     /// The names that the other device gets to see, and the sizes.

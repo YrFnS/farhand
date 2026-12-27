@@ -29,7 +29,7 @@ const WHOLE: &str = "files";
 /// What is sent of these. `None` when that is nothing, too much, or can't be
 /// read.
 pub(crate) fn sendable(paths: &[PathBuf], most: u64) -> Option<Vec<Outgoing>> {
-    let files = collect_up_to(paths, MOST_FILES).ok()?;
+    let files = collect_up_to(paths, MOST_FILES, &[]).ok()?;
     (total(files.iter().map(|file| file.size))? <= most).then_some(files)
 }
 

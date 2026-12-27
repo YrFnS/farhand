@@ -2,9 +2,10 @@ use std::io::Cursor;
 
 use super::*;
 use crate::{
-    ClipboardContent, Codec, CopiedFile, CopiedFiles, DeviceId, DeviceInfo, HostMessage,
-    InputEvent, Key, MacAddress, Platform, PointerLook, PowerAct, Reach, ScreenId, ScreenShape,
-    StreamKind, VideoRequest, ViewerMessage, WakeTarget,
+    ClipboardContent, Codec, CopiedFile, CopiedFiles, DeviceId, DeviceInfo, FolderAnswer,
+    FolderAsk, FolderEntry, HostMessage, InputEvent, Key, MacAddress, Platform, PointerLook,
+    PowerAct, Reach, Rights, ScreenId, ScreenShape, StreamKind, VideoRequest, ViewerMessage,
+    WakeTarget,
 };
 
 #[test]
@@ -62,6 +63,21 @@ fn the_wire_format_is_pinned() {
     assert_eq!(encode(&copied).unwrap(), [1, 3, b'a', b'/', b'b', 0xac, 2]);
     assert_eq!(encode(&StreamKind::CopiedFiles).unwrap(), [4]);
     assert_eq!(encode(&StreamKind::File).unwrap(), [5]);
+    assert_eq!(encode(&StreamKind::Folder).unwrap(), [6]);
+    let ask = encode(&FolderAsk::List("/a".into())).unwrap();
+    assert_eq!(ask, [0, 2, b'/', b'a']);
+    let ask = encode(&FolderAsk::Fetch(vec!["/a".into()])).unwrap();
+    assert_eq!(ask, [1, 1, 2, b'/', b'a']);
+    let entries = FolderAnswer::Entries(vec![FolderEntry {
+        name: "a".into(),
+        path: "/a".into(),
+        folder: true,
+        size: 300,
+    }]);
+    let bytes = [1, 1, 1, b'a', 2, b'/', b'a', 1, 0xac, 2];
+    assert_eq!(encode(&entries).unwrap(), bytes);
+    assert_eq!(encode(&FolderAnswer::Coming(3)).unwrap(), [3, 3]);
+    assert_eq!(encode(&Rights::FIRST).unwrap(), [1, 1, 1, 1, 1, 0]);
     let reach = Reach {
         relays: vec!["ab".into()],
         wake: vec![WakeTarget {
