@@ -67,17 +67,18 @@ without a graphics card.
   Windows doesn't repeat a key that a program presses, and the presses that
   repeat one come from the viewer and end with its session.
 - On NVIDIA cards under Linux pictures go through main memory: FFmpeg has no
-  direct way from the desktop to the card.
+  direct way from the desktop to the card. Accepted, as it costs little: on a
+  GTX 1050 Ti a 1440p picture takes 6.6 ms to encode from there, and 1080p 4 ms,
+  where 60 pictures a second leave 16.7 ms.
 - The phone's helper ends at each restart, and `scripts/android.sh helper`
   starts it again. Without it the clipboard is read only while farhand is open
   or after Copy is pressed.
 - A direct connection that breaks while a relay is in use can freeze the
   picture for up to 10 seconds: a bug in noq-proto 1.7.0, shortened here.
-- On NVIDIA and AMD cards a still screen on a slow line takes longer to get
-  sharp than from other encoders: a higher bitrate costs a key frame there. At
-  1440p and 1 Mbit/s text stayed unreadable from an NVIDIA card. Most
-  likely farhand gave up while the encoder still made up for its first
-  picture. It now waits for that, but no such card has shown it yet.
+- On a slow line a still screen takes long to get sharp. A 1440p page full of
+  small text gets there in 2.7 seconds at 3 Mbit/s from an NVIDIA card, and in
+  4.5 from the processor. At 1 Mbit/s neither gets it readable, which is
+  accepted as the line's limit. AMD's cards weren't measured.
 - A farhand that is to run as administrator asks at each start, also at login.
   Until someone at the PC says yes it runs without those rights, and while the
   question is open devices get no picture.
