@@ -305,7 +305,10 @@ fn read(copy: &Copy) -> Option<(Vec<u8>, (usize, usize))> {
     let ((width, height), format) = turned?;
     match format {
         PixelFormat::Rgbx => {}
-        PixelFormat::Bgrx => out.chunks_exact_mut(4).for_each(|pixel| pixel.swap(0, 2)),
+        PixelFormat::Bgrx => {
+            let (pixels, _) = out.as_chunks_mut::<4>();
+            pixels.iter_mut().for_each(|pixel| pixel.swap(0, 2));
+        }
         PixelFormat::Nv12 | PixelFormat::I420 => return None,
     }
     Some((out, (width as usize, height as usize)))

@@ -163,7 +163,7 @@ fn paint(scene: &Scene, asked: &Asked, memory: &Memory) {
     // SAFETY: the test maps it too, and reads only after `ready`.
     let mut map = unsafe { MmapMut::map_mut(&memory.file) }.unwrap();
     let tip = ((scene.at.0 - LEFT) * SCALE, scene.at.1 * SCALE);
-    for (n, pixel) in map.chunks_exact_mut(4).enumerate() {
+    for (n, pixel) in map.as_chunks_mut::<4>().0.iter_mut().enumerate() {
         let n = i32::try_from(n).unwrap();
         let (x, y) = (left + n % width - tip.0, top + n / width - tip.1);
         let side = scene.pointer.filter(|_| asked.pointer).unwrap_or(0);

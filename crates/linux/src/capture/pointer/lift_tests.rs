@@ -151,7 +151,9 @@ fn a_known_pointer_is_known_at_the_edge_too() {
     let with = drawn(&ARROW, &grey, HOT);
     let cut = |bytes: &[u8]| -> Vec<u8> {
         bytes
-            .chunks_exact(SIDE * PIXEL)
+            .as_chunks::<{ SIDE * PIXEL }>()
+            .0
+            .iter()
             .flat_map(|row| row[..12 * PIXEL].to_vec())
             .collect()
     };
