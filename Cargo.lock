@@ -1874,7 +1874,7 @@ dependencies = [
 
 [[package]]
 name = "farhand-android"
-version = "0.1.1"
+version = "0.2.0"
 dependencies = [
  "farhand-core",
  "farhand-platform",
@@ -1888,7 +1888,7 @@ dependencies = [
 
 [[package]]
 name = "farhand-core"
-version = "0.1.1"
+version = "0.2.0"
 dependencies = [
  "blake3",
  "bytes",
@@ -1915,7 +1915,7 @@ dependencies = [
 
 [[package]]
 name = "farhand-desktop"
-version = "0.1.1"
+version = "0.2.0"
 dependencies = [
  "bytemuck",
  "cpal",
@@ -1954,7 +1954,7 @@ dependencies = [
 
 [[package]]
 name = "farhand-linux"
-version = "0.1.1"
+version = "0.2.0"
 dependencies = [
  "farhand-platform",
  "farhand-proto",
@@ -1973,7 +1973,7 @@ dependencies = [
 
 [[package]]
 name = "farhand-media"
-version = "0.1.1"
+version = "0.2.0"
 dependencies = [
  "farhand-platform",
  "farhand-proto",
@@ -1984,7 +1984,7 @@ dependencies = [
 
 [[package]]
 name = "farhand-platform"
-version = "0.1.1"
+version = "0.2.0"
 dependencies = [
  "farhand-proto",
  "thiserror 2.0.21",
@@ -1992,7 +1992,7 @@ dependencies = [
 
 [[package]]
 name = "farhand-proto"
-version = "0.1.1"
+version = "0.2.0"
 dependencies = [
  "postcard",
  "serde",
@@ -2001,7 +2001,7 @@ dependencies = [
 
 [[package]]
 name = "farhand-windows"
-version = "0.1.1"
+version = "0.2.0"
 dependencies = [
  "farhand-platform",
  "farhand-proto",
