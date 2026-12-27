@@ -129,7 +129,7 @@ impl WindowsCapture {
     }
 
     fn apply(&mut self, update: &Update) -> windows::core::Result<Option<Instant>> {
-        let Some(duplication) = &self.duplication else {
+        let Some(duplication) = &mut self.duplication else {
             return Ok(None);
         };
         let about = &update.about;
@@ -142,7 +142,8 @@ impl WindowsCapture {
             new_shape: about.PointerShapeBufferSize != 0,
         };
         if self.changes.is_new(&report) {
-            self.canvas.take(&update.screen, duplication.turn)?;
+            let white = duplication.white();
+            self.canvas.take(&update.screen, duplication.turn, white)?;
             self.trouble = None;
         }
         if report.new_shape

@@ -7,6 +7,8 @@ mod changes;
 mod duplication;
 #[cfg(windows)]
 mod gpu;
+#[cfg(windows)]
+mod light;
 mod pace;
 mod pointer_shape;
 mod pool;

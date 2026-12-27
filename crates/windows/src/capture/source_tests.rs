@@ -230,7 +230,7 @@ fn capture(
         screen: ScreenId(99),
         max_fps,
     };
-    let duplication = Duplication::new(stand.into());
+    let duplication = Duplication::new(stand.into(), None);
     WindowsCapture::with(
         Arc::default(),
         &options,

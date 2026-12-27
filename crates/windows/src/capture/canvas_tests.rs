@@ -3,6 +3,7 @@
 
 use std::sync::Arc;
 
+use windows::Win32::Graphics::Direct3D11::D3D11_SUBRESOURCE_DATA;
 use windows::Win32::Graphics::Dxgi::{CreateDXGIFactory1, IDXGIFactory1};
 
 use super::super::pointer_shape::{Kind, laid_over};
@@ -55,7 +56,7 @@ fn a_screen_is_copied_to_the_pixel_whichever_way_it_is_turned() {
     let size = (67, 41);
     let (texture, pixels) = screen(&canvas, size);
     for turn in [Turn::None, Turn::Quarter, Turn::Half, Turn::ThreeQuarters] {
-        canvas.take(&texture, turn).unwrap();
+        canvas.take(&texture, turn, 1.0).unwrap();
         let (width, height) = turn.seen(size);
         assert_eq!(canvas.size(), Some((width, height)));
         let got = read(&mut canvas, None);
@@ -76,7 +77,7 @@ fn every_kind_of_pointer_is_drawn_as_it_should_be() {
     let mut canvas = canvas();
     let (width, height) = (64, 48);
     let (texture, pixels) = screen(&canvas, (width, height));
-    canvas.take(&texture, Turn::None).unwrap();
+    canvas.take(&texture, Turn::None, 1.0).unwrap();
     // 16 by 16 pixels, with something of everything in them.
     let bits: Vec<u8> = (0..64_u32).map(|i| (i * 37 + 11) as u8).collect();
     let mut colour: Vec<u8> = (0..1024_u32).map(|i| (i * 31 % 253) as u8).collect();
@@ -120,7 +121,7 @@ fn textures_are_lent_and_come_back() {
     let (texture, _) = screen(&canvas, (32, 32));
     let now = Instant::now();
     assert!(canvas.frame(now, None, false).unwrap().is_none());
-    canvas.take(&texture, Turn::None).unwrap();
+    canvas.take(&texture, Turn::None, 1.0).unwrap();
     let address = |frame: &Frame| match &frame.pixels {
         Pixels::Texture(lent) => lent.texture,
         Pixels::Cpu(_) | Pixels::DmaBuf(_) => panic!("not a texture"),
@@ -143,4 +144,101 @@ fn textures_are_lent_and_come_back() {
         panic!("not a texture");
     };
     assert_eq!(Arc::strong_count(&lent.owner), 1);
+}
+
+/// As the card stores half a number. For those from 2^-14 up, and 0.
+fn half(number: f32) -> u16 {
+    let bits = number.abs().to_bits();
+    let small = if bits == 0 {
+        0
+    } else {
+        // Rounded, with the exponent's middle at 15 instead of 127.
+        ((bits + 0x1000) >> 13) - (112 << 10)
+    };
+    small as u16 | if number < 0.0 { 0x8000 } else { 0 }
+}
+
+/// A picture as Windows hands out an HDR screen: light, red first.
+fn hdr(canvas: &Canvas, (width, height): (u32, u32), light: &[[f32; 3]]) -> ID3D11Texture2D {
+    let halves: Vec<[u16; 4]> = light
+        .iter()
+        .map(|[r, g, b]| [half(*r), half(*g), half(*b), half(1.0)])
+        .collect();
+    assert_eq!(halves.len() as u32, width * height);
+    let data = D3D11_SUBRESOURCE_DATA {
+        pSysMem: halves.as_ptr().cast(),
+        SysMemPitch: width * 8,
+        SysMemSlicePitch: 0,
+    };
+    let mut about = D3D11_TEXTURE2D_DESC::default();
+    let mut texture = None;
+    // SAFETY: the pixels are enough for the size, and all pointers are to
+    // live places.
+    unsafe {
+        let like = canvas.gpu.texture((width, height)).unwrap();
+        like.GetDesc(&raw mut about);
+        about.Format = DXGI_FORMAT_R16G16B16A16_FLOAT;
+        let device = &canvas.gpu.device;
+        device
+            .CreateTexture2D(
+                &raw const about,
+                Some(&raw const data),
+                Some(&raw mut texture),
+            )
+            .unwrap();
+    }
+    texture.unwrap()
+}
+
+/// The light of a colour of eight bits, by sRGB's own curve.
+fn light(colour: u8) -> f32 {
+    let part = f32::from(colour) / 255.0;
+    if part <= 0.04045 {
+        part / 12.92
+    } else {
+        ((part + 0.055) / 1.055).powf(2.4)
+    }
+}
+
+#[test]
+fn an_hdr_screen_shows_plain_colours_as_they_are() {
+    let mut canvas = canvas();
+    let size = (32, 24);
+    // Every step of each colour.
+    let plain: Vec<[u8; 3]> = (0..size.0 * size.1)
+        .map(|i| [i as u8, (i * 7) as u8, (255 - i % 256) as u8])
+        .collect();
+    // 80, 200 and 480 candela, all of which the slider allows.
+    for white in [1.0, 2.5, 6.0] {
+        let shown: Vec<[f32; 3]> = plain
+            .iter()
+            .map(|[b, g, r]| [r, g, b].map(|colour| light(*colour) * white))
+            .collect();
+        let texture = hdr(&canvas, size, &shown);
+        canvas.take(&texture, Turn::None, white).unwrap();
+        assert_eq!(read(&mut canvas, None), plain, "{white}");
+        canvas.take(&texture, Turn::Half, white).unwrap();
+        let mut turned = read(&mut canvas, None);
+        turned.reverse();
+        assert_eq!(turned, plain, "{white}");
+    }
+}
+
+#[test]
+fn what_is_brighter_than_white_keeps_its_hue() {
+    let mut canvas = canvas();
+    let half = light(188);
+    let shown = [
+        // Far brighter than white, and grey enough to be white.
+        [40.0, 40.0, 40.0],
+        // A flame: twice as much red as white has, and some green.
+        [5.0, 5.0 * half, 0.0],
+        // A green that eight bits don't have: less than no red.
+        [-0.5, 2.5, -0.1],
+        [0.0, 0.0, 0.0],
+    ];
+    let texture = hdr(&canvas, (4, 1), &shown);
+    canvas.take(&texture, Turn::None, 2.5).unwrap();
+    let want = [[255, 255, 255], [0, 188, 255], [0, 255, 0], [0, 0, 0]];
+    assert_eq!(read(&mut canvas, None), want);
 }

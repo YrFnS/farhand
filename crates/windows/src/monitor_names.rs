@@ -20,6 +20,13 @@ pub struct Named {
     pub path: String,
 }
 
+/// What Windows' display settings know a monitor by.
+#[derive(Debug, Clone, Copy)]
+pub struct Monitor {
+    pub adapter: LUID,
+    pub id: u32,
+}
+
 /// A name in a fixed field, up to the first zero.
 pub fn text(field: &[u16]) -> String {
     let end = field.iter().position(|unit| *unit == 0);
@@ -30,6 +37,18 @@ pub fn text(field: &[u16]) -> String {
 /// Desktop; the screens work without their names.
 pub fn read() -> Vec<Named> {
     paths().iter().filter_map(named).collect()
+}
+
+/// The monitor that shows the screen `device`, which is like
+/// `\\.\DISPLAY1`.
+pub fn monitor(device: &str) -> Option<Monitor> {
+    let path = paths()
+        .into_iter()
+        .find(|path| screen(path).as_deref() == Some(device))?;
+    Some(Monitor {
+        adapter: path.targetInfo.adapterId,
+        id: path.targetInfo.id,
+    })
 }
 
 fn paths() -> Vec<DISPLAYCONFIG_PATH_INFO> {
@@ -68,7 +87,8 @@ fn paths() -> Vec<DISPLAYCONFIG_PATH_INFO> {
     Vec::new()
 }
 
-fn named(path: &DISPLAYCONFIG_PATH_INFO) -> Option<Named> {
+/// The name of the screen that goes this way.
+fn screen(path: &DISPLAYCONFIG_PATH_INFO) -> Option<String> {
     let mut source = DISPLAYCONFIG_SOURCE_DEVICE_NAME {
         header: header::<DISPLAYCONFIG_SOURCE_DEVICE_NAME>(
             DISPLAYCONFIG_DEVICE_INFO_GET_SOURCE_NAME,
@@ -80,9 +100,11 @@ fn named(path: &DISPLAYCONFIG_PATH_INFO) -> Option<Named> {
     // SAFETY: the pointer is to a whole request, which starts with a header
     // that says its kind and its size, and the call fills the rest of it.
     let answer = unsafe { DisplayConfigGetDeviceInfo((&raw mut source).cast()) };
-    if answer != 0 {
-        return None;
-    }
+    (answer == 0).then(|| text(&source.viewGdiDeviceName))
+}
+
+fn named(path: &DISPLAYCONFIG_PATH_INFO) -> Option<Named> {
+    let device = screen(path)?;
     let mut target = DISPLAYCONFIG_TARGET_DEVICE_NAME {
         header: header::<DISPLAYCONFIG_TARGET_DEVICE_NAME>(
             DISPLAYCONFIG_DEVICE_INFO_GET_TARGET_NAME,
@@ -103,13 +125,14 @@ fn named(path: &DISPLAYCONFIG_PATH_INFO) -> Option<Named> {
         name = "Built-in screen".into();
     }
     Some(Named {
-        device: text(&source.viewGdiDeviceName),
+        device,
         name,
         path: text(&target.monitorDevicePath),
     })
 }
 
-fn header<T>(
+/// The start of a question about a `T`.
+pub fn header<T>(
     kind: DISPLAYCONFIG_DEVICE_INFO_TYPE,
     adapter: LUID,
     id: u32,
