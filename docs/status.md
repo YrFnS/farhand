@@ -98,15 +98,15 @@ without a graphics card.
   went through, and the cause is not known. The check now has each step on the
   disk before it takes it, and `--check-locked` repeats the first run's way.
 - After a restart a PC can be reached once someone has signed in.
-- Some tests of `core` failed now and then on one PC. Each cause that was found
-  is fixed, and 23 runs in a row went through elsewhere, 8 of them on a busy
-  PC.
 - A dark screen on Linux shows black, but the light behind it stays on. No real
   monitor has shown it yet: whether an NVIDIA card gives it black is open.
   Hyprland doesn't say when a card refuses, so look once before you trust it.
   It can't start while a night light such as wlsunset or gammastep runs;
   hyprsunset is in nobody's way. If farhand and the program that keeps the
   screens dark are both ended by force, they light up and nothing locks the PC.
+- Some tests of `core` failed now and then on one PC. Each cause that was found
+  is fixed, and 23 runs in a row went through elsewhere, 8 of them on a busy
+  PC.
 - HDR screens on Windows are shown with ordinary brightness.
 - `spake2`, which pairing uses, has had no public audit, and no other library
   for it in Rust was found that has. What limits the harm: a code works once,

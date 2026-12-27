@@ -144,7 +144,7 @@ fn desk() -> (Pc, Lock) {
 }
 
 /// The program that holds the screens, while it runs.
-fn holder() -> Option<String> {
+pub fn holder() -> Option<String> {
     let all = fs::read_dir("/proc").unwrap().flatten();
     all.map(|process| process.path()).find_map(|process| {
         let line = fs::read(process.join("cmdline")).ok()?;

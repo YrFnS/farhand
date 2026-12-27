@@ -6,6 +6,7 @@ use std::time::Duration;
 use farhand_linux::testing::eventually;
 
 use crate::alone;
+use crate::dark::holder;
 use crate::eyes::{keep, look};
 use crate::input::Hands;
 use crate::picker::Picker;
@@ -18,9 +19,10 @@ fn soon() {
 /// Where the buttons are in a viewer that is 1000 pixels wide, over a Linux PC
 /// with one monitor.
 const GRIP: f32 = 500.0;
-const FILES: f32 = 446.0;
-const STATS: f32 = 554.0;
-const POWER: f32 = 626.0;
+const FILES: f32 = 428.0;
+const STATS: f32 = 536.0;
+const DARK: f32 = 608.0;
+const POWER: f32 = 644.0;
 
 #[test]
 #[ignore = "scripts/e2e.sh runs it"]
@@ -58,6 +60,16 @@ fn a_viewer_gets_files_and_locks_sleeps_and_restarts_the_other_pc() {
     eventually("the file here", || {
         (fs::read_to_string(&saved).ok()? == "sun").then_some(())
     });
+    // Off is on the left, and on beside it.
+    hands.click(DARK, 22.0);
+    soon();
+    keep("dark", &look(&session.viewer, 0));
+    assert!(holder().is_none(), "it is off at first");
+    hands.click(610.0, 104.0);
+    eventually("the dark", holder);
+    hands.click(390.0, 104.0);
+    eventually("the light", || holder().is_none().then_some(()));
+    assert!(!asked.exists(), "it was locked");
     hands.click(POWER, 22.0);
     soon();
     keep("power", &look(&session.viewer, 0));
