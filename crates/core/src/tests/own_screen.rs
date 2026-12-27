@@ -107,7 +107,7 @@ fn only_one_who_may_control_gets_one() {
     ask(&looking, &view, Some(TALL));
     let looking_only = Rights {
         control: false,
-        ..Rights::ALL
+        ..Rights::FIRST
     };
     host.node.set_rights(viewer.id(), looking_only).unwrap();
     // Taken away with the right.
@@ -190,7 +190,7 @@ fn who_may_not_look_isnt_told_of_the_screens() {
     let caller = Caller::paired(&host);
     let blind = Rights {
         view: false,
-        ..Rights::ALL
+        ..Rights::FIRST
     };
     host.node.set_rights(caller.id(), blind).unwrap();
     caller.block_on(async {

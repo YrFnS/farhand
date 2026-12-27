@@ -103,7 +103,7 @@ internal object PhoneSound {
         if (!allowed(context)) {
             throw BackendException(
                 BackendException.Kind.NotAllowed,
-                "farhand may not hear this phone. Open farhand on it and allow recording. " +
+                "This phone doesn't share its sound yet. On the phone, open farhand and tap \"Allow sound\". " +
                     "It takes what the phone plays, not the microphone.",
             )
         }

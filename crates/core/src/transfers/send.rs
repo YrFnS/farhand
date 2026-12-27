@@ -23,6 +23,7 @@ pub(super) const BROKE_OFF: &str =
 const LINGER: Duration = Duration::from_secs(2);
 
 /// Puts the files in line and returns. What comes of each arrives as events.
+/// Those that the device asked for stop when it may not browse any more.
 pub(crate) fn send(
     shared: &Arc<Shared>,
     device: DeviceId,
@@ -142,7 +143,14 @@ async fn work(shared: &Arc<Shared>, device: DeviceId, queue: &Arc<Queue>) {
 /// for files, when nothing has been for a moment.
 async fn idle(places: &Semaphore, own: Option<&ViewerHandle>) {
     let _all = places.acquire_many(STREAMS).await;
-    let Some(own) = own else { return };
+    if let Some(own) = own {
+        linger(own).await;
+    }
+}
+
+/// Resolves when no file has been on its way over a connection for a moment,
+/// or when it is over.
+pub(crate) async fn linger(own: &ViewerHandle) {
     let Progress::Open(session) = own.progress.borrow().clone() else {
         return;
     };
@@ -162,7 +170,7 @@ async fn idle(places: &Semaphore, own: Option<&ViewerHandle>) {
 /// One that never got as far as a stream.
 fn fail(shared: &Shared, device: DeviceId, job: Job, reason: &str) {
     let report = start(shared, device, &job);
-    shared.transfers.keep(job.ticket.id, device, job.file);
+    shared.transfers.keep(device, job);
     report.failed(reason);
 }
 
@@ -192,6 +200,7 @@ pub(super) fn explain_break(session: &Session, error: &Error) -> String {
 async fn send_one(shared: &Shared, session: &Session, job: Job) {
     let _on_its_way = OnItsWay::new(session);
     let mut report = start(shared, session.device, &job);
+    let mut rights = session.rights.subscribe();
     let sending = async {
         let (mut send, mut recv) = open_bi(&session.conn, StreamKind::File)
             .await
@@ -203,6 +212,9 @@ async fn send_one(shared: &Shared, session: &Session, job: Job) {
                 biased;
                 () = job.ticket.cancel.cancelled() => Err(String::from("Cancelled.")),
                 _ = session.over() => Err(String::from(BROKE_OFF)),
+                _ = rights.wait_for(|rights| job.file.fence.is_some() && !rights.browse) => {
+                    Err(String::from("The device may not take files from here any more."))
+                }
                 result = sending => result.map_err(|error| explain_break(session, &error)),
             }
         };
@@ -217,9 +229,7 @@ async fn send_one(shared: &Shared, session: &Session, job: Job) {
         Ok(()) => report.done(None),
         Err(reason) => {
             // Before the app hears of it, which may send it again at once.
-            shared
-                .transfers
-                .keep(job.ticket.id, session.device, job.file);
+            shared.transfers.keep(session.device, job);
             report.failed(reason);
         }
     }

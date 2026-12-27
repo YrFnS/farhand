@@ -23,6 +23,7 @@ pub fn try_all(env: &mut Env<'_>, backend: &JObject<'_>) -> Result<Vec<String>> 
         said.extend(audio(&backend));
         said.extend(input(&backend));
         said.extend(clipboard(&backend));
+        said.push(format!("places {:?}", backend.places()));
         said
     })
 }

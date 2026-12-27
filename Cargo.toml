@@ -72,6 +72,8 @@ qrcode = { version = "0.15", default-features = false, features = ["std"] }
 rqrr = { version = "0.11", default-features = false }
 # Linux: the system calls std has no names for, without unsafe.
 rustix = { version = "1.1.6", features = ["event", "fs", "pipe", "time"] }
+# Whether two paths are one file: std has no such answer for Windows.
+same-file = "1.0"
 serde = { version = "1.0", features = ["derive"] }
 serde_json = "1.0"
 # The password-authenticated key exchange behind pairing.

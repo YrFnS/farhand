@@ -7,6 +7,7 @@
 
 mod asks;
 mod away;
+mod browse;
 mod clipboard;
 mod fake;
 mod guard;

@@ -62,7 +62,7 @@ impl Default for Settings {
             port: 47800,
             discoverable: true,
             relay: RelayMode::Off,
-            new_device_rights: Rights::ALL,
+            new_device_rights: Rights::FIRST,
             pairing_seconds: 120,
             approval_seconds: 30,
             max_fps: 60,

@@ -19,7 +19,7 @@ fn rights_taken_while_a_session_begins_stay_taken() {
         app_version: "0".into(),
     };
     store.pair(DEVICE, &info).unwrap();
-    let rights = watch::Sender::new(Rights::ALL);
+    let rights = watch::Sender::new(Rights::FIRST);
     let (read, was_read) = channel();
     std::thread::scope(|scope| {
         scope.spawn(|| {

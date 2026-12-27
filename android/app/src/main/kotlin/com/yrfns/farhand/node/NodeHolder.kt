@@ -69,6 +69,7 @@ class NodeHolder(private val context: Context, private val host: HostGate, priva
         watchers -= watcher
     }
 
+    /** Says whether a screen of the app shows. */
     fun visible(visible: Boolean) = change(need.copy(visible = visible))
     fun transfers(count: Int) {
         if (count != need.transfers) change(need.copy(transfers = count))

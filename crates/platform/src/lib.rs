@@ -19,5 +19,5 @@ pub use clipboard::{Clipboard, Copied, OnClipboard};
 pub use codec::{Decoder, EncodedPicture, Encoder, EncoderSetup};
 pub use error::{Error, Result};
 pub use frame::{CpuPixels, DmaBuf, DmaBufPlane, Frame, GpuTexture, PixelFormat, Pixels, Plane};
-pub use host::{CaptureOptions, HostBackend, ScreenCapture, VideoSource};
+pub use host::{CaptureOptions, HostBackend, Place, ScreenCapture, VideoSource};
 pub use input::InputSink;

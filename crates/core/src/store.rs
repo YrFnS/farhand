@@ -266,6 +266,7 @@ fn both(a: Rights, b: Rights) -> Rights {
         clipboard: a.clipboard && b.clipboard,
         files: a.files && b.files,
         unattended: a.unattended && b.unattended,
+        browse: a.browse && b.browse,
     }
 }
 

@@ -55,6 +55,8 @@ interface HostBackend {
     fun openInput(): InputSink
     fun openAudio(): AudioSource
     fun clipboard(): Clipboard?
+    /** Where a device that may browse finds this phone's files. It gets no further. */
+    fun places(): List<Place>
 }
 
 /** One call at a time. Return quickly. */

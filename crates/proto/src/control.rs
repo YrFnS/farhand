@@ -24,6 +24,8 @@ pub enum StreamKind {
     /// Either way: `FileOffer`, back `FileAnswer`, the bytes, back
     /// `FileOutcome`.
     File,
+    /// Both ways: one `FolderAsk`, then the `FolderAnswer`s to it.
+    Folder,
 }
 
 /// Viewer to host, on the control stream.

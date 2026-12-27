@@ -81,6 +81,7 @@ bind_java_type! {
         non_null fn open_input() -> com.yrfns.farhand.core.InputSink,
         non_null fn open_audio() -> com.yrfns.farhand.core.AudioSource,
         fn clipboard() -> com.yrfns.farhand.core.Clipboard,
+        non_null fn places() -> JList,
     },
 }
 

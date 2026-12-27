@@ -1,6 +1,6 @@
 # What works
 
-As of December 26, 2026. The app has run between one Windows 11 PC with an
+As of December 27, 2026. The app has run between one Windows 11 PC with an
 NVIDIA card and one Android 13 phone. On one Hyprland PC with an NVIDIA card
 two farhands controlled each other, each on a private Hyprland 0.57.2 without a
 monitor, with keys and mouse played by the tests. Nobody has used it there by
@@ -28,6 +28,7 @@ is listed in
 | Clipboard | runs (Hyprland) | stand-in (Wine) | stand-in (emulator) |
 | Copied files, pasted on the other device | stand-in (Sway) | stand-in (Wine) | taking them compiles, giving them none |
 | Files | runs | runs | runs. Picking a folder compiles |
+| Looking through another device's files | stand-in (tests, made-up devices in the window) | compiles | stand-in (emulator), both ways |
 | A screen in the viewer's shape | stand-in (played Hyprland) | none | none |
 | Sound | runs | capture runs, playing compiles | stand-in (emulator), never listened to |
 | App windows, viewer | runs (Hyprland) | runs | runs |
@@ -66,17 +67,18 @@ without a graphics card.
   Windows doesn't repeat a key that a program presses, and the presses that
   repeat one come from the viewer and end with its session.
 - On NVIDIA cards under Linux pictures go through main memory: FFmpeg has no
-  direct way from the desktop to the card.
+  direct way from the desktop to the card. Accepted, as it costs little: on a
+  GTX 1050 Ti a 1440p picture takes 6.6 ms to encode from there, and 1080p 4 ms,
+  where 60 pictures a second leave 16.7 ms.
 - The phone's helper ends at each restart, and `scripts/android.sh helper`
   starts it again. Without it the clipboard is read only while farhand is open
   or after Copy is pressed.
 - A direct connection that breaks while a relay is in use can freeze the
   picture for up to 10 seconds: a bug in noq-proto 1.7.0, shortened here.
-- On NVIDIA and AMD cards a still screen on a slow line takes longer to get
-  sharp than from other encoders: a higher bitrate costs a key frame there. At
-  1440p and 1 Mbit/s text stayed unreadable from an NVIDIA card. Most
-  likely farhand gave up while the encoder still made up for its first
-  picture. It now waits for that, but no such card has shown it yet.
+- On a slow line a still screen takes long to get sharp. A 1440p page full of
+  small text gets there in 2.7 seconds at 3 Mbit/s from an NVIDIA card, and in
+  4.5 from the processor. At 1 Mbit/s neither gets it readable, which is
+  accepted as the line's limit. AMD's cards weren't measured.
 - A farhand that is to run as administrator asks at each start, also at login.
   Until someone at the PC says yes it runs without those rights, and while the
   question is open devices get no picture.
@@ -103,8 +105,13 @@ without a graphics card.
 
 ## Choices
 
-- Files from the other device are picked in that device's own window, and need
-  the right to control it. farhand shows no list of its folders.
+- A device sees another one's files only with a right of its own, which pairing
+  never gives and which can't be turned on while that device controls this one.
+  It then sees all files the person at that device could open, except farhand's
+  own, and can fetch but not change them. The device says when somebody looks.
+  An Android phone also needs Android's own switch for all files.
+- During a session files can also be picked in the other device's own window.
+  That needs the right to control it and not the one above.
 - Files copied on a PC go to the other device at once, so that pasting never
   waits. The limit is the one for every copy, 16 MB at first. Larger ones go
   through "Send files". Both rights are needed, for the clipboard and for

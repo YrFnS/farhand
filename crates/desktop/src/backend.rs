@@ -1,12 +1,13 @@
 //! This PC as a device that can be controlled: its desktop, joined to the
 //! encoders. The only file that knows the two system crates.
 
+use std::path::PathBuf;
 use std::sync::{Arc, Mutex, PoisonError};
 
 use farhand_media::{Memory, OpusSource, PipelineSource};
 use farhand_platform::{
-    AudioSource, CaptureOptions, Clipboard, Error, HostBackend, InputSink, Result, ScreenCapture,
-    SoundCapture, VideoSource,
+    AudioSource, CaptureOptions, Clipboard, Error, HostBackend, InputSink, Place, Result,
+    ScreenCapture, SoundCapture, VideoSource,
 };
 use farhand_proto::{PointerLook, PowerAct, Screen, VideoRequest, WakeTarget};
 #[cfg(target_os = "linux")]
@@ -229,6 +230,26 @@ impl HostBackend for Pc {
 
     fn power(&self, act: PowerAct) -> Result<()> {
         system::power(act)
+    }
+
+    fn places(&self) -> Result<Vec<Place>> {
+        let home = dirs::home_dir().map(|path| Place {
+            name: "Home".into(),
+            path,
+        });
+        let mut places: Vec<Place> = home.into_iter().collect();
+        #[cfg(windows)]
+        places.extend(('A'..='Z').filter_map(|letter| {
+            let path = PathBuf::from(format!("{letter}:\\"));
+            let name = format!("Disk {letter}:");
+            path.is_dir().then_some(Place { name, path })
+        }));
+        #[cfg(not(windows))]
+        places.push(Place {
+            name: "Whole computer".into(),
+            path: PathBuf::from("/"),
+        });
+        Ok(places)
     }
 
     fn wake_targets(&self) -> Vec<WakeTarget> {

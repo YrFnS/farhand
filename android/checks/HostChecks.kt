@@ -3,15 +3,19 @@ package com.yrfns.farhand.checks.host
 import android.view.KeyEvent
 import com.yrfns.farhand.core.Codec
 import com.yrfns.farhand.host.AnnexB
+import com.yrfns.farhand.host.ClipboardReading
 import com.yrfns.farhand.host.Clips
 import com.yrfns.farhand.host.CopyButton
 import com.yrfns.farhand.host.HostReport
+import com.yrfns.farhand.host.HostStatus
 import com.yrfns.farhand.host.KeyTable
 import com.yrfns.farhand.host.Keys
+import com.yrfns.farhand.host.Level
 import com.yrfns.farhand.host.Pace
 import com.yrfns.farhand.host.Problems
 import com.yrfns.farhand.host.Quiet
 import com.yrfns.farhand.host.Size
+import com.yrfns.farhand.host.Way
 import com.yrfns.farhand.host.fit
 import com.yrfns.farhand.host.fitSupported
 import com.yrfns.farhand.host.insertText
@@ -30,6 +34,34 @@ fun main() {
     pacing()
     small()
     report()
+    levels()
+}
+
+private fun levels() {
+    val basic = HostStatus(
+        screen = Way.App, asksFirst = true, sound = Way.None, touch = Way.App,
+        clipboard = ClipboardReading.WhileOpen, canShowNotice = true,
+    )
+    check("control is basic without a computer, and full only with the helper for all of it") {
+        same(basic.level, Level.Basic)
+        same(basic.copy(asksFirst = false).level, Level.Basic)
+        same(basic.copy(screen = Way.Helper, sound = Way.Helper).level, Level.Basic)
+        same(basic.copy(screen = Way.Helper, touch = Way.Helper).level, Level.Full)
+    }
+    check("without the notice or a hand nothing controls the phone, helper or not") {
+        same(basic.copy(touch = Way.None).level, Level.Off)
+        same(basic.copy(canShowNotice = false).level, Level.Off)
+        same(basic.copy(screen = Way.Helper, touch = Way.Helper, canShowNotice = false).level, Level.Off)
+    }
+    check("what a viewer is told to tap is what the phone's screen says") {
+        val main = File(System.getProperty("repo"), "android/app/src/main")
+        val titles = File(main, "res/values/host_strings.xml").readText()
+        for ((name, file) in listOf("notice" to "PhoneBackend", "touch" to "PhoneInput", "sound" to "PhoneMedia")) {
+            val title = Regex("name=\"host_step_$name\">([^<]+)<").find(titles)!!.groupValues[1]
+            val told = File(main, "kotlin/com/yrfns/farhand/host/$file.kt").readText()
+            check("tap \\\"$title\\\"" in told) { "$file doesn't say $title" }
+        }
+    }
 }
 
 private fun report() {

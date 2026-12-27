@@ -27,7 +27,7 @@ macro_rules! load_all {
 
 load_all! {
     JDeviceInfoAPI, JRightsAPI, JScreenAPI, JPairedDeviceAPI, JNearbyDeviceAPI,
-    JPairingOfferAPI, JVideoRequestAPI, JVideoParamsAPI, JAudioParamsAPI,
+    JPairingOfferAPI, JFolderAPI, JFolderEntryAPI, JPlaceAPI, JVideoRequestAPI, JVideoParamsAPI, JAudioParamsAPI,
     JClipboardContentAPI, JSessionStatusAPI, JTransferStatusAPI, JStatsAPI,
     JSettingsAPI, JEncodedPictureAPI, JEncodedSoundAPI, JCoreExceptionAPI,
     JBackendExceptionAPI, JInputSinkAPI, JVideoSourceAPI, JAudioSourceAPI,

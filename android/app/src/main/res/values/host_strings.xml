@@ -21,7 +21,7 @@
     <string name="host_step_sound">Allow sound</string>
     <string name="host_step_sound_why">Sends what this phone plays to the other device. Android calls it recording. The microphone is not used.</string>
     <string name="host_step_ask">Share the screen without asking</string>
-    <string name="host_step_ask_why">Android asks each time another device wants to see the screen, and may stop when the phone locks. Run farhand\'s setup once from a PC to end that.</string>
+    <string name="host_step_ask_why">Android asks each time another device wants to see the screen, and may stop when the phone locks. The setup from a computer ends that.</string>
     <string name="host_step_helper">Start the helper</string>
-    <string name="host_step_helper_why">It touches faster, works on the lock screen and reads the clipboard in the background. Run farhand\'s setup from a PC after each restart of the phone.</string>
+    <string name="host_step_helper_why">It touches faster, works on the lock screen and reads the clipboard in the background. The setup from a computer starts it, again after each restart of the phone.</string>
 </resources>

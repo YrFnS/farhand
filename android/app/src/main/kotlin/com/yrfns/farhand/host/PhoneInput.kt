@@ -15,8 +15,7 @@ import com.yrfns.farhand.helper.HelperLink
 
 internal fun noHand() = BackendException(
     BackendException.Kind.NotAllowed,
-    "The phone doesn't let farhand touch the screen. Turn on farhand in its accessibility settings, " +
-        "or run farhand's setup from a PC.",
+    "This phone can be seen but not touched yet. On the phone, open farhand and tap \"Turn on touch\".",
 )
 
 /**

@@ -17,39 +17,65 @@ component Picture inherits Rectangle {
     }
 }
 
-component DeviceCard inherits Card {
+component Who inherits HorizontalLayout {
+    in property <Device> device;
+    spacing: 14px;
+    VerticalLayout { alignment: center; Picture { platform: root.device.platform; } }
+    VerticalLayout {
+        alignment: center;
+        spacing: 3px;
+        horizontal-stretch: 1;
+        Body { text: root.device.name; font-weight: 600; overflow: elide; vertical-alignment: top; }
+        HorizontalLayout {
+            spacing: 6px;
+            VerticalLayout {
+                alignment: center;
+                Rectangle { width: 7px; height: 7px; border-radius: 3.5px; background: root.device.nearby ? Theme.good : Theme.muted; }
+            }
+            Hint { text: root.device.status; wrap: no-wrap; overflow: elide; horizontal-stretch: 1; }
+        }
+    }
+}
+
+component Acts inherits HorizontalLayout {
+    in property <Device> device;
+    spacing: 8px;
+    if root.device.can-wake : Btn { text: "Wake"; clicked => { Act.wake(root.device.id); } }
+    Btn { text: "Connect"; kind: Kind.primary; clicked => { Act.connect(root.device.id); } }
+    Btn { icon: @image-url("icons/send.svg"); label: "Send files to " + root.device.name; clicked => { Act.send-files(root.device.id); } }
+    Btn { icon: @image-url("icons/folder.svg"); label: "Send a folder to " + root.device.name; clicked => { Act.send-folder(root.device.id); } }
+    Btn { icon: @image-url("icons/receive.svg"); label: "Get files from " + root.device.name; clicked => { Act.browse(root.device.id); } }
+}
+
+component More inherits VerticalLayout {
     in property <Device> device;
     callback details();
-    height: 74px;
-    HorizontalLayout {
+    alignment: center;
+    Btn { icon: @image-url("icons/chevron.svg"); label: "Rights and name of " + root.device.name; kind: Kind.quiet; clicked => { root.details(); } }
+}
+
+component DeviceCard inherits Card {
+    in property <Device> device;
+    /// The buttons go below the name.
+    in property <bool> narrow;
+    callback details();
+    height: root.narrow ? 120px : 74px;
+    if !root.narrow : HorizontalLayout {
         padding: 14px;
-        spacing: 14px;
-        VerticalLayout { alignment: center; Picture { platform: root.device.platform; } }
-        VerticalLayout {
-            alignment: center;
-            spacing: 3px;
-            horizontal-stretch: 1;
-            Body { text: root.device.name; font-weight: 600; overflow: elide; vertical-alignment: top; }
-            HorizontalLayout {
-                spacing: 6px;
-                VerticalLayout {
-                    alignment: center;
-                    Rectangle { width: 7px; height: 7px; border-radius: 3.5px; background: root.device.nearby ? Theme.good : Theme.muted; }
-                }
-                Hint { text: root.device.status; wrap: no-wrap; overflow: elide; horizontal-stretch: 1; }
-            }
+        spacing: 8px;
+        Who { device: root.device; horizontal-stretch: 1; }
+        VerticalLayout { alignment: center; Acts { device: root.device; } }
+        More { device: root.device; details => { root.details(); } }
+    }
+    if root.narrow : VerticalLayout {
+        padding: 14px;
+        spacing: 12px;
+        HorizontalLayout {
+            spacing: 8px;
+            Who { device: root.device; horizontal-stretch: 1; }
+            More { device: root.device; details => { root.details(); } }
         }
-        VerticalLayout {
-            alignment: center;
-            HorizontalLayout {
-                spacing: 8px;
-                if root.device.can-wake : Btn { text: "Wake"; clicked => { Act.wake(root.device.id); } }
-                Btn { text: "Connect"; kind: Kind.primary; clicked => { Act.connect(root.device.id); } }
-                Btn { icon: @image-url("icons/send.svg"); label: "Send files to " + root.device.name; clicked => { Act.send-files(root.device.id); } }
-                Btn { icon: @image-url("icons/folder.svg"); label: "Send a folder to " + root.device.name; clicked => { Act.send-folder(root.device.id); } }
-                Btn { icon: @image-url("icons/chevron.svg"); label: "Rights and name of " + root.device.name; kind: Kind.quiet; clicked => { root.details(); } }
-            }
-        }
+        HorizontalLayout { alignment: start; Acts { device: root.device; } }
     }
 }
 
@@ -84,6 +110,7 @@ export component DevicesPage inherits Rectangle {
             if Data.sessions.length > 0 && Data.devices.length > 0 : Section { text: "Paired"; }
             for device[i] in Data.devices : DeviceCard {
                 device: device;
+                narrow: root.width < 560px;
                 details => { root.details(i); }
             }
             if Data.devices.length == 0 : Card {
@@ -141,8 +168,10 @@ export component DetailsPage inherits Rectangle {
                         Toggle { label: "Clipboard"; checked: root.device.clipboard; toggled(on) => { Act.set-right(root.device.id, 2, on); } } }
                     Row { name: "Send files here"; hint: "They land in your download folder and never replace a file.";
                         Toggle { label: "Files"; checked: root.device.files; toggled(on) => { Act.set-right(root.device.id, 3, on); } } }
-                    Row { name: "Connect without asking"; hint: "It gets in while nobody is here to say yes. When off, this PC asks each time."; last: true;
+                    Row { name: "Connect without asking"; hint: "It gets in while nobody is here to say yes. When off, this PC asks each time.";
                         Toggle { label: "Unattended"; checked: root.device.unattended; toggled(on) => { Act.set-right(root.device.id, 4, on); } } }
+                    Row { name: "Look through all files here"; hint: "It can open every folder that you can, and copy any file to itself. It can't change or delete anything."; last: true;
+                        Toggle { label: "All files"; checked: root.device.browse; toggled(on) => { Act.set-right(root.device.id, 5, on); } } }
                 }
             }
             Section { text: "Name"; }

@@ -5,7 +5,7 @@ use std::sync::{Arc, OnceLock};
 use std::time::Duration;
 
 use farhand_platform::{
-    AudioPacket, AudioSource, Clipboard, EncodedPicture, HostBackend, InputSink, Result,
+    AudioPacket, AudioSource, Clipboard, EncodedPicture, HostBackend, InputSink, Place, Result,
     VideoSource,
 };
 use farhand_proto::{AudioParams, Screen, VideoParams, VideoRequest};
@@ -46,6 +46,13 @@ impl HostBackend for Backend {
         jvm::call(|env| {
             let screens = self.java.screens(env)?;
             from_list(env, &screens)
+        })
+    }
+
+    fn places(&self) -> Result<Vec<Place>> {
+        jvm::call(|env| {
+            let places = self.java.places(env)?;
+            from_list(env, &places)
         })
     }
 

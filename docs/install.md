@@ -19,15 +19,19 @@ installed apps.
 1. Open the file that ends in `android.apk` on the phone. Android asks whether
    your browser may install apps.
 2. To control other devices, that is all.
-3. For touch from another device, switch on farhand's accessibility service in
-   Android's settings. If the switch is grey, open farhand's **App info**, press
-   the three dots and **Allow restricted settings**, then try again.
+3. **Basic control** of the phone from another device takes nothing but the phone.
+   farhand's first screen lists what is still missing: notifications, touch and,
+   if you want it, sound. If the switch for touch is grey, open farhand's **App
+   info**, press the three dots and **Allow restricted settings**, then try
+   again. Android asks on the phone at each connection.
 
-**To reach the phone at any time**, also when it is locked, farhand needs its
-helper, which a computer starts:
+**Full control** is for those who want more: no question at each connection, and
+the lock screen too. It needs farhand's helper, which a computer starts:
 
 1. Turn on USB debugging in the phone's developer options and plug it into a
-   computer.
+   computer. Some phones, such as Realme, Oppo, OnePlus and Xiaomi, also want
+   "Disable permission monitoring" or "USB debugging (Security settings)", and a
+   restart.
 2. Get [Android's platform tools](https://developer.android.com/tools/releases/platform-tools)
    and [`farhand-setup.sh`](../android/scripts/farhand-setup.sh).
 3. Run these two. On Windows use PowerShell:
@@ -38,7 +42,8 @@ helper, which a computer starts:
    ```
 
 After each restart of the phone and each update of farhand, run the last one
-again with `helper` in place of `setup`.
+again with `helper` in place of `setup`. With `undo` it takes everything back;
+then turn USB debugging off.
 
 A farhand that you built yourself has another signature. Take it off the phone
 before you install the download, and pair again.
@@ -122,6 +127,15 @@ powershell -ExecutionPolicy Bypass -File scripts\android.ps1
 Open farhand on both. On one press **Pair a device**. On the other type the
 code, scan it with the phone, or paste the link. Do this once for each two
 devices. They have to be on the same network, or in the same VPN.
+
+## Files from the other device
+
+1. On the device that has the files, open the other one's settings in farhand and
+   turn on **Look through all files here**. An Android phone then opens its own
+   page: allow access to all files there.
+2. On the other device press **Get files**, pick, and press **Get**.
+
+Pairing alone never allows this, and the device says when somebody looks.
 
 ## Later
 

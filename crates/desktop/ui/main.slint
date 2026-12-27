@@ -6,6 +6,7 @@ import { DevicesPage, DetailsPage } from "devices.slint";
 import { PairPage } from "pair.slint";
 import { TransfersPage } from "transfers.slint";
 import { SettingsPage } from "settings.slint";
+import { FilesPage } from "files.slint";
 import { AboutPage } from "about.slint";
 
 export { Theme }
@@ -37,9 +38,11 @@ component Tab inherits Rectangle {
 }
 
 export component MainWindow inherits Window {
-    // Devices, transfers, settings, about; then one device's page and pairing.
+    // Devices, transfers, settings, about; then one device's page, pairing and
+    // another device's files.
     in-out property <int> page;
     in-out property <int> chosen;
+    changed page => { if (root.page != 6) { Act.browse-over(); } }
     public function theme(choice: int) { Theme.choose(choice); }
     title: "farhand";
     icon: @image-url("../assets/icon.png");
@@ -105,6 +108,7 @@ export component MainWindow inherits Window {
                 if root.page == 2 : SettingsPage { }
                 if root.page == 3 : AboutPage { }
                 if root.page == 4 && root.chosen < Data.devices.length : DetailsPage { device: Data.devices[root.chosen]; back => { root.page = 0; } }
+                if root.page == 6 : FilesPage { back => { root.page = 0; } }
                 if root.page == 5 : PairPage { target: pair-target.id; back => { Act.close-pairing(); root.page = 0; } }
             }
         }

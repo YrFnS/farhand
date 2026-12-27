@@ -7,7 +7,7 @@ use farhand_proto::{FileAnswer, FileOffer, FileOutcome, MAX_MESSAGE};
 use tokio::io::{AsyncRead, AsyncWrite, AsyncWriteExt};
 
 use super::wire::{broken, read_message, write_message};
-use super::{CHUNK, Outgoing, blocking, hash_up_to};
+use super::{CHUNK, Fence, Outgoing, blocking, hash_up_to};
 use crate::{Error, Result};
 
 /// Offers one file and sends what the other device lacks of it.
@@ -29,8 +29,8 @@ where
         path: file.path.display().to_string(),
         source,
     };
-    let path = file.path.clone();
-    let mut source = blocking(move || Source::open(&path))
+    let (path, fence) = (file.path.clone(), file.fence.clone());
+    let mut source = blocking(move || Source::open(&path, fence.as_deref()))
         .await
         .flatten()
         .map_err(storage)?;
@@ -204,7 +204,7 @@ pub(super) struct Source {
 }
 
 impl Source {
-    pub(super) fn open(path: &Path) -> io::Result<Self> {
+    pub(super) fn open(path: &Path, fence: Option<&Fence>) -> io::Result<Self> {
         // Opening a pipe would wait for its other end.
         if !fs::metadata(path)?.is_file() {
             return Err(io::Error::new(
@@ -212,7 +212,10 @@ impl Source {
                 "it isn't a file any more",
             ));
         }
-        let file = File::open(path)?;
+        let file = match fence {
+            Some(fence) => fence.open(path)?,
+            None => File::open(path)?,
+        };
         let info = file.metadata()?;
         Ok(Self {
             size: info.len(),

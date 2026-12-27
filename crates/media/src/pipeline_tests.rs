@@ -243,3 +243,40 @@ fn text_gets_readable_beside_what_always_moves() {
     }
     assert!(seen[0] < 20.0 && seen[1] > 28.0, "{seen:.1?} dB");
 }
+
+/// Not a test but a measurement, for a graphics card that is there:
+/// `cargo test --release -p farhand-media -- --ignored --nocapture slow_line`
+#[test]
+#[ignore = "measures, and takes a while"]
+fn slow_line() {
+    let (width, height) = (2560, 1440);
+    let whole = page(width, height);
+    for kbps in [1_000, 3_000] {
+        let desk = desk([page(width, height).frame()]);
+        let request = VideoRequest {
+            fit: None,
+            max_kbps: kbps,
+            ..request()
+        };
+        let mut source = PipelineSource::new(&request, opener(&desk)).unwrap();
+        let mut decoder = VideoDecoder::software().unwrap();
+        decoder.configure(&source.params()).unwrap();
+        let (start, mut bytes, mut readable) = (Instant::now(), 0, None);
+        let mut last = 0.0;
+        while start.elapsed() < Duration::from_secs(20) {
+            let Some(picture) = source.next(Duration::from_millis(500)).unwrap() else {
+                break;
+            };
+            bytes += picture.bytes.len();
+            if let Some(shown) = decoder.decode(&picture.bytes).unwrap() {
+                last = likeness(&shown, &whole);
+                if last > 28.0 && readable.is_none() {
+                    readable = Some((start.elapsed(), bytes));
+                }
+            }
+        }
+        println!(
+            "{kbps} kbit/s: readable after {readable:?}, at the end {last:.1} dB and {bytes} bytes"
+        );
+    }
+}

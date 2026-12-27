@@ -10,6 +10,7 @@ use crate::api::{
     SessionStatus, TransferId, ViewerEvents,
 };
 use crate::files::Files;
+use crate::folders::Browser;
 use crate::pairing::exchange::By;
 use crate::pairing::link::PairingLink;
 use crate::running::Running;
@@ -348,6 +349,14 @@ impl Node {
     pub fn send_clipboard(&self, device: DeviceId, content: &ClipboardContent) -> Result<()> {
         let sending = copy::send(&self.shared, device, content);
         self.shared.runtime.block_on(sending)
+    }
+
+    /// Looks through the files of another device, if it allows that.
+    pub fn browse(&self, device: DeviceId) -> Result<Browser> {
+        if self.shared.store.device(device).is_none() {
+            return Err(Error::NotPaired);
+        }
+        Ok(Browser::new(&self.shared, device))
     }
 
     pub fn cancel_transfer(&self, transfer: TransferId) {

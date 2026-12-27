@@ -43,8 +43,8 @@ Not all of this has run on real devices yet: see [how far it is](#how-far-it-is)
 
 - One clipboard for both devices, small files copied on a PC included, and the
   other device's sound.
-- Send files and folders, or fetch files from the other device. On Android also
-  from the share menu.
+- Send files and folders, on Android also from the share menu. Or look through
+  the other device's folders and get what you need, if it allows that.
 
 **Reach**
 
@@ -53,8 +53,8 @@ Not all of this has run on real devices yet: see [how far it is](#how-far-it-is)
 
 **Stay in charge**
 
-- Each device has its own rights: see, control, clipboard, files, and whether it
-  may connect without asking.
+- Each device has its own rights: see, control, clipboard, files, looking
+  through all files, and whether it may connect without asking.
 - The controlled device always shows it. A stop key ends every session on a PC.
 
 | What a device may do | Files on their way |

@@ -92,6 +92,8 @@ private class Worker : HostBackend {
         override fun setFiles(paths: Array<String>) { said += "files ${paths.asList()}" }
     }
 
+    override fun places() = listOf(Place(NAME, "/a/صور"))
+
     lateinit var later: OnClipboard
 }
 
@@ -134,7 +136,7 @@ internal fun workingBackend() {
         "set Some(Ok(()))",
     ) + List(2) {
         "second ClipboardContent { text: Some(\"copied\"), html: None, png: Some([1]) }"
-    }
+    } + "places Ok([Place { name: \"هاتف 📱 a\\0b\", path: \"/a/صور\" }])"
     val found = tryBackend(worker).asList()
     same(expected.size, found.size, found)
     expected.zip(found).forEach { (one, other) -> same(one, other) }
@@ -163,6 +165,7 @@ internal fun throwingBackend() {
         override fun openAudio() = no(BackendException.Kind.Lost)
         override fun openInput() = no(BackendException.Kind.Failed)
         override fun clipboard(): Clipboard = throw StackOverflowError("deep")
+        override fun places(): List<Place> = no(BackendException.Kind.NotAllowed)
     })
     same(
         listOf(
@@ -171,6 +174,7 @@ internal fun throwingBackend() {
             "open_audio Lost(\"no Lost\")",
             "open_input Failed(\"no Failed\")",
             "no clipboard",
+            "places Err(NotAllowed(\"no NotAllowed\"))",
         ),
         said.asList(),
     )
@@ -198,13 +202,14 @@ internal fun throwingBackend() {
             override fun close() { closed += "input" }
         }
         override fun clipboard() = null
+        override fun places() = emptyList<Place>()
     })
     same(
         listOf(
             "screens Ok([])",
             "open_video Failed(\"-1 can't be a number of frames a second\")",
             "open_audio Unsupported(\"no Unsupported\")",
-        ) + List(8) { "input Ok(())" } + listOf("input Err(Lost(\"no Lost\"))", "no clipboard"),
+        ) + List(8) { "input Ok(())" } + listOf("input Err(Lost(\"no Lost\"))", "no clipboard", "places Ok([])"),
         half.asList(),
     )
     same(listOf("video", "audio", "input"), closed)

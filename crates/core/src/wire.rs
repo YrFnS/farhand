@@ -133,8 +133,7 @@ where
     decode(&bytes)
 }
 
-/// Higher goes first: control and input, then the rest in `StreamKind`'s
-/// order.
+/// Higher goes first: control and input, and files last.
 pub(crate) fn priority(kind: StreamKind) -> i32 {
     match kind {
         StreamKind::Input => 5,
@@ -142,7 +141,9 @@ pub(crate) fn priority(kind: StreamKind) -> i32 {
         StreamKind::Video => 2,
         StreamKind::Clipboard => 1,
         StreamKind::CopiedFiles => 0,
-        StreamKind::File => -1,
+        // A person waits for the list.
+        StreamKind::Folder => -1,
+        StreamKind::File => -2,
     }
 }
 

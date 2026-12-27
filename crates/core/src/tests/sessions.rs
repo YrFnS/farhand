@@ -31,7 +31,7 @@ fn approval_is_over(device: &Device, asked: ApprovalId) {
 fn attended(host: &Device, viewer: &Device) {
     let rights = Rights {
         unattended: false,
-        ..Rights::ALL
+        ..Rights::FIRST
     };
     host.node.set_rights(viewer.id(), rights).unwrap();
 }
@@ -45,7 +45,7 @@ fn a_session_begins_and_ends_on_both_sides() {
         panic!("{welcome:?}")
     };
     assert_eq!(info.name, "host");
-    assert_eq!(rights, Rights::ALL);
+    assert_eq!(rights, Rights::FIRST);
     assert_eq!(screens.len(), 1);
 
     let hosted = host.wait_started(Role::Host);
@@ -125,7 +125,7 @@ fn unattended_access_is_a_yes_and_unpairing_a_no() {
     let view = Arc::new(View::new());
     let looking = viewer.node.connect(host.id(), view.clone()).unwrap();
     approval(&host);
-    host.node.set_rights(viewer.id(), Rights::ALL).unwrap();
+    host.node.set_rights(viewer.id(), Rights::FIRST).unwrap();
     view.log
         .wait(|seen| matches!(seen, Seen::Welcome(..)).then_some(()));
     drop(looking);
@@ -173,7 +173,7 @@ fn view_is_checked_at_the_start_and_while_it_runs() {
     let blind = Rights {
         view: false,
         control: false,
-        ..Rights::ALL
+        ..Rights::FIRST
     };
     host.node.set_rights(viewer.id(), blind).unwrap();
     let (looking, view) = viewer.look_at(&host);
@@ -188,9 +188,9 @@ fn view_is_checked_at_the_start_and_while_it_runs() {
         .wait(|seen| matches!(seen, Seen::AudioStopped(_)).then_some(()));
     assert!(host.system.log.all().is_empty(), "nothing was opened");
 
-    host.node.set_rights(viewer.id(), Rights::ALL).unwrap();
+    host.node.set_rights(viewer.id(), Rights::FIRST).unwrap();
     view.log
-        .wait(|seen| (*seen == Seen::Rights(Rights::ALL)).then_some(()));
+        .wait(|seen| (*seen == Seen::Rights(Rights::FIRST)).then_some(()));
     view.log
         .wait(|seen| matches!(seen, Seen::Screens(s) if s.len() == 1).then_some(()));
     looking.start_video(request()).unwrap();
@@ -226,7 +226,7 @@ fn control_is_checked_and_what_is_held_is_released() {
 
     let hands_off = Rights {
         control: false,
-        ..Rights::ALL
+        ..Rights::FIRST
     };
     host.node.set_rights(viewer.id(), hands_off).unwrap();
     host.system
@@ -238,9 +238,9 @@ fn control_is_checked_and_what_is_held_is_released() {
     assert_eq!(host.system.inputs(), [key(true)]);
 
     host.wait_alone();
-    host.node.set_rights(viewer.id(), Rights::ALL).unwrap();
+    host.node.set_rights(viewer.id(), Rights::FIRST).unwrap();
     view.log
-        .wait(|seen| (*seen == Seen::Rights(Rights::ALL)).then_some(()));
+        .wait(|seen| (*seen == Seen::Rights(Rights::FIRST)).then_some(()));
     looking.input(key(true));
     eventually(|| host.system.inputs().len() == 2);
 }
@@ -264,7 +264,7 @@ fn a_system_that_needs_time_gets_its_input_before_the_first_event() {
     // Only while the other device may control this one.
     let hands_off = Rights {
         control: false,
-        ..Rights::ALL
+        ..Rights::FIRST
     };
     host.node.set_rights(viewer.id(), hands_off).unwrap();
     host.system
@@ -272,7 +272,7 @@ fn a_system_that_needs_time_gets_its_input_before_the_first_event() {
         .wait(|done| (*done == Done::Released).then_some(()));
     assert_eq!(opened(), 1);
     host.wait_alone();
-    host.node.set_rights(viewer.id(), Rights::ALL).unwrap();
+    host.node.set_rights(viewer.id(), Rights::FIRST).unwrap();
     eventually(|| opened() == 2);
 }
 

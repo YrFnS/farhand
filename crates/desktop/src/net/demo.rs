@@ -146,7 +146,14 @@ impl Demo {
         self.events.event(Event::SessionStarted(status));
     }
 
-    fn transfer(self, device: DeviceId, name: &str, size: u64, direction: Direction, seconds: u64) {
+    pub(super) fn transfer(
+        self,
+        device: DeviceId,
+        name: &str,
+        size: u64,
+        direction: Direction,
+        seconds: u64,
+    ) {
         let name = name.to_owned();
         let id = TransferId(self.number());
         thread::spawn(move || {

@@ -7,8 +7,10 @@ import com.yrfns.farhand.R
 import com.yrfns.farhand.core.PairedDevice
 import com.yrfns.farhand.core.Platform
 import com.yrfns.farhand.ui.rightsRows
+import com.yrfns.farhand.files.BrowseActivity
 import com.yrfns.farhand.files.SendActivity
 import com.yrfns.farhand.files.sendClipboard
+import com.yrfns.farhand.host.AllFiles
 import com.yrfns.farhand.node.NodeEvent
 import com.yrfns.farhand.settings.checkName
 import com.yrfns.farhand.ui.FarhandActivity
@@ -35,13 +37,15 @@ class DeviceActivity : FarhandActivity() {
     private var body: LinearLayout? = null
     private var shown: PairedDevice? = null
     private var shownAsleep = false
+    private var shownLacks: List<String> = emptyList()
+    private var shownClosed = false
 
     override fun onOpen() = Unit
 
     override fun onShow() = refresh()
 
     override fun onNode(event: NodeEvent) {
-        if (event in setOf(NodeEvent.Devices, NodeEvent.Nearby, NodeEvent.Sessions)) refresh()
+        if (event in setOf(NodeEvent.Devices, NodeEvent.Nearby, NodeEvent.Sessions, NodeEvent.Host)) refresh()
     }
 
     private fun refresh() {
@@ -52,9 +56,14 @@ class DeviceActivity : FarhandActivity() {
             return
         }
         val asleep = holder.mayWake(device)
-        if (device == shown && asleep == shownAsleep) return
+        // Only for a device that may see or touch this phone.
+        val lacks = if (device.rights.view || device.rights.control) app.host.lacks() else emptyList()
+        val closed = device.rights.browse && !AllFiles.allowed()
+        if (device == shown && asleep == shownAsleep && lacks == shownLacks && closed == shownClosed) return
         shown = device
         shownAsleep = asleep
+        shownLacks = lacks
+        shownClosed = closed
         root.removeAllViews()
         body = page(device.name).apply { fill(device) }
     }
@@ -65,14 +74,31 @@ class DeviceActivity : FarhandActivity() {
         if (shownAsleep) addView(button(getString(R.string.wake)) { wake(device) }, wide(top = 8))
         addView(button(getString(R.string.send_files)) { sendFiles(device) }, wide(top = 8))
         addView(button(getString(R.string.send_folder)) { startActivity(SendActivity.folderIntent(this@DeviceActivity, device.id)) }, wide(top = 8))
+        addView(button(getString(R.string.get_files)) { getFiles(device) }, wide(top = 8))
         addView(button(getString(R.string.send_clipboard)) { sendClipboard(device.id) }, wide(top = 8))
+        if (shownLacks.isNotEmpty()) card(getString(R.string.lacks_title, device.name)) {
+            row(shownLacks.joinToString(), getString(R.string.lacks_help)) {
+                startActivity(
+                    Intent(this@DeviceActivity, HomeActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_CLEAR_TOP or Intent.FLAG_ACTIVITY_SINGLE_TOP),
+                )
+            }
+        }
+        if (shownClosed) card(getString(R.string.files_closed_title, device.name)) {
+            row(getString(R.string.allow_all_files), getString(R.string.allow_all_files_why)) {
+                if (!AllFiles.ask(this@DeviceActivity)) notice(getString(R.string.no_such_screen))
+            }
+        }
         card(getString(R.string.may_do_here, device.name)) {
             rightsRows(device.rights) { rights ->
                 // The switch already shows it. Building the page anew would lose the place in it.
+                val opened = rights.browse && shown?.rights?.browse == false
                 shown = shown?.copy(rights = rights)
                 if (holder.ask { it.setRights(device.id, rights) } == null) {
                     shown = null
                     refresh()
+                } else if (opened && !AllFiles.allowed()) {
+                    // The right is worth nothing without it.
+                    AllFiles.ask(this@DeviceActivity)
                 }
             }
         }
@@ -88,6 +114,11 @@ class DeviceActivity : FarhandActivity() {
     private fun connect(device: PairedDevice) =
         app.lock.beforeConnecting(this, getString(R.string.connect_to, device.name)) {
             startActivity(ViewerActivity.intent(this, device.id))
+        }
+
+    private fun getFiles(device: PairedDevice) =
+        app.lock.beforeConnecting(this, getString(R.string.connect_to, device.name)) {
+            startActivity(BrowseActivity.intent(this, device.id))
         }
 
     private fun wake(device: PairedDevice) {

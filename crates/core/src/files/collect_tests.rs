@@ -52,8 +52,8 @@ fn nothing_too_much_and_missing_are_errors() {
         write(dir.path(), &format!("f/{n}"));
     }
     let folder = [dir.path().join("f")];
-    assert_eq!(collect_up_to(&folder, 4).unwrap().len(), 4);
-    assert!(collect_up_to(&folder, 3).is_err());
+    assert_eq!(collect_up_to(&folder, 4, None).unwrap().len(), 4);
+    assert!(collect_up_to(&folder, 3, None).is_err());
 }
 
 #[test]
@@ -107,4 +107,25 @@ fn names_that_other_systems_refuse_are_changed() {
     .unwrap();
     let found = collect(&[dir.path().join("f")]).unwrap();
     assert_eq!(names(&found), ["f/10_30_.png", "f/_aux.c", "f/__.x"]);
+}
+
+#[test]
+fn a_closed_folder_stays_closed_however_it_is_reached() {
+    let dir = TempDir::new().unwrap();
+    let root = fs::canonicalize(dir.path()).unwrap();
+    write(&root, "home/a.txt");
+    let secret = write(&root, "home/farhand/key");
+    let own = root.join("home/farhand");
+    let fence = Fence::new(vec![root.clone()], &own).unwrap();
+    #[cfg(unix)]
+    {
+        std::os::unix::fs::symlink(&secret, root.join("home/link")).unwrap();
+        std::os::unix::fs::symlink(&own, root.join("way")).unwrap();
+        assert!(collect_outside(&[root.join("way")], &fence).is_err());
+        assert!(collect_outside(&[root.join("home/link")], &fence).is_err());
+    }
+    let found = collect_outside(&[root.join("home")], &fence).unwrap();
+    assert_eq!(names(&found), ["home/a.txt"]);
+    assert!(collect_outside(&[secret], &fence).is_err());
+    assert!(collect_outside(&[root.join("home/a.txt/../farhand")], &fence).is_err());
 }

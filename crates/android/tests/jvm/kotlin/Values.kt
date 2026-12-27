@@ -5,7 +5,7 @@ package com.yrfns.farhand.core
 internal const val NAME = "هاتف 📱 a\u0000b"
 internal val DEVICE = "a5".repeat(32)
 internal val RIGHTS =
-    Rights(view = true, control = false, clipboard = true, files = false, unattended = true)
+    Rights(view = true, control = false, clipboard = true, files = false, unattended = true, browse = false)
 internal val INFO = DeviceInfo(NAME, Platform.Linux, "0.1.0")
 internal val SCREENS =
     listOf(Screen(0, NAME, 2560, 1440, true), Screen(-1, NAME, 2560, 1440, false))
@@ -34,6 +34,10 @@ internal fun valuesFromRust() {
         "PairedDevice" to PAIRED.copy(lastSeen = 1_800_000_000, canWake = true),
         "PairedDevice, never seen" to PAIRED,
         "NearbyDevice" to NearbyDevice(DEVICE, NAME, true),
+        "Folder" to Folder(
+            "/a", "", listOf(FolderEntry(NAME, "/a/b", true, 0), FolderEntry("c", "/a/c", false, 5_000_000_000)), true,
+        ),
+        "Folder, the first" to Folder("", null, emptyList(), false),
         "PairingOffer" to PairingOffer("farhand://x", "123456", 120),
         "VideoRequest" to REQUEST,
         "VideoRequest, own size" to REQUEST.copy(fitWidth = 0, fitHeight = 0),
@@ -51,7 +55,7 @@ internal fun valuesFromRust() {
     for ((kind, value) in expected) same(value, sample(kind), kind)
     same(
         Settings(
-            "farhand", 47800, true, RelayMode.Off, emptyList(), Rights(true, true, true, true, true),
+            "farhand", 47800, true, RelayMode.Off, emptyList(), Rights(true, true, true, true, true, false),
             120, 30, 60, 30_000, 1_000, listOf(Codec.Hevc, Codec.H264), 2, true, 16 shl 20, "",
         ),
         Node.defaultSettings(),
@@ -64,7 +68,7 @@ internal fun valuesThereAndBack() {
         "String" to NAME,
         "String" to "x".repeat(3_000_000),
         "Rights" to RIGHTS,
-        "Rights" to Rights(false, true, false, true, false),
+        "Rights" to Rights(false, true, false, true, false, true),
         "Screen" to SCREENS[1],
         "Screen" to Screen(Int.MIN_VALUE, "", 0, Int.MAX_VALUE, true),
         "VideoRequest" to REQUEST,

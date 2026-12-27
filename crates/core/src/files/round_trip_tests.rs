@@ -22,6 +22,7 @@ pub(super) fn outgoing(folder: &Path, name: &str, bytes: &[u8]) -> Outgoing {
         path,
         relative: name.to_owned(),
         size: bytes.len() as u64,
+        fence: None,
     }
 }
 

@@ -22,6 +22,7 @@ bind_java_type! {
             clipboard: jboolean,
             files: jboolean,
             unattended: jboolean,
+            browse: jboolean,
         ),
     },
     methods {
@@ -30,6 +31,7 @@ bind_java_type! {
         fn get_clipboard() -> jboolean,
         fn get_files() -> jboolean,
         fn get_unattended() -> jboolean,
+        fn get_browse() -> jboolean,
     },
 }
 
@@ -64,6 +66,24 @@ bind_java_type! {
 bind_java_type! {
     pub JNearbyDevice => com.yrfns.farhand.core.NearbyDevice,
     constructors { fn new(id: JString, name: JString, paired: jboolean) },
+}
+
+bind_java_type! {
+    pub JFolder => com.yrfns.farhand.core.Folder,
+    constructors { fn new(path: JString, parent: JString, entries: JList, cut: jboolean) },
+}
+
+bind_java_type! {
+    pub JFolderEntry => com.yrfns.farhand.core.FolderEntry,
+    constructors { fn new(name: JString, path: JString, folder: jboolean, size: jlong) },
+}
+
+bind_java_type! {
+    pub JPlace => com.yrfns.farhand.core.Place,
+    methods {
+        non_null fn get_name() -> JString,
+        non_null fn get_path() -> JString,
+    },
 }
 
 bind_java_type! {

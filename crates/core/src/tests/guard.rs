@@ -11,7 +11,7 @@ use crate::{Error, Event, Role};
 const NO_FILES: Rights = Rights {
     files: false,
     unattended: false,
-    ..Rights::ALL
+    ..Rights::FIRST
 };
 
 fn notice(device: &Device, part: &str) {
@@ -39,13 +39,13 @@ fn who_controls_a_device_can_t_give_itself_more() {
     host.node.set_rights(viewer.id(), NO_FILES).unwrap();
     let (looking, view) = let_in(&host, &viewer);
 
-    let given = host.node.set_rights(viewer.id(), Rights::ALL);
+    let given = host.node.set_rights(viewer.id(), Rights::FIRST);
     assert!(matches!(given, Err(Error::Controlled)), "{given:?}");
     assert_eq!(host.node.devices()[0].rights, NO_FILES);
     let mut settings = host.node.settings();
     settings.new_device_rights = NO_FILES;
     host.node.set_settings(settings.clone()).unwrap();
-    settings.new_device_rights = Rights::ALL;
+    settings.new_device_rights = Rights::FIRST;
     let given = host.node.set_settings(settings);
     assert!(matches!(given, Err(Error::Controlled)), "{given:?}");
 
@@ -53,11 +53,11 @@ fn who_controls_a_device_can_t_give_itself_more() {
     drop(looking);
     view.wait_ended();
     host.wait_ended();
-    let given = host.node.set_rights(viewer.id(), Rights::ALL);
+    let given = host.node.set_rights(viewer.id(), Rights::FIRST);
     assert!(matches!(given, Err(Error::Controlled)), "{given:?}");
     // A moment later it can only be someone who is here.
     host.wait_alone();
-    host.node.set_rights(viewer.id(), Rights::ALL).unwrap();
+    host.node.set_rights(viewer.id(), Rights::FIRST).unwrap();
 }
 
 #[test]

@@ -17,4 +17,5 @@ fun ViewGroup.rightsRows(rights: Rights, change: (Rights) -> Unit) {
     switchRow(text(R.string.right_clipboard), text(R.string.right_clipboard_why), now.clipboard) { put(now.copy(clipboard = it)) }
     switchRow(text(R.string.right_files), text(R.string.right_files_why), now.files) { put(now.copy(files = it)) }
     switchRow(text(R.string.right_unattended), text(R.string.right_unattended_why), now.unattended) { put(now.copy(unattended = it)) }
+    switchRow(text(R.string.right_browse), text(R.string.right_browse_why), now.browse) { put(now.copy(browse = it)) }
 }

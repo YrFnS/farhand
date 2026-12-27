@@ -75,7 +75,7 @@ fn a_settings_file_that_breaks_a_rule_is_damaged_too() {
 fn pairing_again_never_widens_rights() {
     let dir = tempfile::tempdir().unwrap();
     let (store, _) = open(dir.path());
-    assert_eq!(store.pair(ID, &info("desk")).unwrap().rights, Rights::ALL);
+    assert_eq!(store.pair(ID, &info("desk")).unwrap().rights, Rights::FIRST);
     store.set_rights(ID, Rights::NONE).unwrap();
     let again = store.pair(ID, &info("other")).unwrap();
     assert_eq!((again.rights, again.name.as_str()), (Rights::NONE, "desk"));
@@ -124,7 +124,7 @@ fn trust_is_taken_away_also_when_the_disk_takes_nothing() {
 
     let without_view = Rights {
         view: false,
-        ..Rights::ALL
+        ..Rights::FIRST
     };
     assert!(store.set_rights(other, without_view).is_err());
     assert_eq!(store.rights(other), Rights::NONE);

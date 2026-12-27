@@ -1,7 +1,6 @@
 package com.yrfns.farhand.core
 
 import java.io.File
-import java.nio.ByteBuffer
 import java.nio.file.Files
 import java.util.concurrent.CopyOnWriteArrayList
 import kotlin.system.exitProcess
@@ -29,7 +28,7 @@ fun main() {
 private const val PATIENCE_MS = 15_000L
 
 /** Waits until `find` gives something, and says what was there if it doesn't. */
-private fun <T : Any> await(what: String, seen: () -> Any = { "" }, find: () -> T?): T {
+internal fun <T : Any> await(what: String, seen: () -> Any = { "" }, find: () -> T?): T {
     val end = System.currentTimeMillis() + PATIENCE_MS
     while (System.currentTimeMillis() < end) {
         find()?.let { return it }
@@ -87,6 +86,8 @@ private class Device(folder: File, name: String, port: Int) : HostBackend, NodeE
         override fun setFiles(paths: Array<String>) = Unit
     }
 
+    override fun places() = listOf(Place("Everything", File(downloads.parentFile, "files").path))
+
     override fun approval(id: Long, device: String, name: String) { heard += id }
     override fun approvalOver(id: Long) { heard += "approvalOver" }
     override fun paired(device: PairedDevice) { heard += device }
@@ -99,44 +100,6 @@ private class Device(folder: File, name: String, port: Int) : HostBackend, NodeE
     override fun transfer(status: TransferStatus) { heard += status }
     override fun filesWanted(device: String) { heard += "filesWanted $device" }
     override fun notice(text: String) { heard += "notice $text" }
-}
-
-private class Look(val onWelcome: () -> Unit = {}) : ViewerEvents {
-    val heard = CopyOnWriteArrayList<Any>()
-
-    @Volatile var viewer: Viewer? = null
-    @Volatile var pictures = 0
-    @Volatile var keys = 0
-    @Volatile var wrong: String? = null
-
-    inline fun <reified T : Any> hears(what: String, crossinline which: (T) -> Boolean): T =
-        await(what, { heard }) { heard.filterIsInstance<T>().firstOrNull { which(it) } }
-
-    override fun welcome(info: DeviceInfo, rights: Rights, screens: List<Screen>) {
-        onWelcome()
-        heard.add(listOf(info, rights, screens))
-    }
-    override fun screens(screens: List<Screen>) = Unit
-    override fun rights(rights: Rights) { heard += rights }
-    override fun video(params: VideoParams) { heard += params }
-    override fun picture(seq: Long, key: Boolean, data: ByteBuffer) {
-        if (pictures == 0 && !key) wrong = "the first picture isn't a key frame"
-        for (at in 1 until data.limit()) {
-            if (data.get(at) != Pictures.content(0, at)) wrong = "picture $seq is damaged at $at"
-        }
-        pictures++
-        if (key) keys++
-        viewer?.shown(seq)
-    }
-    override fun videoStopped(reason: String) { heard += "videoStopped $reason" }
-    override fun audio(params: AudioParams) = Unit
-    override fun audioPacket(data: ByteBuffer) = Unit
-    override fun audioStopped(reason: String) { heard += "audioStopped $reason" }
-    override fun stats(stats: Stats) { heard += stats }
-    override fun pointer(look: PointerLook) { heard += look }
-    override fun ownScreen(screen: Int) { heard += "own screen $screen" }
-    override fun refused(reason: String) { heard += "refused $reason" }
-    override fun ended(reason: EndReason) { heard += "ended $reason" }
 }
 
 private class Nodes(private val folder: File) {
@@ -163,6 +126,7 @@ private class Nodes(private val folder: File) {
         approval()
         nobodyControls()
         folderAgain(refusedFolder())
+        browse()
         closeFromACallback()
         network()
         unpair()
@@ -292,7 +256,7 @@ private class Nodes(private val folder: File) {
     /** Nobody may send files now. Gives what was refused. */
     private fun refusedFolder(): Long {
         File(files, "trip/day 1").apply { mkdirs() }.resolve("page.txt").writeText("words")
-        phone.node.setRights(tablet.node.id, Rights(true, true, true, false, unattended = true))
+        phone.node.setRights(tablet.node.id, Rights(true, true, true, false, unattended = true, browse = false))
         phone.heard.clear()
         val refused = tablet.node.sendFiles(phone.node.id, listOf(File(files, "trip").path)).single()
         tablet.hears<TransferStatus>("a no") { it.id == refused && it.phase == TransferPhase.Failed && it.name == "trip/day 1/page.txt" }
@@ -302,11 +266,44 @@ private class Nodes(private val folder: File) {
     }
 
     private fun folderAgain(refused: Long) {
-        phone.node.setRights(tablet.node.id, Rights(true, true, true, true, unattended = true))
+        phone.node.setRights(tablet.node.id, Rights(true, true, true, true, unattended = true, browse = false))
         val again = tablet.node.sendAgain(refused)
         tablet.hears<TransferStatus>("sent again") { it.id == again && it.phase == TransferPhase.Done }
         check(File(phone.downloads, "trip/day 1/page.txt").readText() == "words")
         ok("a folder, after a no")
+    }
+
+    private fun browse() {
+        nobodyControls()
+        phone.heard.clear()
+        val browser = tablet.node.browse(phone.node.id)
+        val no = runCatching { browser.list("") }.exceptionOrNull()
+        check(no is CoreException) { "it may look without the right: $no" }
+        browser.close()
+        phone.hears("sessionEnded")
+        nobodyControls()
+        phone.node.setRights(tablet.node.id, Rights(false, false, false, false, unattended = true, browse = true))
+        phone.heard.clear()
+        val allowed = tablet.node.browse(phone.node.id)
+        val start = allowed.list("")
+        check(start.parent == null && start.entries.single().name == "Everything") { start }
+        val inside = allowed.list(start.entries.single().path)
+        check(inside.entries.map { it.name } == listOf("trip", "صورة 1.bin")) { inside }
+        phone.hears("notice tablet is looking")
+        tablet.heard.clear()
+        check(allowed.fetch(listOf(inside.entries[0].path)) == 1) { "how many come" }
+        // What was fetched arrives although nobody looks any more.
+        phone.heard.clear()
+        allowed.close()
+        tablet.hears<TransferStatus>("the fetched file") {
+            it.direction == Direction.Receiving && it.phase == TransferPhase.Done
+        }
+        check(File(tablet.downloads, "trip/day 1/page.txt").readText() == "words")
+        check(runCatching { allowed.list("") }.exceptionOrNull() is CoreException) { "a closed one answers" }
+        phone.hears("sessionEnded")
+        nobodyControls()
+        phone.node.setRights(tablet.node.id, Rights(true, true, true, true, unattended = true, browse = false))
+        ok("looking through files and fetching some")
     }
 
     private fun stop(viewer: Viewer, look: Look) {
@@ -325,7 +322,7 @@ private class Nodes(private val folder: File) {
     private fun nobodyControls() = Thread.sleep(3_500)
 
     private fun approval() {
-        phone.node.setRights(tablet.node.id, Rights(true, true, false, false, unattended = false))
+        phone.node.setRights(tablet.node.id, Rights(true, true, false, false, unattended = false, browse = false))
         for ((yes, end) in listOf(false to "ended NotAllowed", true to null)) {
             phone.heard.clear()
             val look = Look()
@@ -340,7 +337,7 @@ private class Nodes(private val folder: File) {
 
     /** The node is asked to end by the very thread that it waits for. */
     private fun closeFromACallback() {
-        phone.node.setRights(tablet.node.id, Rights(true, true, true, true, unattended = true))
+        phone.node.setRights(tablet.node.id, Rights(true, true, true, true, unattended = true, browse = false))
         phone.heard.clear()
         val look = Look(onWelcome = { tablet.node.close() })
         tablet.node.connect(phone.node.id, look)
