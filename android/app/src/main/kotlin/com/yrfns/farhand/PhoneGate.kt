@@ -9,6 +9,7 @@ import com.yrfns.farhand.host.HostReport
 import com.yrfns.farhand.host.HostSetup
 import com.yrfns.farhand.host.HostStart
 import com.yrfns.farhand.host.HostStep
+import com.yrfns.farhand.host.Level
 import com.yrfns.farhand.host.PhoneBackend
 import com.yrfns.farhand.host.TouchService
 import com.yrfns.farhand.host.Way
@@ -18,18 +19,30 @@ class PhoneGate(private val context: Context) : HostGate {
     private val phone = PhoneBackend(context)
     override val backend get() = phone
 
+    override fun level(): HostGate.Route {
+        val level = phone.status.level
+        val (name, detail) = when (level) {
+            Level.Off -> R.string.level_off to R.string.level_off_why
+            Level.Basic -> R.string.level_basic to R.string.level_basic_why
+            Level.Full -> R.string.level_full to R.string.level_full_why
+        }
+        return HostGate.Route(context.getString(name), context.getString(detail), level != Level.Off)
+    }
+
     override fun routes(): List<HostGate.Route> {
         val status = phone.status
-        fun way(name: Int, way: Way) = HostGate.Route(
+        val steps = HostSetup.missing(context, status)
+        fun way(name: Int, way: Way, kind: HostStep.Kind, none: Int) = HostGate.Route(
             context.getString(name),
             context.getString(
                 when (way) {
                     Way.Helper -> R.string.way_helper
                     Way.App -> R.string.way_app
-                    Way.None -> R.string.way_none
+                    Way.None -> none
                 },
             ),
             way != Way.None,
+            steps.find { it.kind == kind && way == Way.None }?.let(::shown),
         )
         val reading = when (status.clipboard) {
             ClipboardReading.Always -> R.string.copies_always
@@ -37,9 +50,9 @@ class PhoneGate(private val context: Context) : HostGate {
             ClipboardReading.WhileOpen -> R.string.copies_open
         }
         return listOf(
-            way(R.string.route_screen, status.screen),
-            way(R.string.route_touch, status.touch),
-            way(R.string.route_sound, status.sound),
+            way(R.string.route_screen, status.screen, HostStep.Kind.Notifications, R.string.way_none),
+            way(R.string.route_touch, status.touch, HostStep.Kind.Touch, R.string.way_no_touch),
+            way(R.string.route_sound, status.sound, HostStep.Kind.Sound, R.string.way_no_sound),
             HostGate.Route(context.getString(R.string.clipboard), context.getString(reading), true),
         )
     }
@@ -47,7 +60,15 @@ class PhoneGate(private val context: Context) : HostGate {
     /** The app asks for notifications itself, also when nobody is to control this phone. */
     override fun missing() = HostSetup.missing(context, phone.status)
         .filter { it.kind != HostStep.Kind.Notifications }
-        .map { HostGate.Step(context.getString(it.title), context.getString(it.why), it.permission, it.intent) }
+        .map(::shown)
+
+    override fun lacks() = HostSetup.missing(context, phone.status)
+        .filter { !it.full }
+        .sortedByDescending { it.needed }
+        .map { context.getString(it.title) }
+
+    private fun shown(step: HostStep) =
+        HostGate.Step(context.getString(step.title), context.getString(step.why), step.permission, step.intent, step.full)
 
     override fun problem() = HostReport.last
     override fun report() = phone.report()

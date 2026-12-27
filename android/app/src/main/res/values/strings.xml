@@ -65,6 +65,21 @@
     <string name="way_helper">Through the helper, also on the lock screen</string>
     <string name="way_app">With Android\'s permission</string>
     <string name="way_none">A permission is missing</string>
+    <string name="way_no_touch">Tap to turn on farhand in the accessibility settings</string>
+    <string name="way_no_sound">Tap to allow recording. The microphone is not used.</string>
+
+    <string name="level_off">Can\'t be controlled yet</string>
+    <string name="level_off_why">Your other devices can\'t use this phone until the needed steps above are done.</string>
+    <string name="level_basic">Basic control</string>
+    <string name="level_basic_why">Your other devices can see and touch this phone while it is unlocked. Android asks here at each connection, unless that was turned off.</string>
+    <string name="level_full">Full control</string>
+    <string name="level_full_why">Your other devices can use this phone at any time, also on the lock screen.</string>
+    <string name="full_title">Full control, if you want it</string>
+    <string name="full_what">No question at each connection, and the lock screen too</string>
+    <string name="full_cost">Needs USB debugging and a computer. Everything else works without it. Tap to see how.</string>
+    <string name="full_how">Android gives these rights only through a computer.\n\n1. In Android\'s developer options turn on USB debugging. Some phones, such as Realme, Oppo, OnePlus and Xiaomi, also need \"Disable permission monitoring\" or \"USB debugging (Security settings)\", and a restart.\n\n2. Plug the phone into the computer and run farhand\'s setup there. The install guide on farhand\'s page has the two commands.\n\nWhile USB debugging is on, a computer that you allow can do anything on this phone. The helper ends when you turn it off, when the phone restarts and when farhand is updated. To take it all back, run the setup with \"undo\" and turn USB debugging off.</string>
+    <string name="lacks_title">Before %1$s can control this phone</string>
+    <string name="lacks_help">Tap to do it now. To control the other device nothing more is needed.</string>
     <string name="copies_always">Whatever you copy is shared</string>
     <string name="copies_button">Shared when you tap Copy or Cut</string>
     <string name="copies_open">Shared while farhand is open</string>

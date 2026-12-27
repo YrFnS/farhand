@@ -28,6 +28,9 @@ class HostStep internal constructor(
     val intent: Intent? = null,
 ) {
     enum class Kind { Notifications, LocalNetwork, Touch, Sound, NoQuestions, Helper }
+
+    /** Only the setup from a computer can do it, and the phone can be controlled without it. */
+    val full: Boolean get() = kind == Kind.NoQuestions || kind == Kind.Helper
 }
 
 /** What is still missing for this phone to be controlled, the most important first. */

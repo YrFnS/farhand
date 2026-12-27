@@ -118,9 +118,11 @@ class PhoneBackend(context: Context) : HostBackend {
     /** Nobody looks at or touches this phone without its owner being told. */
     private fun begin(): Use {
         if (!HostNotice.canShow(context)) {
+            // Lost and not refused: the core tries again by itself, so the picture comes once it is allowed.
             throw BackendException(
-                BackendException.Kind.NotAllowed,
-                "The phone must be able to show that it is controlled. Allow farhand's notifications on it.",
+                BackendException.Kind.Lost,
+                "This phone can't be controlled yet. On the phone, open farhand and tap \"Allow notifications\". " +
+                    "The picture then comes by itself.",
             )
         }
         if (HostNotice.onStop == null) {

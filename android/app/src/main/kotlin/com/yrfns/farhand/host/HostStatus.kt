@@ -14,6 +14,18 @@ enum class Way {
     None,
 }
 
+/** What a paired device can do here, all in all. */
+enum class Level {
+    /** Nothing: something in [HostSetup] that is needed is missing. */
+    Off,
+
+    /** What the owner allows on the phone alone. */
+    Basic,
+
+    /** With the helper, which takes USB debugging and a computer. */
+    Full,
+}
+
 /** When something copied on this phone reaches the other device by itself. */
 enum class ClipboardReading {
     /** Always, except what an app marks as secret. */
@@ -40,7 +52,12 @@ data class HostStatus(
     /** False when Android hides farhand's notifications. Nothing can be controlled then. */
     val canShowNotice: Boolean,
 ) {
-    val canBeControlled: Boolean get() = canShowNotice && screen != Way.None && touch != Way.None
+    val level: Level
+        get() = when {
+            !canShowNotice || screen == Way.None || touch == Way.None -> Level.Off
+            screen == Way.Helper && touch == Way.Helper -> Level.Full
+            else -> Level.Basic
+        }
 }
 
 /** Called on any thread. Read the new status from the backend. */

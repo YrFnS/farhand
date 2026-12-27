@@ -32,6 +32,7 @@ import com.yrfns.farhand.ui.iconButton
 import com.yrfns.farhand.ui.label
 import com.yrfns.farhand.ui.row
 import com.yrfns.farhand.ui.switchRow
+import com.yrfns.farhand.ui.tell
 import com.yrfns.farhand.ui.wide
 import com.yrfns.farhand.viewer.ViewerActivity
 
@@ -64,12 +65,14 @@ class HomeActivity : FarhandActivity() {
     /** Builds the page anew, but not under a finger when nothing on it changed. */
     private fun refresh() {
         // This one is needed for every direction, the others only to have this phone controlled.
-        val (network, steps) = app.host.missing().partition { it.permission == LocalNetwork.PERMISSION }
+        val (network, others) = app.host.missing().partition { it.permission == LocalNetwork.PERMISSION }
+        val (full, basic) = others.partition { it.full }
+        val level = app.host.level()
         val routes = app.host.routes()
         val now = listOf(
             (holder.state as? NodeHolder.State.Failed)?.reason ?: holder.state::class,
             holder.devices, holder.nearby, holder.sessions, app.prefs.reachable, app.lock.possible, notices(), sleeps(),
-            app.host.problem(), (network + steps).map { it.title + it.reason },
+            app.host.problem(), level.name, (network + others).map { it.title + it.reason },
             routes.map { it.name + it.detail + it.works },
         )
         if (now == shown) return
@@ -78,8 +81,15 @@ class HomeActivity : FarhandActivity() {
         controlled()
         devices()
         missing(network)
-        thisPhone(routes)
-        if (steps.isNotEmpty()) body.card(getString(R.string.to_be_controlled)) { steps.forEach { step(it) } }
+        if (basic.isNotEmpty()) body.card(getString(R.string.to_be_controlled)) { basic.forEach { step(it) } }
+        thisPhone(level, routes)
+        // An offer and not a fault: the phone can be controlled without it.
+        if (full.isNotEmpty()) body.card(getString(R.string.full_title)) {
+            row(getString(R.string.full_what), getString(R.string.full_cost)) {
+                tell(getString(R.string.full_title), getString(R.string.full_how))
+            }
+            full.forEach { step(it) }
+        }
     }
 
     private fun controlled() {
@@ -155,7 +165,7 @@ class HomeActivity : FarhandActivity() {
         row(step.title, step.reason, press)
     }
 
-    private fun thisPhone(routes: List<HostGate.Route>) {
+    private fun thisPhone(level: HostGate.Route, routes: List<HostGate.Route>) {
         body.card(getString(R.string.this_phone)) {
             when (val state = holder.state) {
                 is NodeHolder.State.Failed -> row(getString(R.string.node_failed), state.reason) { holder.restart() }
@@ -163,12 +173,13 @@ class HomeActivity : FarhandActivity() {
                 NodeHolder.State.Off -> row(getString(R.string.node_not_running))
                 is NodeHolder.State.On -> Unit
             }
+            row(level.name, level.detail)
             switchRow(
                 getString(R.string.stay_reachable), getString(R.string.stay_reachable_why), app.prefs.reachable,
                 app::stayReachable,
             )
             routes.forEach { route ->
-                val row = row(route.name, route.detail)
+                val row = row(route.name, route.detail, route.step?.let { step -> { ask(step) } })
                 val color = if (route.works) R.color.good else R.color.ink_soft
                 row.addView(label(getString(if (route.works) R.string.works else R.string.works_not), 13f, color, bold = true))
             }

@@ -35,13 +35,14 @@ class DeviceActivity : FarhandActivity() {
     private var body: LinearLayout? = null
     private var shown: PairedDevice? = null
     private var shownAsleep = false
+    private var shownLacks: List<String> = emptyList()
 
     override fun onOpen() = Unit
 
     override fun onShow() = refresh()
 
     override fun onNode(event: NodeEvent) {
-        if (event in setOf(NodeEvent.Devices, NodeEvent.Nearby, NodeEvent.Sessions)) refresh()
+        if (event in setOf(NodeEvent.Devices, NodeEvent.Nearby, NodeEvent.Sessions, NodeEvent.Host)) refresh()
     }
 
     private fun refresh() {
@@ -52,9 +53,12 @@ class DeviceActivity : FarhandActivity() {
             return
         }
         val asleep = holder.mayWake(device)
-        if (device == shown && asleep == shownAsleep) return
+        // Only for a device that may see or touch this phone.
+        val lacks = if (device.rights.view || device.rights.control) app.host.lacks() else emptyList()
+        if (device == shown && asleep == shownAsleep && lacks == shownLacks) return
         shown = device
         shownAsleep = asleep
+        shownLacks = lacks
         root.removeAllViews()
         body = page(device.name).apply { fill(device) }
     }
@@ -66,6 +70,13 @@ class DeviceActivity : FarhandActivity() {
         addView(button(getString(R.string.send_files)) { sendFiles(device) }, wide(top = 8))
         addView(button(getString(R.string.send_folder)) { startActivity(SendActivity.folderIntent(this@DeviceActivity, device.id)) }, wide(top = 8))
         addView(button(getString(R.string.send_clipboard)) { sendClipboard(device.id) }, wide(top = 8))
+        if (shownLacks.isNotEmpty()) card(getString(R.string.lacks_title, device.name)) {
+            row(shownLacks.joinToString(), getString(R.string.lacks_help)) {
+                startActivity(
+                    Intent(this@DeviceActivity, HomeActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_CLEAR_TOP or Intent.FLAG_ACTIVITY_SINGLE_TOP),
+                )
+            }
+        }
         card(getString(R.string.may_do_here, device.name)) {
             rightsRows(device.rights) { rights ->
                 // The switch already shows it. Building the page anew would lose the place in it.
