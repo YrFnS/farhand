@@ -1,5 +1,7 @@
 //! What the stand-in knows, and what an order does to it.
 
+use std::collections::BTreeMap;
+
 use serde_json::{Value, json};
 
 use super::Version;
@@ -7,6 +9,9 @@ use super::Version;
 #[derive(Debug, Clone)]
 pub struct Monitor {
     pub name: String,
+    pub number: i64,
+    /// How far to the right it begins, in units.
+    pub x: i64,
     pub size: (u64, u64),
     pub scale: String,
     pub shown: String,
@@ -20,6 +25,9 @@ pub struct Workspace {
     pub windows: Vec<String>,
 }
 
+/// A corner and a size.
+pub type Area = [(i64, i64); 2];
+
 pub type OnOrder = Box<dyn Fn(&str) + Send>;
 
 pub struct State {
@@ -27,12 +35,49 @@ pub struct State {
     pub monitors: Vec<Monitor>,
     pub focused: String,
     pub workspaces: Vec<Workspace>,
+    /// The windows that float, and where.
+    pub floating: BTreeMap<String, Area>,
     pub rule: Option<(String, (u64, u64), String)>,
     pub orders: Vec<String>,
     pub on_order: OnOrder,
 }
 
 pub type Obeyed = Result<(), &'static str>;
+
+/// Each monitor has a bar this high at its top.
+pub const BAR: i64 = 30;
+
+impl Monitor {
+    pub fn units(&self) -> (i64, i64) {
+        let scale: f64 = self.scale.parse().unwrap();
+        let side = |pixels: u64| (pixels as f64 / scale) as i64;
+        (side(self.size.0), side(self.size.1))
+    }
+}
+
+/// What floats on a workspace goes with it, as far from the new monitor's
+/// corner as it was from the old one's.
+pub fn carry(floating: &mut BTreeMap<String, Area>, workspace: &Workspace, by: i64) {
+    for window in &workspace.windows {
+        if let Some([(x, _), _]) = floating.get_mut(window) {
+            *x += by;
+        }
+    }
+}
+
+/// `x = 1, y = 2 })` at the end of an order.
+fn in_table(order: &str) -> (i64, i64) {
+    let (x, y) = order
+        .rsplit_once("x = ")
+        .unwrap()
+        .1
+        .split_once(", y = ")
+        .unwrap();
+    (
+        x.parse().unwrap(),
+        y.trim_end_matches(" })").parse().unwrap(),
+    )
+}
 
 impl State {
     pub fn obey(&mut self, order: &str) -> Obeyed {
@@ -63,6 +108,10 @@ impl State {
             Ok(())
         } else if is("dispatch hl.dsp.workspace.move({ workspace = ") {
             self.move_workspace(values[0], values[1])
+        } else if is("dispatch hl.dsp.window.resize({ window = ") {
+            self.set(values[0], 1, in_table(order))
+        } else if is("dispatch hl.dsp.window.move({ window = ") && order.contains(", x = ") {
+            self.set(values[0], 0, in_table(order))
         } else if is("dispatch hl.dsp.window.move({ window = ") {
             self.move_window(values[0], values[1])
         } else {
@@ -90,8 +139,38 @@ impl State {
                 let (workspace, window) = both.split_once(',').unwrap();
                 self.move_window(window, workspace)
             }
+            ["dispatch", what, "exact", x, rest] => {
+                let (y, window) = rest.split_once(',').unwrap();
+                let pair = (x.parse().unwrap(), y.parse().unwrap());
+                match *what {
+                    "resizewindowpixel" => self.set(window, 1, pair),
+                    "movewindowpixel" => self.set(window, 0, pair),
+                    _ => Err("Invalid dispatcher"),
+                }
+            }
             _ => Err("unknown request"),
         }
+    }
+
+    fn set(&mut self, window: &str, part: usize, pair: (i64, i64)) -> Obeyed {
+        let window = window.strip_prefix("address:").unwrap();
+        self.floating.get_mut(window).ok_or("no window")?[part] = pair;
+        Ok(())
+    }
+
+    /// The settings are read again, and what programs asked for is gone.
+    pub fn reload(&mut self) {
+        let Some((name, ..)) = self.rule.take() else {
+            return;
+        };
+        if let Some(monitor) = self.monitors.iter_mut().find(|m| m.name == name) {
+            (monitor.size, monitor.scale) = ((1920, 1080), "1".into());
+        }
+    }
+
+    fn after_the_last(&self) -> i64 {
+        let ends = self.monitors.iter().map(|m| m.x + m.units().0);
+        ends.max().unwrap_or(0)
     }
 
     fn shape(&mut self, name: &str, mode: &str, scale: &str) -> Obeyed {
@@ -121,8 +200,12 @@ impl State {
             monitor: name.into(),
             windows: Vec::new(),
         });
+        let x = self.after_the_last();
+        let number = self.monitors.iter().map(|m| m.number).max();
         self.monitors.push(Monitor {
             name: name.into(),
+            number: number.unwrap_or(0) + 1,
+            x,
             size,
             scale,
             shown,
@@ -135,14 +218,15 @@ impl State {
     fn remove(&mut self, name: &str) -> Obeyed {
         let at = self.monitors.iter().position(|m| m.name == name);
         let gone = self.monitors.remove(at.ok_or("output not found")?);
-        let backup = self.monitors.first().unwrap().name.clone();
+        let backup = self.monitors.first().unwrap().clone();
         for workspace in &mut self.workspaces {
             if workspace.monitor == name {
-                workspace.monitor.clone_from(&backup);
+                workspace.monitor.clone_from(&backup.name);
+                carry(&mut self.floating, workspace, backup.x - gone.x);
             }
         }
         if self.focused == name {
-            self.focused = backup;
+            self.focused = backup.name;
         }
         self.forget_if_empty(&gone.shown);
         Ok(())
@@ -198,10 +282,16 @@ impl State {
     }
 
     fn move_workspace(&mut self, workspace: &str, to: &str) -> Obeyed {
-        if !self.monitors.iter().any(|monitor| monitor.name == to) {
-            return Err("monitor doesn't exist");
-        }
-        let moved = self.of(workspace).ok_or("workspace doesn't exist")?;
+        let corner = |name: &str| {
+            let found = self.monitors.iter().find(|monitor| monitor.name == name);
+            found.map(|monitor| monitor.x)
+        };
+        let new = corner(to).ok_or("monitor doesn't exist")?;
+        let moved = self.workspaces.iter().find(|w| w.name == workspace);
+        let old = corner(&moved.ok_or("workspace doesn't exist")?.monitor).unwrap();
+        let moved = self.workspaces.iter_mut().find(|w| w.name == workspace);
+        let moved = moved.unwrap();
+        carry(&mut self.floating, moved, new - old);
         let from = std::mem::replace(&mut moved.monitor, to.into());
         let shown = self.monitors.iter().find(|m| m.name == from).unwrap();
         if from == to || shown.shown != workspace {
@@ -258,6 +348,11 @@ impl State {
         let one = |monitor: &Monitor| {
             json!({
                 "name": monitor.name,
+                "id": monitor.number,
+                "x": monitor.x,
+                "y": 0,
+                "scale": monitor.scale.parse::<f64>().unwrap(),
+                "reserved": [0, BAR, 0, 0],
                 "width": monitor.size.0,
                 "height": monitor.size.1,
                 "activeWorkspace": self.described(&monitor.shown),
@@ -282,8 +377,21 @@ impl State {
     pub fn clients(&self) -> Value {
         let on = |workspace: &Workspace| {
             let described = self.described(&workspace.name);
-            let one =
-                move |window: &String| json!({ "address": window, "workspace": described.clone() });
+            let monitor = self.monitors.iter().find(|m| m.name == workspace.monitor);
+            let number = monitor.unwrap().number;
+            let one = move |window: &String| {
+                let area = self.floating.get(window);
+                let [at, size] = area.copied().unwrap_or([(0, 0), (1, 1)]);
+                json!({
+                    "address": window,
+                    "workspace": described.clone(),
+                    "monitor": number,
+                    "floating": area.is_some(),
+                    "fullscreen": 0,
+                    "at": [at.0, at.1],
+                    "size": [size.0, size.1],
+                })
+            };
             workspace.windows.iter().map(one).collect::<Vec<_>>()
         };
         self.workspaces.iter().flat_map(on).collect()

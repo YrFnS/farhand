@@ -37,6 +37,8 @@ component ThisDevice inherits Card {
             Toggle { label: "Keep running"; checked: Data.options.keep-running; toggled(on) => { Data.options.keep-running = on; Act.apply(); } } }
         if Data.windows : Row { name: "Run as administrator"; hint: "To control programs that run as administrator, such as some games. Whoever controls this PC can then change all of Windows, and so can a bad program that gets at farhand.";
             Toggle { label: "Run as administrator"; checked: Data.options.as-administrator; toggled(on) => { Data.options.as-administrator = on; Act.apply(); } } }
+        if !Data.windows : Row { name: "Stay on with the lid closed"; hint: "While a device is connected or a file is on its way. A laptop in a bag can get hot.";
+            Toggle { label: "Stay on"; checked: Data.options.lid-closed; toggled(on) => { Data.options.lid-closed = on; Act.apply(); } } }
         Row { name: "Notifications"; hint: "For files and errors, while you don't look at this window.";
             Toggle { label: "Notifications"; checked: Data.options.notify; toggled(on) => { Data.options.notify = on; Act.apply(); } } }
         if Data.windows : Row { name: "Stop key"; hint: "Ends every session that controls this PC, from anywhere."; last: true;

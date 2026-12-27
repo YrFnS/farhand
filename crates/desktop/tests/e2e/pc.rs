@@ -69,6 +69,10 @@ impl Pc {
         self.hyprland.insert(hyprland)
     }
 
+    pub fn bus_address(&self) -> String {
+        format!("unix:path={}", self.sway.folder.join("bus").display())
+    }
+
     pub fn data(&self) -> PathBuf {
         self.home.join("data/farhand")
     }
@@ -84,10 +88,9 @@ impl Pc {
             .env("HOME", &self.home)
             .env("XDG_DATA_HOME", self.home.join("data"))
             .env("XDG_CONFIG_HOME", self.home.join("config"))
-            .env(
-                "DBUS_SESSION_BUS_ADDRESS",
-                format!("unix:path={}", self.sway.folder.join("bus").display()),
-            )
+            .env("DBUS_SESSION_BUS_ADDRESS", self.bus_address())
+            // What of the whole PC a test needs, it plays on the same one.
+            .env("DBUS_SYSTEM_BUS_ADDRESS", self.bus_address())
             .env_remove("DISPLAY")
             // Without sound of its own, a PC must not find the one outside.
             .env("PIPEWIRE_RUNTIME_DIR", self.sway.folder.join("no-sound"));

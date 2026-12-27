@@ -74,6 +74,25 @@ fn what_is_copied_on_one_is_pasted_on_the_other() {
         let long = from.name.repeat(400_000);
         copy(from, "text/plain", long.as_bytes());
         arrives(to, "text/plain", long.as_bytes());
+        // As a file manager copies a folder, and pastes it there.
+        let folder = from.home.join(format!("صور {}", from.name));
+        fs::create_dir_all(folder.join("inside")).unwrap();
+        fs::write(folder.join("inside/a.txt"), from.name).unwrap();
+        let address = format!("file://{}\r\n", folder.display());
+        copy(from, "text/uri-list", address.as_bytes());
+        let pasted = eventually("a copied folder", || {
+            let kind = "x-special/gnome-copied-files";
+            let list = to.program("wl-paste").args(["--type", kind]).output();
+            let list = String::from_utf8(list.unwrap().stdout).unwrap();
+            let address = list.strip_prefix("copy\nfile://")?.trim().to_owned();
+            address.ends_with(&from.name).then_some(address)
+        });
+        let pasted = pasted
+            .replace("%20", " ")
+            .replace("%D8%B5%D9%88%D8%B1", "صور");
+        let text = fs::read_to_string(format!("{pasted}/inside/a.txt")).unwrap();
+        assert_eq!(text, from.name);
+        assert!(!pasted.starts_with(&*folder.to_string_lossy()));
     }
 }
 

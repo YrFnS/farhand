@@ -1,5 +1,6 @@
 //! Pictures for the tests: shapes that move over a slope of colours.
 
+use std::ops::Range;
 use std::sync::Arc;
 use std::time::Instant;
 
@@ -110,8 +111,13 @@ pub(crate) fn likeness(frame: &Frame, original: &Picture) -> f64 {
         (frame.width, frame.height),
         (original.width, original.height)
     );
+    likeness_in(frame, original, 0..frame.height as usize)
+}
+
+/// The same for some of their rows.
+pub(crate) fn likeness_in(frame: &Frame, original: &Picture, rows: Range<usize>) -> f64 {
     let mut error = 0.0;
-    for y in 0..frame.height as usize {
+    for y in rows.clone() {
         for x in 0..frame.width as usize {
             let at = (y * frame.width as usize + x) * 4;
             let pixel = &original.bytes[at..at + 3];
@@ -119,7 +125,7 @@ pub(crate) fn likeness(frame: &Frame, original: &Picture) -> f64 {
             error += (wanted - f64::from(sample(frame, 0, x, y))).powi(2);
         }
     }
-    let mean = error / f64::from(frame.width * frame.height);
+    let mean = error / (rows.len() as f64 * f64::from(frame.width));
     10.0 * (255.0f64.powi(2) / mean.max(1e-9)).log10()
 }
 

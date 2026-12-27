@@ -73,6 +73,7 @@ bind_java_type! {
         static fn node_end(node: jlong, session: jlong),
         static fn node_stop_all(node: jlong),
         static fn node_send_files(node: jlong, device: JString, paths: JString[]) -> jlong[],
+        static fn node_send_again(node: jlong, transfer: jlong) -> jlong,
         static fn node_cancel_transfer(node: jlong, transfer: jlong),
         static fn node_send_clipboard(
             node: jlong,
@@ -329,6 +330,16 @@ impl NodeCallsNativeInterface for NodeCallsAPI {
         let numbers = env.new_long_array(transfers.len())?;
         numbers.set_region(env, 0, &transfers)?;
         Ok(numbers)
+    }
+
+    fn node_send_again<'local>(
+        _env: &mut Env<'local>,
+        _class: JClass<'local>,
+        handle: jlong,
+        transfer: jlong,
+    ) -> Result<jlong> {
+        let again = node(handle)?.send_again(TransferId(transfer.cast_unsigned()))?;
+        Ok(again.0.cast_signed())
     }
 
     fn node_cancel_transfer<'local>(

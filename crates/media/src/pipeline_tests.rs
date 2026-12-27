@@ -7,7 +7,7 @@ use std::time::{Duration, Instant};
 use farhand_platform::{Decoder, DmaBuf, Error, Frame, Pixels, Result, ScreenCapture, VideoSource};
 use farhand_proto::{Codec, ScreenId, VideoRequest};
 
-use crate::testing::{likeness, page, pattern};
+use crate::testing::{likeness, likeness_in, page, pattern};
 use crate::{Memory, OpenCapture, PipelineSource, VideoDecoder};
 
 const SHORT: Duration = Duration::from_millis(5);
@@ -200,4 +200,46 @@ fn text_gets_readable_on_a_slow_network_too() {
     }
     let seen = likeness(&shown.unwrap(), &whole);
     assert!(seen > 28.0, "{seen:.1} dB after {bytes} bytes");
+}
+
+/// A window full of text stands still before a wallpaper that never does, so
+/// the screen never rests. Each new picture sharpens the text all the same.
+#[test]
+fn text_gets_readable_beside_what_always_moves() {
+    let (width, height) = (640, 480);
+    let text = |y: u32| (120..360).contains(&y);
+    let line = |width: u32| width as usize * 4;
+    let screen = |time: u32| {
+        let mut screen = pattern(width, height, time);
+        let page = page(width, height);
+        let window = 120 * line(width)..360 * line(width);
+        screen.bytes[window.clone()].copy_from_slice(&page.bytes[window]);
+        // `pattern` moves in its middle, and here the edges have to.
+        for y in (0..height).filter(|y| !text(*y)) {
+            for x in 0..width {
+                let bright = ((x + time * 5) / 9 * ((y + time * 3) / 7) % 8 * 32) as u8;
+                let at = y as usize * line(width) + x as usize * 4;
+                screen.bytes[at..at + 3].fill(bright);
+            }
+        }
+        screen
+    };
+    let request = VideoRequest {
+        fit: None,
+        max_kbps: 4_000,
+        ..request()
+    };
+    let desk = desk((0..91).map(|time| screen(time).frame()));
+    let mut source = PipelineSource::new(&request, opener(&desk)).unwrap();
+    let mut decoder = VideoDecoder::software().unwrap();
+    decoder.configure(&source.params()).unwrap();
+    let mut seen = Vec::new();
+    for time in 1..=90 {
+        let picture = source.next(SHORT).unwrap().unwrap();
+        let shown = decoder.decode(&picture.bytes).unwrap().unwrap();
+        if [1, 90].contains(&time) {
+            seen.push(likeness_in(&shown, &page(width, height), 120..360));
+        }
+    }
+    assert!(seen[0] < 20.0 && seen[1] > 28.0, "{seen:.1?} dB");
 }

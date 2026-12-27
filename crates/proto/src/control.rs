@@ -19,6 +19,8 @@ pub enum StreamKind {
     Video,
     /// Either way: one `ClipboardContent`, then the end.
     Clipboard,
+    /// Either way: `CopiedFiles` and their bytes, then the end.
+    CopiedFiles,
     /// Either way: `FileOffer`, back `FileAnswer`, the bytes, back
     /// `FileOutcome`.
     File,

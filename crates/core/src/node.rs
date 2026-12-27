@@ -81,6 +81,12 @@ impl Node {
                 changed
             });
         }
+        if !now.sync_clipboard {
+            // What is on its way stops, as for a newer copy.
+            for session in self.shared.sessions.all() {
+                session.copy.send_replace(None);
+            }
+        }
         Ok(self.shared.port != now.port || !follows)
     }
 

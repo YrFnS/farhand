@@ -79,7 +79,7 @@ internal class PhoneClipboard(private val context: Context, private val link: He
     }
 
     private fun read(from: Context, clip: ClipData) {
-        Clips.read(from, clip)?.let(::changed)
+        if (!Clips.isOurs(context, clip)) Clips.read(from, clip)?.let(::changed)
     }
 
     /** The same copy can be noticed in more than one way. */
@@ -91,9 +91,13 @@ internal class PhoneClipboard(private val context: Context, private val link: He
         if (!same) tell?.changed(content)
     }
 
-    override fun set(content: ClipboardContent) {
+    override fun set(content: ClipboardContent) = put(content) { Clips.write(context, content) }
+
+    override fun setFiles(paths: Array<String>) = put(null) { Clips.write(context, paths.asList()) }
+
+    private fun put(content: ClipboardContent?, make: () -> ClipData?) {
         try {
-            val clip = Clips.write(context, content) ?: return
+            val clip = make() ?: return
             work { last = content }
             manager.setPrimaryClip(clip)
         } catch (e: RuntimeException) {

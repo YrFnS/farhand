@@ -3,11 +3,12 @@
 #![cfg(windows)]
 #![expect(clippy::unwrap_used, reason = "a test that stops says enough")]
 
+use std::path::PathBuf;
 use std::sync::mpsc::{Receiver, RecvTimeoutError, channel};
 use std::sync::{Arc, Mutex};
 use std::time::{Duration, Instant};
 
-use farhand_platform::Clipboard;
+use farhand_platform::{Clipboard, Copied};
 use farhand_proto::ClipboardContent;
 use farhand_windows::{WindowsClipboard, WindowsDesktop};
 use windows::Win32::Foundation::{HANDLE, HGLOBAL};
@@ -22,6 +23,7 @@ use windows::core::HSTRING;
 
 const TEXT: u32 = 13;
 const DIB: u32 = 8;
+const FILES: u32 = 15;
 const LIMIT: usize = 1 << 20;
 
 fn watched() -> (WindowsClipboard, Receiver<ClipboardContent>) {
@@ -29,8 +31,9 @@ fn watched() -> (WindowsClipboard, Receiver<ClipboardContent>) {
     let (heard, changes) = channel();
     let heard = Mutex::new(heard);
     clipboard
-        .watch(Box::new(move |content| {
-            _ = heard.lock().unwrap().send(content);
+        .watch(Box::new(move |copied| match copied {
+            Copied::Content(content) => _ = heard.lock().unwrap().send(content),
+            Copied::Files(files) => panic!("{files:?}"),
         }))
         .unwrap();
     (clipboard, changes)
@@ -254,4 +257,29 @@ fn it_can_be_set_while_a_change_is_reported() {
     let set = changes.recv_timeout(Duration::from_secs(5)).unwrap();
     assert_eq!(set, Ok(()));
     assert!(paste(TEXT).starts_with(&wide("answer")));
+}
+
+#[test]
+#[ignore = "takes over the clipboard"]
+fn copied_files_go_both_ways() {
+    let clipboard = WindowsClipboard::open(LIMIT).unwrap();
+    let (heard, changes) = channel();
+    let heard = Mutex::new(heard);
+    clipboard
+        .watch(Box::new(move |copied| {
+            _ = heard.lock().unwrap().send(copied);
+        }))
+        .unwrap();
+    let files = [r"C:\a b.txt", r"C:\صورة"].map(PathBuf::from).to_vec();
+    let mut list = vec![0; 20];
+    (list[0], list[16]) = (20, 1);
+    list.extend(files.iter().flat_map(|file| wide(file.to_str().unwrap())));
+    list.extend([0, 0]);
+    copy(&[(TEXT, &wide("their names")), (FILES, &list)]);
+    let copied = changes.recv_timeout(Duration::from_secs(5));
+    assert_eq!(copied, Ok(Copied::Files(files.clone())));
+    clipboard.set_files(&files).unwrap();
+    assert!(paste(FILES).starts_with(&list));
+    let next = changes.recv_timeout(Duration::from_millis(600));
+    assert_eq!(next, Err(RecvTimeoutError::Timeout));
 }

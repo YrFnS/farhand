@@ -30,3 +30,15 @@ pub enum FileOutcome {
     Damaged,
     Failed(String),
 }
+
+/// Files that someone copied, to be pasted on the other device. The bytes of
+/// each follow, one after the other.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct CopiedFiles(pub Vec<CopiedFile>);
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct CopiedFile {
+    /// As in a [`FileOffer`].
+    pub path: String,
+    pub size: u64,
+}

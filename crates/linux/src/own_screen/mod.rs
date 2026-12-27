@@ -6,7 +6,9 @@
 //! screen away and puts the person's windows back. Farhand itself leaves
 //! that to it too, so there is one way back and not two.
 
+mod floating;
 mod homes;
+mod keeper;
 mod orders;
 
 use std::io::{BufRead, Write};
@@ -21,6 +23,7 @@ use farhand_proto::ScreenShape;
 use serde_json::{Value, json};
 
 use homes::Homes;
+use keeper::Keeper;
 use orders::{Hyprland, Order};
 
 use crate::hyprland::is_there;
@@ -39,6 +42,8 @@ const POLITE: Duration = Duration::from_secs(5);
 /// The screen goes when this is dropped.
 pub struct OwnScreen {
     hyprland: Hyprland,
+    /// `None` only at the very end.
+    keeper: Option<Keeper>,
     minder: Child,
 }
 
@@ -51,48 +56,62 @@ impl OwnScreen {
         let minder = start(minder, &hyprland, &homes)
             .map_err(|e| Error::Failed(format!("The screen's helper can't start: {e}.")))?;
         // From here on whatever goes wrong is put back.
-        let own = Self { hyprland, minder };
+        let mut own = Self {
+            hyprland,
+            keeper: None,
+            minder,
+        };
         let shape = fitting(shape);
         // First how it is to be, so that it never is anything else.
         own.hyprland.order(&Order::Shape(NAME, shape))?;
         own.hyprland.order(&Order::Create(NAME))?;
-        own.wait(&shape)?;
+        wait(&own.hyprland, &shape)?;
         homes.leave(&own.hyprland)?;
+        // The screen is worth having without this too.
+        _ = floating::fit(&own.hyprland, None);
+        own.keeper = Keeper::start(own.hyprland.clone(), shape).ok();
         Ok(own)
     }
 
     pub fn reshape(&self, shape: &ScreenShape) -> Result<()> {
         let shape = fitting(shape);
-        self.hyprland.order(&Order::Shape(NAME, shape))?;
-        self.wait(&shape)
-    }
-
-    /// Until it is there in this shape. One that is there in another is
-    /// better than none.
-    fn wait(&self, shape: &ScreenShape) -> Result<()> {
-        let end = Instant::now() + PATIENCE;
-        loop {
-            // It can be too busy with the new screen for an answer.
-            let screens = self.hyprland.list("j/monitors").unwrap_or_default();
-            let found = screens.iter().find(|screen| screen["name"] == NAME);
-            let fits = found.is_some_and(|screen| {
-                screen["width"] == shape.width && screen["height"] == shape.height
-            });
-            if fits {
-                return Ok(());
-            }
-            if Instant::now() > end {
-                return found.map(|_| ()).ok_or_else(|| {
-                    Error::Failed("Hyprland took the order for a screen and added none.".into())
-                });
-            }
-            sleep(LOOK_AGAIN);
+        if let Some(keeper) = &self.keeper {
+            keeper.reshape(shape);
         }
+        self.hyprland.order(&Order::Shape(NAME, shape))?;
+        wait(&self.hyprland, &shape)?;
+        _ = floating::fit(&self.hyprland, None);
+        Ok(())
+    }
+}
+
+/// Until it is there in this shape. One that is there in another is better
+/// than none.
+fn wait(hyprland: &Hyprland, shape: &ScreenShape) -> Result<()> {
+    let end = Instant::now() + PATIENCE;
+    loop {
+        // It can be too busy with the new screen for an answer.
+        let screens = hyprland.list("j/monitors").unwrap_or_default();
+        let found = screens.iter().find(|screen| screen["name"] == NAME);
+        let fits = found.is_some_and(|screen| {
+            screen["width"] == shape.width && screen["height"] == shape.height
+        });
+        if fits {
+            return Ok(());
+        }
+        if Instant::now() > end {
+            return found.map(|_| ()).ok_or_else(|| {
+                Error::Failed("Hyprland took the order for a screen and added none.".into())
+            });
+        }
+        sleep(LOOK_AGAIN);
     }
 }
 
 impl Drop for OwnScreen {
     fn drop(&mut self) {
+        // It would give the screen its shape again.
+        self.keeper = None;
         // The end of its input is the sign to begin.
         drop(self.minder.stdin.take());
         let end = Instant::now() + POLITE;

@@ -1,5 +1,6 @@
 //! The functions of `Native.kt` that need no node.
 
+use farhand_platform::Copied;
 use jni::objects::{JBooleanArray, JByteArray, JClass, JObject, JObjectArray, JString};
 use jni::refs::LoaderContext;
 use jni::sys::{jint, jlong};
@@ -41,7 +42,7 @@ impl OtherCallsNativeInterface for OtherCallsAPI {
         content: JObject<'local>,
     ) -> Result<()> {
         if let Some(on_change) = WATCHES.get(watch) {
-            on_change(FromJava::from_java(env, &content)?);
+            on_change(Copied::Content(FromJava::from_java(env, &content)?));
         }
         Ok(())
     }

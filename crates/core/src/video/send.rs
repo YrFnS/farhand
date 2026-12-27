@@ -215,7 +215,8 @@ impl VideoThread {
                 return Over::Failed(String::from(NOT_ALLOWED));
             }
             let apart = self.desk.pointer_apart.load(Ordering::Relaxed);
-            if let Some(look) = pointer.follow(apart, source, self.backend.as_ref())
+            let hand = &self.desk.hand;
+            if let Some(look) = pointer.follow(apart, hand, source, self.backend.as_ref())
                 && !self.tell(HostMessage::Pointer(look))
             {
                 return Over::Ended;

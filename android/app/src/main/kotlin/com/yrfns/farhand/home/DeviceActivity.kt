@@ -64,6 +64,7 @@ class DeviceActivity : FarhandActivity() {
         addView(button(getString(R.string.connect), main = true) { connect(device) }, wide(top = 16))
         if (shownAsleep) addView(button(getString(R.string.wake)) { wake(device) }, wide(top = 8))
         addView(button(getString(R.string.send_files)) { sendFiles(device) }, wide(top = 8))
+        addView(button(getString(R.string.send_folder)) { startActivity(SendActivity.folderIntent(this@DeviceActivity, device.id)) }, wide(top = 8))
         addView(button(getString(R.string.send_clipboard)) { sendClipboard(device.id) }, wide(top = 8))
         card(getString(R.string.may_do_here, device.name)) {
             rightsRows(device.rights) { rights ->

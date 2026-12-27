@@ -14,12 +14,13 @@ use windows::Win32::System::DataExchange::{
 use windows::Win32::System::Memory::{
     GMEM_MOVEABLE, GlobalAlloc, GlobalLock, GlobalSize, GlobalUnlock,
 };
-use windows::Win32::System::Ole::{CF_DIB, CF_DIBV5, CF_UNICODETEXT};
+use windows::Win32::System::Ole::{CF_DIB, CF_DIBV5, CF_HDROP, CF_UNICODETEXT};
 use windows::core::{PCWSTR, w};
 
 use crate::errors::failed;
 
 pub const TEXT: u32 = CF_UNICODETEXT.0 as u32;
+pub const FILES: u32 = CF_HDROP.0 as u32;
 pub const DIB: u32 = CF_DIB.0 as u32;
 pub const DIB_V5: u32 = CF_DIBV5.0 as u32;
 

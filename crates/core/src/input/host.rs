@@ -12,6 +12,7 @@ use tokio::sync::{Notify, mpsc, watch};
 use super::check::checked;
 use super::queue::InputQueue;
 use crate::util::lock;
+use crate::video::desk::VideoDesk;
 use crate::wire::read_message;
 
 /// More than this waiting means that the system is slower than the hand.
@@ -126,6 +127,7 @@ pub(crate) struct InputThread {
     pub backend: Arc<dyn HostBackend>,
     pub rights: watch::Receiver<Rights>,
     pub control: mpsc::Sender<HostMessage>,
+    pub video: Arc<VideoDesk>,
 }
 
 impl InputThread {
@@ -175,6 +177,7 @@ impl InputThread {
         if sink.is_none() && *event == InputEvent::ReleaseAll {
             return Ok(());
         }
+        self.video.hand.does(event);
         for _ in 0..2 {
             let open = match sink {
                 Some(open) => open,

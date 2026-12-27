@@ -18,10 +18,13 @@ use crate::settings_check::relay_url;
 use crate::wire::Close;
 use crate::{Error, RelayMode, Result, Settings, addresses, identity};
 
-/// A connection that says nothing for this long is gone, and whatever it held
-/// down is let go of.
+/// A connection that says nothing for this long is gone.
 pub(crate) const SILENCE: Duration = Duration::from_secs(5);
 const KEEP_ALIVE: Duration = Duration::from_secs(1);
+/// Whatever a silent viewer holds down is let go of after this long, while
+/// its connection may still come back. Three of its signs of life are missing
+/// then, so a slow line alone isn't enough.
+pub(crate) const HELD_FOR: Duration = Duration::from_millis(1500);
 
 /// With another way to the same device, one that is silent for this long is
 /// left for it. The last way is never left, so this ends nothing. It is short

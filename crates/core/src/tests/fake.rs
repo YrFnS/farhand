@@ -1,10 +1,11 @@
+use std::path::PathBuf;
 use std::sync::atomic::{AtomicBool, AtomicU32, AtomicU64, Ordering};
 use std::sync::{Arc, Mutex};
 use std::thread::sleep;
 use std::time::{Duration, Instant};
 
 use farhand_platform::{
-    AudioPacket, AudioSource, Clipboard, EncodedPicture, Error, HostBackend, InputSink,
+    AudioPacket, AudioSource, Clipboard, Copied, EncodedPicture, Error, HostBackend, InputSink,
     OnClipboard, Result, VideoSource,
 };
 use farhand_proto::{
@@ -32,6 +33,7 @@ pub(super) enum Done {
     AudioOpened,
     AudioClosed,
     ClipboardSet(ClipboardContent),
+    FilesSet(Vec<PathBuf>),
     ScreenShaped(ScreenShape),
     ScreenRemoved,
     Power(PowerAct),
@@ -46,6 +48,7 @@ pub(super) struct FakeSystem {
     pub early_input: AtomicBool,
     pub wake: Mutex<Vec<WakeTarget>>,
     pub look: Mutex<Option<PointerLook>>,
+    pub pointer_at: Mutex<Option<(i32, i32)>>,
     pub makes_screens: AtomicBool,
 }
 
@@ -91,6 +94,7 @@ impl FakeSystem {
             early_input: AtomicBool::new(false),
             wake: Mutex::new(Vec::new()),
             look: Mutex::new(None),
+            pointer_at: Mutex::new(None),
             makes_screens: AtomicBool::new(false),
             log,
         }
@@ -178,6 +182,10 @@ impl HostBackend for FakeSystem {
             log: Arc::clone(&self.log),
             lose: Arc::clone(&self.lose_input),
         }))
+    }
+
+    fn pointer_at(&self) -> Option<(i32, i32)> {
+        *lock(&self.pointer_at)
     }
 
     fn pointer_look(&self) -> Option<PointerLook> {
@@ -337,9 +345,13 @@ pub(super) struct FakeClipboard {
 impl FakeClipboard {
     /// The person at this device copies something.
     pub(super) fn copy(&self, content: ClipboardContent) {
+        self.copied(Copied::Content(content));
+    }
+
+    pub(super) fn copied(&self, copied: Copied) {
         let on_change = lock(&self.on_change).clone();
         if let Some(on_change) = on_change {
-            on_change(content);
+            on_change(copied);
         }
     }
 
@@ -359,6 +371,12 @@ impl Clipboard for FakeClipboard {
             return Err(Error::Failed("It isn't there yet.".into()));
         }
         *lock(&self.on_change) = Some(Arc::new(on_change));
+        Ok(())
+    }
+
+    fn set_files(&self, files: &[PathBuf]) -> Result<()> {
+        self.log.push(Done::FilesSet(files.to_vec()));
+        self.copied(Copied::Files(files.to_vec()));
         Ok(())
     }
 

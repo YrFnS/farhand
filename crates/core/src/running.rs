@@ -41,6 +41,7 @@ impl Running {
         let key = identity::load(&config.data_dir)?;
         let id = identity::device_id(&key);
         let (store, notices) = Store::open(&config.data_dir, config.first_settings)?;
+        crate::files::forget(&config.data_dir);
         let settings = store.settings();
         let no_threads =
             |error| Error::Network(format!("the system gave farhand no threads: {error}"));

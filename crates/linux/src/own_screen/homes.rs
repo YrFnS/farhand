@@ -10,6 +10,7 @@ use farhand_platform::{Error, Result};
 use serde_json::{Value, json};
 
 use super::NAME;
+use super::floating::{Place, floating_on_ours, places, restore};
 use super::orders::{Hyprland, Order};
 
 const PARKED: &str = "name:farhand-";
@@ -21,9 +22,10 @@ pub struct Homes {
     pub screens: Vec<(String, String)>,
     /// Each workspace and the screen it was on.
     pub workspaces: Vec<(String, String)>,
+    pub floating: Vec<Place>,
 }
 
-fn text(value: &Value, name: &str) -> String {
+pub fn text(value: &Value, name: &str) -> String {
     value[name].as_str().unwrap_or_default().to_owned()
 }
 
@@ -69,7 +71,7 @@ fn workspaces(hyprland: &Hyprland) -> Result<Vec<(String, String)>> {
 }
 
 /// Goes on where Hyprland only refuses, and stops where it doesn't answer.
-fn tried(done: Result<()>) -> Result<()> {
+pub fn tried(done: Result<()>) -> Result<()> {
     match done {
         Err(lost @ Error::Lost(_)) => Err(lost),
         _ => Ok(()),
@@ -83,6 +85,7 @@ impl Homes {
         Ok(Self {
             screens: screens(hyprland)?,
             workspaces,
+            floating: places(hyprland)?,
         })
     }
 
@@ -121,6 +124,7 @@ impl Homes {
                 tried(hyprland.order(&Order::MoveWorkspace { workspace, screen }))?;
             }
         }
+        let floated = floating_on_ours(hyprland)?;
         // Hyprland itself moves what was opened there to another screen.
         tried(hyprland.order(&Order::Remove(NAME)))?;
 
@@ -159,7 +163,7 @@ impl Homes {
             }
             self.bring_strays(hyprland, screen, wanted)?;
         }
-        Ok(())
+        restore(hyprland, &self.floating, &floated)
     }
 
     /// Windows that someone opened on a real screen meanwhile. They would be
@@ -185,7 +189,11 @@ impl Homes {
     }
 
     pub fn to_json(&self) -> Value {
-        json!({ "screens": self.screens, "workspaces": self.workspaces })
+        json!({
+            "screens": self.screens,
+            "workspaces": self.workspaces,
+            "floating": self.floating.iter().map(Place::to_json).collect::<Vec<_>>(),
+        })
     }
 
     pub fn from_json(value: &Value) -> Self {
@@ -201,6 +209,10 @@ impl Homes {
         Self {
             screens: pairs("screens"),
             workspaces: pairs("workspaces"),
+            floating: {
+                let list = value["floating"].as_array().map_or(&[][..], Vec::as_slice);
+                list.iter().filter_map(Place::from_json).collect()
+            },
         }
     }
 }

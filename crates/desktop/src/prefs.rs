@@ -57,6 +57,9 @@ pub struct Prefs {
     /// Windows only: with an administrator's rights, to control programs that
     /// have them.
     pub as_administrator: bool,
+    /// Linux only: a laptop stays on with its lid closed while a device is
+    /// connected or a file is on its way.
+    pub lid_closed: bool,
     /// The system tells of errors and files while nobody looks at the window.
     pub notify: bool,
     /// Windows only. On Hyprland the key is bound in its own settings.
@@ -79,6 +82,7 @@ impl Default for Prefs {
             theme: Theme::System,
             keep_running: true,
             as_administrator: false,
+            lid_closed: true,
             notify: true,
             stop_key: String::from("Ctrl+Alt+Shift+Escape"),
             viewer_sound: true,

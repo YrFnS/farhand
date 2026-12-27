@@ -4,9 +4,11 @@
 mod control;
 mod read;
 mod serve;
+mod uris;
 
 use std::io::pipe;
 use std::os::fd::{AsFd, OwnedFd};
+use std::path::PathBuf;
 use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
 use std::sync::mpsc::{Receiver, Sender, channel, sync_channel};
 use std::sync::{Arc, Mutex, PoisonError};
@@ -107,8 +109,18 @@ impl Clipboard for LinuxClipboard {
     }
 
     fn set(&self, content: &ClipboardContent) -> Result<()> {
+        self.offer(Offered::new(content))
+    }
+
+    fn set_files(&self, files: &[PathBuf]) -> Result<()> {
+        self.offer(Offered::files(files))
+    }
+}
+
+impl LinuxClipboard {
+    fn offer(&self, offered: Offered) -> Result<()> {
         let (done, taken) = sync_channel(1);
-        let order = Order::Set(Arc::new(Offered::new(content)), done);
+        let order = Order::Set(Arc::new(offered), done);
         self.orders
             .lock()
             .unwrap_or_else(PoisonError::into_inner)
@@ -199,10 +211,10 @@ impl Worker {
         // A program may take its time to hand its copy over, or never do it.
         _ = Builder::new().name("clipboard read".into()).spawn(move || {
             let is_current = || shared.is_current(copy);
-            if let Some(content) = read::content(&offer, &connection, largest, &is_current)
+            if let Some(copied) = read::copied(&offer, &connection, largest, &is_current)
                 && is_current()
             {
-                on_change(content);
+                on_change(copied);
             }
         });
     }

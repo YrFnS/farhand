@@ -5,6 +5,7 @@ use std::io::pipe;
 use std::os::fd::{AsFd, OwnedFd};
 use std::time::{Duration, Instant};
 
+use farhand_platform::Copied;
 use farhand_proto::ClipboardContent;
 use rustix::event::{PollFd, PollFlags};
 use rustix::fs::{OFlags, fcntl_setfl};
@@ -12,6 +13,7 @@ use rustix::io::{Errno, read};
 use wayland_client::Connection;
 
 use super::control::Offer;
+use super::uris;
 use crate::wire::wait_for;
 
 /// For all of one copy, and between two of its pieces.
@@ -38,12 +40,12 @@ const HINT: &str = "x-kde-passwordManagerHint";
 /// when something newer was copied. The core has a limit of its own that the
 /// person can change. `largest` only keeps a runaway program from filling the
 /// memory.
-pub fn content(
+pub fn copied(
     offer: &Offer,
     connection: &Connection,
     largest: usize,
     is_current: &dyn Fn() -> bool,
-) -> Option<ClipboardContent> {
+) -> Option<Copied> {
     let deadline = Instant::now() + PATIENCE;
     let get = |kind: &str| {
         let (from, to) = pipe().ok()?;
@@ -61,6 +63,12 @@ pub fn content(
             return None;
         }
     }
+    // File managers offer the names as text too, and some a picture.
+    if offer.has(uris::LIST)
+        && let Some(files) = get(uris::LIST).map(text).and_then(|list| uris::read(&list))
+    {
+        return is_current().then_some(Copied::Files(files));
+    }
     let content = ClipboardContent {
         text: TEXTS
             .iter()
@@ -74,7 +82,7 @@ pub fn content(
             .flatten()
             .filter(|bytes| bytes.starts_with(b"\x89PNG\r\n\x1a\n")),
     };
-    Some(content).filter(|content| !content.is_empty() && is_current())
+    (!content.is_empty() && is_current()).then_some(Copied::Content(content))
 }
 
 /// Programs from X11 may end a text with a zero, and Windows programs under

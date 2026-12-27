@@ -15,6 +15,8 @@ use wayland_protocols_wlr::data_control::v1::client::zwlr_data_control_source_v1
     self as source, ZwlrDataControlSourceV1,
 };
 
+use farhand_platform::Copied;
+
 use super::*;
 use crate::testing::{Sway, need};
 use crate::wire::ignore_events;
@@ -49,7 +51,10 @@ fn watched(sway: &Sway) -> (Arc<LinuxClipboard>, Receiver<ClipboardContent>) {
     let clipboard = sway.desktop().clipboard().unwrap();
     let (news, heard) = channel();
     clipboard
-        .watch(Box::new(move |content| _ = news.send(content)))
+        .watch(Box::new(move |copied| match copied {
+            Copied::Content(content) => _ = news.send(content),
+            Copied::Files(files) => panic!("{files:?}"),
+        }))
         .unwrap();
     (clipboard, heard)
 }
@@ -271,4 +276,44 @@ fn a_desktop_that_ends_closes_the_clipboard() {
     assert!(matches!(lost, Error::Lost(_)), "{lost:?}");
     assert!(clipboard.watch(Box::new(|_| {})).is_err());
     assert!(desktop.clipboard().is_err());
+}
+
+#[test]
+fn copied_files_go_both_ways() {
+    need!("sway", "swaymsg", "wl-copy", "wl-paste");
+    let sway = Sway::start("");
+    let clipboard = sway.desktop().clipboard().unwrap();
+    let (news, heard) = channel();
+    clipboard
+        .watch(Box::new(move |copied| _ = news.send(copied)))
+        .unwrap();
+    // As a file manager does it, with the names as text beside them.
+    let mut other = offer(
+        &sway,
+        &[
+            ("text/plain", Some(b"/a b")),
+            ("text/uri-list", Some(b"file:///a%20b\r\nfile:///c\r\n")),
+        ],
+    );
+    answer(&mut other, Duration::from_millis(500));
+    let files = vec![PathBuf::from("/a b"), PathBuf::from("/c")];
+    assert_eq!(heard.recv_timeout(SOON), Ok(Copied::Files(files.clone())));
+    // A link that was copied in a browser stays a text.
+    let mut other = offer(
+        &sway,
+        &[
+            ("text/plain", Some(b"https://example.com")),
+            ("text/uri-list", Some(b"https://example.com")),
+        ],
+    );
+    answer(&mut other, Duration::from_millis(500));
+    let link = ClipboardContent::text("https://example.com");
+    assert_eq!(heard.recv_timeout(SOON), Ok(Copied::Content(link)));
+
+    clipboard.set_files(&files).unwrap();
+    let list = b"file:///a%20b\r\nfile:///c\r\n";
+    assert_eq!(paste(&sway, "text/uri-list"), list);
+    let gnome = paste(&sway, "x-special/gnome-copied-files");
+    assert_eq!(gnome, b"copy\nfile:///a%20b\nfile:///c");
+    assert!(heard.recv_timeout(Duration::from_millis(300)).is_err());
 }

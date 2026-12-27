@@ -7,6 +7,7 @@ import android.graphics.Bitmap
 import android.graphics.BitmapFactory
 import com.yrfns.farhand.core.ClipboardContent
 import java.io.ByteArrayOutputStream
+import java.io.File
 import java.io.IOException
 import java.io.InputStream
 
@@ -85,6 +86,23 @@ internal object Clips {
             else -> null
         }
     }
+
+    /** Folders have no address on Android, so the files in them go one by one. The core has the limit. */
+    fun filesIn(paths: List<String>): List<File> = paths.flatMap { path -> File(path).walk().filter { it.isFile } }
+
+    fun write(context: Context, paths: List<String>): ClipData? {
+        val files = filesIn(paths)
+        if (files.isEmpty()) return null
+        val types = files.map { ClipProvider.type(it.name) }.distinct().toTypedArray()
+        val items = ClipProvider.lend(context, files).map { ClipData.Item(it) }
+        val clip = ClipData(ClipDescription(LABEL, types), items.first())
+        items.drop(1).forEach(clip::addItem)
+        return clip
+    }
+
+    /** Files that came from another device don't go back there. */
+    fun isOurs(context: Context, clip: ClipData) =
+        clip.itemCount > 0 && clip.getItemAt(0).uri?.authority == ClipProvider.authority(context)
 
     private const val LABEL = "farhand"
 }

@@ -26,7 +26,8 @@ is listed in
 | Mouse and keyboard | runs (Hyprland) | mouse runs, keyboard stand-in (Wine) | stand-in (emulator) |
 | Touch | as the mouse | compiles | runs |
 | Clipboard | runs (Hyprland) | stand-in (Wine) | stand-in (emulator) |
-| Files | runs | runs | runs |
+| Copied files, pasted on the other device | stand-in (Sway) | stand-in (Wine) | taking them compiles, giving them none |
+| Files | runs | runs | runs. Picking a folder compiles |
 | A screen in the viewer's shape | stand-in (played Hyprland) | none | none |
 | Sound | runs | capture runs, playing compiles | stand-in (emulator), never listened to |
 | App windows, viewer | runs (Hyprland) | runs | runs |
@@ -37,7 +38,8 @@ is listed in
 | Lock screen and admin prompts | none | none | through its helper: stand-in (emulator) |
 | Install script | runs, on Ubuntu | unbuilt | stand-in |
 | Installer | AppImage: stand-in (Sway) | runs | compiles |
-| Sleep and restart from a viewer | stand-in (a played systemctl) | compiles | none |
+| Sleep and restart from a viewer | stand-in (a played systemctl or elogind) | compiles | none |
+| Awake with the lid closed | stand-in (a played login service) | none | none |
 | Back after a crash | compiles | stand-in (Wine) | none |
 
 ## Speed
@@ -54,20 +56,15 @@ without a graphics card.
 ## Known gaps
 
 - Over a Linux PC the viewer's pointer is always an arrow: `wlr-screencopy`
-  leaves it out and doesn't say what it looks like. The newer
-  `ext-image-copy-capture` can; whether Hyprland's does is not known yet.
-- While the viewer draws the pointer, it doesn't show what the PC's own mouse
-  does. A viewer that may only look sees it in the picture.
-- On a screen in the phone's shape, floating windows keep their size and place,
-  so a large one can stick out. A reload of Hyprland's settings gives that
-  screen its ordinary shape back until the phone is turned.
-- Only Hyprland is asked for such a screen. Windows needs a display driver for
-  one, and Sway can't give it a name.
+  leaves it out and doesn't say what it looks like. By its source, Hyprland
+  0.57 gives a picture of it over `ext-image-copy-capture`, but not its name,
+  so the picture would have to travel. Nothing of that is built.
 - The FFmpeg in the Windows installer has the encoders of NVIDIA, AMD and Intel
   cards. Only NVIDIA's has run on a real card.
 - Once a key kept repeating on the Windows PC around the time a phone was
-  connected, until a restart. Whether farhand did it is not known.
-- Keys held when a viewer dies are let go of after 5 seconds.
+  connected, until a restart. Nothing in farhand was found that does this:
+  Windows doesn't repeat a key that a program presses, and the presses that
+  repeat one come from the viewer and end with its session.
 - On NVIDIA cards under Linux pictures go through main memory: FFmpeg has no
   direct way from the desktop to the card.
 - The phone's helper ends at each restart, and `scripts/android.sh helper`
@@ -77,31 +74,29 @@ without a graphics card.
   picture for up to 10 seconds: a bug in noq-proto 1.7.0, shortened here.
 - On NVIDIA and AMD cards a still screen on a slow line takes longer to get
   sharp than from other encoders: a higher bitrate costs a key frame there. At
-  1440p and 1 Mbit/s text stays unreadable from an NVIDIA card. From 3 Mbit/s
-  on it gets readable.
-- A laptop whose lid is closed still sleeps.
-- Thin coloured edges on small text, as from Windows' ClearType, stay a little
-  blurred: phones' decoders take colours at half the size only.
-- A screen that never rests, such as one with a moving wallpaper, is never sent
-  again to get sharp.
+  1440p and 1 Mbit/s text stayed unreadable from an NVIDIA card. Most
+  likely farhand gave up while the encoder still made up for its first
+  picture. It now waits for that, but no such card has shown it yet.
 - A farhand that is to run as administrator asks at each start, also at login.
   Until someone at the PC says yes it runs without those rights, and while the
   question is open devices get no picture.
-- Two devices on different routers at home don't see each other under "Nearby".
-  A phone behind the inner router has to scan the other's picture, and a PC
-  takes its link. Two that are each behind an inner router of their own need a relay.
+- Two devices on different routers at home don't see each other under "Nearby":
+  no network carries that further. Pairing says which of the two has to scan
+  or take the link: the one behind the inner router. Two that are each behind
+  an inner router of their own need a relay.
 - A phone behind a second router that sleeps on its battery may stop knocking,
   and can't be called until it wakes. Not tried yet: a charging one goes on.
 - The Hyprland PC froze during the first run of the screen check. Later runs
   went through, and the cause is not known. The check now has each step on the
   disk before it takes it, and `--check-locked` repeats the first run's way.
 - After a restart a PC can be reached once someone has signed in.
-- A Linux PC without systemd can't be put to sleep or restarted from a viewer.
 - Some tests of `core` failed now and then on one PC. Each cause that was found
   is fixed, and 23 runs in a row went through elsewhere, 8 of them on a busy
   PC.
 - HDR screens on Windows are shown with ordinary brightness.
-- `spake2`, which pairing uses, has had no public audit.
+- `spake2`, which pairing uses, has had no public audit, and no other library
+  for it in Rust was found that has. What limits the harm: a code works once,
+  for two minutes unless the settings say more and for three tries, and only while someone has it open.
 - On Windows, finding nearby devices and the notice that a relay is out of
   reach are untested: Wine can't list network adapters.
 - English only.
@@ -110,6 +105,18 @@ without a graphics card.
 
 - Files from the other device are picked in that device's own window, and need
   the right to control it. farhand shows no list of its folders.
+- Files copied on a PC go to the other device at once, so that pasting never
+  waits. The limit is the one for every copy, 16 MB at first. Larger ones go
+  through "Send files". Both rights are needed, for the clipboard and for
+  files. They lie in farhand's own folder until two newer copies or its next
+  start.
+- Files dropped on farhand's window are sent on Windows only. The library that
+  draws the windows doesn't hear of a drop under Wayland, and the window
+  doesn't offer it there.
+- Thin coloured edges on small text, as from Windows' ClearType, stay a little
+  blurred. Phones' decoders take colours at half the size only.
+- What is copied on a phone goes as text or a picture and never as a file:
+  Android's apps share files through their own menu, which has farhand in it.
 - Programs and scripts that arrive aren't opened from farhand. Their folder is.
 - Nothing outside the home network is contacted until a relay is set.
 - A phone behind a second router knocks at its paired devices every 20 seconds,
@@ -119,5 +126,16 @@ without a graphics card.
 - farhand asks to run as administrator only where its settings say so, which
   they don't at first. Without it no device controls a program that does. A
   device that controls the PC can't turn that on.
+- While the viewer draws the pointer, it isn't in the pictures. When somebody
+  else moves it, as with the PC's own mouse, it is, until the viewer moves
+  again. Sway doesn't say where the pointer is, so it stays unseen there.
+- What a viewer that vanished held down is let go of after 1.5 seconds. Three
+  signs of life are missing then. Its session ends after 5, so a short gap in
+  the line loses a held key and not the session.
+- A laptop on Linux stays on with its lid closed while a device is connected,
+  until that is turned off. On Windows no program can hold that back: it is set
+  in Windows' own power settings.
 - A screen in the phone's shape is off until it is picked under "Screens". All
-  workspaces go to it, and each real screen shows an empty one meanwhile.
+  workspaces go to it, and each real screen shows an empty one meanwhile. Only
+  Hyprland is asked for one. Windows lets only a signed display driver add a
+  screen, which farhand has none of, and Sway doesn't let a program name it.

@@ -46,7 +46,11 @@ pub(crate) async fn two_way(shared: &Arc<Shared>, session: &Arc<Session>) -> End
                 });
             }
             Ok(Some(
-                StreamKind::Input | StreamKind::Audio | StreamKind::Video | StreamKind::Clipboard,
+                StreamKind::Input
+                | StreamKind::Audio
+                | StreamKind::Video
+                | StreamKind::Clipboard
+                | StreamKind::CopiedFiles,
             )) => return EndReason::Failed,
             Ok(None) => {}
             Err(reason) => return reason,
@@ -65,11 +69,12 @@ async fn kind(stream: &mut RecvStream) -> Result<Option<StreamKind>, EndReason> 
     }
 }
 
-pub(crate) fn clipboard(shared: &Arc<Shared>, session: &Arc<Session>, stream: RecvStream) {
+/// A copy, of either kind.
+pub(crate) fn copy(shared: &Arc<Shared>, session: &Arc<Session>, stream: RecvStream, files: bool) {
     // Here and not in the task, as of two tasks the second may run first.
     let number = session.copies.fetch_add(1, Ordering::Relaxed) + 1;
     let (shared, session) = (Arc::clone(shared), Arc::clone(session));
-    tokio::spawn(async move { sync::receive(&shared, &session, stream, number).await });
+    tokio::spawn(async move { sync::receive(&shared, &session, stream, files, number).await });
 }
 
 /// Writes the control stream. After the last message it returns once that

@@ -54,6 +54,10 @@ mod system {
             self.0.open_input()
         }
 
+        pub fn pointer_at(&self) -> Option<(i32, i32)> {
+            self.0.pointer_at()
+        }
+
         pub fn makes_screens(&self) -> bool {
             self.0.makes_screens()
         }
@@ -94,6 +98,11 @@ mod system {
         pub fn new(max_clipboard_bytes: usize) -> Result<Self> {
             farhand_windows::use_real_pixels();
             WindowsDesktop::new(max_clipboard_bytes).map(Self)
+        }
+
+        #[allow(clippy::unused_self, reason = "Linux has to ask its desktop")]
+        pub fn pointer_at(&self) -> Option<(i32, i32)> {
+            farhand_windows::pointer_at()
         }
 
         pub fn screens(&self) -> Result<Vec<Screen>> {
@@ -203,6 +212,10 @@ impl HostBackend for Pc {
 
     fn pointer_look(&self) -> Option<PointerLook> {
         system::pointer_look()
+    }
+
+    fn pointer_at(&self) -> Option<(i32, i32)> {
+        self.desktop().ok()?.pointer_at()
     }
 
     fn open_audio(&self) -> Result<Box<dyn AudioSource>> {

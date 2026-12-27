@@ -72,9 +72,7 @@ private class Device(folder: File, name: String, port: Int) : HostBackend, NodeE
         override fun pointerBy(dx: Float, dy: Float) { hands += "by $dx $dy" }
         override fun button(button: PointerButton, down: Boolean) { hands += "$button $down" }
         override fun scroll(dx: Float, dy: Float) { hands += "scroll $dx $dy" }
-        override fun touch(id: Int, phase: TouchPhase, screen: Int, x: Float, y: Float) {
-            hands += "finger $id $phase $x $y"
-        }
+        override fun touch(id: Int, phase: TouchPhase, screen: Int, x: Float, y: Float) { hands += "finger $id $phase $x $y" }
         override fun key(usage: Int, down: Boolean) { hands += "key $usage $down" }
         override fun text(text: String) { hands += "text $text" }
         override fun system(key: SystemKey) { hands += "$key" }
@@ -86,6 +84,7 @@ private class Device(folder: File, name: String, port: Int) : HostBackend, NodeE
     override fun clipboard() = object : Clipboard {
         override fun watch(onChange: OnClipboard) { copied = onChange }
         override fun set(content: ClipboardContent) { copies += content }
+        override fun setFiles(paths: Array<String>) = Unit
     }
 
     override fun approval(id: Long, device: String, name: String) { heard += id }
@@ -100,34 +99,6 @@ private class Device(folder: File, name: String, port: Int) : HostBackend, NodeE
     override fun transfer(status: TransferStatus) { heard += status }
     override fun filesWanted(device: String) { heard += "filesWanted $device" }
     override fun notice(text: String) { heard += "notice $text" }
-}
-
-/** A made-up picture every 10 ms. Its bytes say which one it is. */
-private class Pictures(val hands: MutableList<String>, request: VideoRequest) : VideoSource {
-    private val data = ByteBuffer.allocateDirect(60_000)
-    private var made = 0
-    private var key = true
-    private val params =
-        VideoParams(request.screen, request.codecs.first(), 320, 200, request.maxFps)
-
-    override fun params() = params
-    override fun next(timeoutUs: Long): EncodedPicture {
-        Thread.sleep(10)
-        val size = 20_000 + made % 7 * 5_000
-        data.clear().limit(size)
-        for (at in 0 until size) data.put(at, content(made, at))
-        val captured = System.nanoTime() - 3_000_000
-        return EncodedPicture(data, key, captured, captured + 2_000_000)
-            .also { made++; key = false }
-    }
-    override fun requestKeyFrame() { key = true }
-    override fun setBitrate(kbps: Int) = Unit
-    override fun setPaused(paused: Boolean) = Unit
-    override fun close() { hands += "picture closed" }
-
-    companion object {
-        fun content(picture: Int, at: Int) = if (at == 0) picture.toByte() else (at * 31).toByte()
-    }
 }
 
 private class Look(val onWelcome: () -> Unit = {}) : ViewerEvents {
@@ -191,14 +162,14 @@ private class Nodes(private val folder: File) {
         nobodyControls()
         approval()
         nobodyControls()
+        folderAgain(refusedFolder())
         closeFromACallback()
         network()
         unpair()
         phone.node.close()
         phone.node.close()
         tablet.node.close()
-        val gone = runCatching { phone.node.id }.exceptionOrNull()
-        check(gone is CoreException) { "a closed node answers: $gone" }
+        check(runCatching { phone.node.id }.exceptionOrNull() is CoreException) { "a closed node answers" }
         ok("closing, twice")
     }
 
@@ -306,12 +277,9 @@ private class Nodes(private val folder: File) {
     }
 
     private fun file() {
-        val file = File(files, "صورة 1.bin")
-        file.writeBytes(ByteArray(3_000_000) { (it * 7).toByte() })
+        val file = File(files, "صورة 1.bin").apply { writeBytes(ByteArray(3_000_000) { (it * 7).toByte() }) }
         val transfer = tablet.node.sendFiles(phone.node.id, listOf(file.path)).single()
-        tablet.hears<TransferStatus>("sent file") {
-            it.id == transfer && it.phase == TransferPhase.Done
-        }
+        tablet.hears<TransferStatus>("sent file") { it.id == transfer && it.phase == TransferPhase.Done }
         val saved = phone.hears<TransferStatus>("received file") {
             it.direction == Direction.Receiving && it.phase == TransferPhase.Done
         }
@@ -321,21 +289,39 @@ private class Nodes(private val folder: File) {
         ok("a file")
     }
 
+    /** Nobody may send files now. Gives what was refused. */
+    private fun refusedFolder(): Long {
+        File(files, "trip/day 1").apply { mkdirs() }.resolve("page.txt").writeText("words")
+        phone.node.setRights(tablet.node.id, Rights(true, true, true, false, unattended = true))
+        phone.heard.clear()
+        val refused = tablet.node.sendFiles(phone.node.id, listOf(File(files, "trip").path)).single()
+        tablet.hears<TransferStatus>("a no") { it.id == refused && it.phase == TransferPhase.Failed && it.name == "trip/day 1/page.txt" }
+        phone.hears("sessionEnded")
+        nobodyControls()
+        return refused
+    }
+
+    private fun folderAgain(refused: Long) {
+        phone.node.setRights(tablet.node.id, Rights(true, true, true, true, unattended = true))
+        val again = tablet.node.sendAgain(refused)
+        tablet.hears<TransferStatus>("sent again") { it.id == again && it.phase == TransferPhase.Done }
+        check(File(phone.downloads, "trip/day 1/page.txt").readText() == "words")
+        ok("a folder, after a no")
+    }
+
     private fun stop(viewer: Viewer, look: Look) {
         viewer.button(PointerButton.Right, true)
         phone.node.stopAll()
         look.hears<String>("the end") { it == "ended Stopped" }
         phone.hears("sessionEnded")
-        await("what was open to close", { phone.hands }) {
-            true.takeIf { phone.hands.containsAll(listOf("picture closed", "input closed")) }
-        }
+        await("what was open to close", { phone.hands }) { true.takeIf { phone.hands.containsAll(listOf("picture closed", "input closed")) } }
         check(phone.hands.indexOf("input closed") > phone.hands.indexOf("release"))
         viewer.close()
         viewer.close()
         ok("the stop key")
     }
 
-    /** Until a moment after it was controlled, the phone gives no trust: the other device could have pressed it. */
+    /** Until a moment after it was controlled, the phone gives no trust. */
     private fun nobodyControls() = Thread.sleep(3_500)
 
     private fun approval() {
@@ -346,8 +332,7 @@ private class Nodes(private val folder: File) {
             val viewer = tablet.node.connect(phone.node.id, look)
             val question = phone.hears<Long>("question") { true }
             phone.node.answer(question, yes)
-            if (end != null) look.hears<String>("a no") { it == end }
-            else look.hears<List<*>>("welcome after a yes") { true }
+            if (end != null) look.hears<String>("a no") { it == end } else look.hears<List<*>>("welcome") { true }
             viewer.close()
         }
         ok("asking first")

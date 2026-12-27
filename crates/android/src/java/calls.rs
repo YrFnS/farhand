@@ -62,6 +62,7 @@ bind_java_type! {
     methods {
         fn watch(on_change: com.yrfns.farhand.core.OnClipboard),
         fn set(content: com.yrfns.farhand.core.ClipboardContent),
+        fn set_files(paths: JString[]),
     },
 }
 

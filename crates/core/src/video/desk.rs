@@ -5,6 +5,7 @@ use std::time::Instant;
 use farhand_proto::VideoRequest;
 
 use super::flow::{Answer, Flow};
+use super::pointer::Hand;
 use crate::util::lock;
 use crate::wanted::Wanted;
 
@@ -14,6 +15,8 @@ pub(crate) struct VideoDesk {
     pub(super) key: AtomicBool,
     /// The viewer draws the pointer itself.
     pub(super) pointer_apart: AtomicBool,
+    /// What the viewer does with the pointer here.
+    pub(crate) hand: Hand,
     pub(super) flow: Mutex<Answers>,
 }
 
@@ -29,6 +32,7 @@ impl VideoDesk {
             wanted: Wanted::new(),
             key: AtomicBool::new(false),
             pointer_apart: AtomicBool::new(false),
+            hand: Hand::default(),
             flow: Mutex::new(Answers {
                 flow: Flow::new(Instant::now()),
                 new: Vec::new(),

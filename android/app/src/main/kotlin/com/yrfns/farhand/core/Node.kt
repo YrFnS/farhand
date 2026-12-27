@@ -35,6 +35,8 @@ class Node private constructor(private val handle: Long) : AutoCloseable {
     fun stopAll() = nodeStopAll(handle)
     fun sendFiles(device: String, paths: List<String>): LongArray =
         nodeSendFiles(handle, device, paths.toTypedArray())
+    /** Sends a file again that failed, as what it was: also below its folder. Gives its new number. */
+    fun sendAgain(transfer: Long): Long = nodeSendAgain(handle, transfer)
     fun cancelTransfer(transfer: Long) = nodeCancelTransfer(handle, transfer)
 
     /**

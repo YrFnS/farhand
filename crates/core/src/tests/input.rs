@@ -7,7 +7,7 @@ use super::fake::Done;
 use super::log::eventually;
 use super::raw::Caller;
 use super::setup::{Device, Seen, pair};
-use crate::endpoint::SILENCE;
+use crate::endpoint::HELD_FOR;
 use crate::wire::{open_uni, write_message};
 
 fn to(x: f32) -> InputEvent {
@@ -154,9 +154,22 @@ fn ending_a_session_lets_go() {
     assert_eq!(host.system.log.all().last(), Some(&Done::Released));
 }
 
+#[test]
+fn a_key_that_is_held_for_long_stays_down() {
+    let (host, viewer) = pair();
+    let (looking, _view) = viewer.look_at(&host);
+    looking.input(button(true));
+    eventually(|| host.system.inputs() == [button(true)]);
+    std::thread::sleep(HELD_FOR * 2);
+    assert_eq!(
+        host.system.log.all().last(),
+        Some(&Done::Input(button(true)))
+    );
+}
+
 /// The viewer vanishes without a word, as when its battery dies.
 #[test]
-fn a_viewer_that_vanishes_lets_go_within_seconds() {
+fn a_viewer_that_vanishes_lets_go_before_its_session_ends() {
     let host = Device::new("host");
     let caller = Caller::paired(&host);
     let runtime = caller.runtime.handle().clone();
@@ -173,7 +186,7 @@ fn a_viewer_that_vanishes_lets_go_within_seconds() {
     host.system
         .log
         .wait(|done| (*done == Done::Released).then_some(()));
-    assert!(start.elapsed() < SILENCE * 2);
+    assert!(start.elapsed() < HELD_FOR * 2);
     assert_eq!(host.wait_ended(), EndReason::Failed);
     drop(control);
 }
