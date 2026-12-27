@@ -96,7 +96,7 @@ class HomeActivity : FarhandActivity() {
         val hosts = holder.sessions.filter { it.role == Role.Host }
         if (hosts.isEmpty()) return
         body.card {
-            row(getString(R.string.status_controlled, hosts.joinToString { it.name }))
+            row(getString(R.string.status_controlled, hosts.joinToString(getString(R.string.comma)) { it.name }))
             addView(button(getString(R.string.stop), main = true, press = holder::stopControl), wide(top = 4))
         }
     }

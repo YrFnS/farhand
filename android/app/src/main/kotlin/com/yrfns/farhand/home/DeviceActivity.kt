@@ -77,7 +77,7 @@ class DeviceActivity : FarhandActivity() {
         addView(button(getString(R.string.get_files)) { getFiles(device) }, wide(top = 8))
         addView(button(getString(R.string.send_clipboard)) { sendClipboard(device.id) }, wide(top = 8))
         if (shownLacks.isNotEmpty()) card(getString(R.string.lacks_title, device.name)) {
-            row(shownLacks.joinToString(), getString(R.string.lacks_help)) {
+            row(shownLacks.joinToString(getString(R.string.comma)), getString(R.string.lacks_help)) {
                 startActivity(
                     Intent(this@DeviceActivity, HomeActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_CLEAR_TOP or Intent.FLAG_ACTIVITY_SINGLE_TOP),
                 )

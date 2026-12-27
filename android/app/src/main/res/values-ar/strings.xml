@@ -376,4 +376,5 @@
     <string name="modifier_off">غير مضغوط</string>
     <string name="modifier_once">مضغوط للمفتاح التالي</string>
     <string name="modifier_locked">مضغوط حتى تلمسه من جديد</string>
+    <string name="comma">"، "</string>
 </resources>
