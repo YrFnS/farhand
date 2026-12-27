@@ -346,7 +346,9 @@ fn a_device_can_t_open_sessions_without_end() {
 fn unpairing_ends_a_session_also_when_it_can_t_be_saved() {
     let (host, viewer) = pair();
     let (_looking, view) = viewer.look_at(&host);
-    std::fs::create_dir(host.dir.path().join("data/devices.json.new")).unwrap();
+    // Where it was reached may be on its way to the disk under this name.
+    let blocked = host.dir.path().join("data/devices.json.new");
+    eventually(|| std::fs::create_dir(&blocked).is_ok());
     assert!(host.node.unpair(viewer.id()).is_err());
     assert_eq!(view.wait_ended(), EndReason::Unpaired);
     assert!(host.node.devices().is_empty());
