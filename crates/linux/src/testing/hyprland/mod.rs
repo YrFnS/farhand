@@ -16,6 +16,8 @@ use std::thread;
 use state::{Area, Monitor, State, Workspace, carry};
 
 const SCRATCHPAD: &str = "special:magic";
+/// It is locked for as long as this file is there, beside its socket.
+pub const LOCK_SCREEN: &str = "lock-screen";
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Version {
@@ -70,13 +72,14 @@ impl FakeHyprland {
         let socket = folder.join(".socket.sock");
         let listener = UnixListener::bind(&socket).unwrap();
         let shared = state.clone();
+        let lock_screen = folder.join(LOCK_SCREEN);
         let busy = Arc::new(Mutex::new((0, 0)));
         let unanswered = busy.clone();
         // It ends with the test.
         thread::spawn(move || {
             for stream in listener.incoming().flatten() {
                 if answers(&mut unanswered.lock().unwrap()) {
-                    serve(stream, &shared);
+                    serve(stream, &shared, &lock_screen);
                 }
             }
         });
@@ -242,7 +245,7 @@ fn answers((answers, silent): &mut (u32, u32)) -> bool {
     has_time
 }
 
-fn serve(mut stream: UnixStream, state: &Mutex<State>) {
+fn serve(mut stream: UnixStream, state: &Mutex<State>, lock_screen: &Path) {
     let mut bytes = [0; 4096];
     let count = stream.read(&mut bytes).unwrap_or(0);
     let words = String::from_utf8_lossy(&bytes[..count]).into_owned();
@@ -251,6 +254,7 @@ fn serve(mut stream: UnixStream, state: &Mutex<State>) {
         "j/monitors" => state.monitors().to_string(),
         "j/workspaces" => state.workspaces().to_string(),
         "j/clients" => state.clients().to_string(),
+        "j/locked" => serde_json::json!({ "locked": lock_screen.exists() }).to_string(),
         order => match order.strip_prefix('/').map(|order| state.obey(order)) {
             Some(Ok(())) => {
                 state.orders.push(order.to_owned());

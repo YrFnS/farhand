@@ -1,13 +1,14 @@
 use std::process::Command;
 use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
 
-use farhand_platform::{CaptureOptions, Error, PointerShape, Result};
+use farhand_platform::{CaptureOptions, Error, OnLight, PointerShape, Result};
 use farhand_proto::{Screen, ScreenId, ScreenShape};
 
 use crate::banner::{Banner, OnBanner};
 use crate::capture::Capture;
 use crate::capture::pointer::PointerWatch;
 use crate::clipboard::LinuxClipboard;
+use crate::dark::Blackout;
 use crate::input::LinuxInput;
 use crate::outputs::Names;
 use crate::own_screen::{self, OwnScreen};
@@ -120,6 +121,18 @@ impl LinuxDesktop {
     /// place for one.
     pub fn open_banner(&self, name: &str, on_event: OnBanner) -> Result<Banner> {
         Banner::open(&self.place, name, on_event)
+    }
+
+    /// Makes every screen black for whoever looks at it, and not in pictures
+    /// of it. Only for a program that does nothing else and ends soon after
+    /// `on_light` was called.
+    pub fn black_out(&self, on_light: OnLight) -> Result<Blackout> {
+        Blackout::start(&self.place, on_light)
+    }
+
+    /// Locks this PC, and returns once it is or nothing is left to try.
+    pub fn lock(&self) {
+        crate::power::lock_for_sure(&self.place);
     }
 
     /// The same one each time, unless the desktop closed it.

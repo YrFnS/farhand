@@ -7,7 +7,7 @@ mod sway;
 mod window;
 
 pub use desk::{Desk, buttons, desk, desk_opened, near, typed, types};
-pub use hyprland::{FakeHyprland, Version};
+pub use hyprland::{FakeHyprland, LOCK_SCREEN, Version};
 pub use pipewire::Speakers;
 pub use sway::Sway;
 pub use window::{Seen, Window};
