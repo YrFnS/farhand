@@ -117,7 +117,8 @@ impl Disk {
         };
         let named = Path::new(path);
         let inside = |(place, real): &(Place, PathBuf)| {
-            named.starts_with(&place.path) || named.starts_with(real)
+            let as_shown = shown(real).is_some_and(|real| named.starts_with(real));
+            as_shown || named.starts_with(&place.path) || named.starts_with(real)
         };
         let up = named.components().any(|part| part == Component::ParentDir);
         if !named.is_absolute() || up || !self.places.iter().any(inside) {
