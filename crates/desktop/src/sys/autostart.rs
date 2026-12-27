@@ -69,7 +69,7 @@ mod here {
     /// Something the person has to know, if there is.
     pub fn set(on: bool) -> Result<Option<String>, String> {
         let folder = folder()?;
-        let program = std::env::current_exe()
+        let program = crate::sys::program::program()
             .map_err(|error| format!("farhand can't tell where it is: {error}"))?;
         change(&folder, &program, on)
             .map_err(|error| format!("{} can't be changed: {error}", folder.display()))?;

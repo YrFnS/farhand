@@ -51,7 +51,7 @@ impl Line {
 /// How a shell finds this very program. By its whole path: Hyprland's `PATH`
 /// often lacks the folder it is in, and a key that does nothing says nothing.
 fn program() -> String {
-    std::env::current_exe().map_or_else(|_| "farhand".into(), |path| quoted(&path))
+    super::program::program().map_or_else(|_| "farhand".into(), |path| quoted(&path))
 }
 
 fn quoted(path: &Path) -> String {
