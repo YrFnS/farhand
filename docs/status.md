@@ -102,7 +102,7 @@ without a graphics card.
 - On Windows, finding nearby devices and the notice that a relay is out of
   reach are untested: Wine can't list network adapters.
 - The PC's program is English only. The phone app also speaks Arabic, but what
-  another device says, and why something failed, stays English.
+  another device says, and most reasons why something failed, stay English.
 
 ## Choices
 

@@ -42,7 +42,7 @@
     <string name="allow_notices">السماح بالإشعارات</string>
     <string name="allow_notices_why">تخبرك عندما يريد جهاز آخر الاتصال بهذا الهاتف أو يتحكّم به، ومعها زر لإيقافه. ومن دونها لا يمكن لأي جهاز التحكّم بهذا الهاتف.</string>
     <string name="no_sleep">البقاء متاحًا أثناء سكون الهاتف</string>
-    <string name="no_sleep_why">يقطع Android التطبيقات بعد مدة والهاتف في الجيب. اختر من القائمة «عدم التحسين» لتطبيق farhand.</string>
+    <string name="no_sleep_why">يقطع Android اتصال التطبيقات بعد مدة والهاتف في الجيب. اختر من القائمة «عدم التحسين» لتطبيق farhand.</string>
     <string name="no_screen_lock">تعيين قفل للشاشة</string>
     <string name="no_screen_lock_why">لا قفل لهذا الهاتف، فكل من يمسكه يستطيع فتح farhand والتحكّم بأجهزتك.</string>
     <string name="this_phone">هذا الهاتف</string>
@@ -90,7 +90,7 @@
     <string name="channel_notices">الرسائل</string>
     <string name="status_reachable">تستطيع أجهزتك الوصول إلى هذا الهاتف</string>
     <string name="status_files">ملفات في الطريق</string>
-    <string name="status_controlled">يتحكّم به %1$s</string>
+    <string name="status_controlled">%1$s يتحكّم بهذا الهاتف</string>
     <string name="status_viewing">متصل بـ %1$s</string>
     <string name="ask_title">هل تسمح لـ %1$s بالاتصال؟</string>
     <string name="ask_text">سيتمكّن عندها من فعل كل ما سمحت له به على هذا الهاتف.</string>
@@ -111,7 +111,7 @@
     <string name="folder_up">للأعلى</string>
     <string name="folder">مجلد</string>
     <string name="nothing_in_here">لا شيء هنا.</string>
-    <string name="folder_cut">المحتوى أكثر من أن يُعرض. هذه %1$d مما هنا.</string>
+    <string name="folder_cut">المحتوى أكثر من أن يُعرض. يُعرض منه %1$d فقط.</string>
     <string name="asking">جارٍ سؤال %1$s…</string>
     <string name="pick_file">اختيار %1$s</string>
     <plurals name="get_picked">
@@ -241,7 +241,7 @@
     <plurals name="seconds">
         <item quantity="zero">%1$d ثانية</item>
         <item quantity="one">ثانية واحدة</item>
-        <item quantity="two">ثانيتين</item>
+        <item quantity="two">ثانيتان</item>
         <item quantity="few">%1$d ثوانٍ</item>
         <item quantity="many">%1$d ثانية</item>
         <item quantity="other">%1$d ثانية</item>
@@ -249,7 +249,7 @@
     <plurals name="minutes">
         <item quantity="zero">%1$d دقيقة</item>
         <item quantity="one">دقيقة واحدة</item>
-        <item quantity="two">دقيقتين</item>
+        <item quantity="two">دقيقتان</item>
         <item quantity="few">%1$d دقائق</item>
         <item quantity="many">%1$d دقيقة</item>
         <item quantity="other">%1$d دقيقة</item>
@@ -298,9 +298,9 @@
 
     <!-- Viewer -->
     <string name="connecting_to">جارٍ الاتصال بـ %1$s…</string>
-    <string name="connecting_help">إن سأل، فيجب أن يوافق أحد هناك.</string>
+    <string name="connecting_help">إن ظهر سؤال هناك، فيجب أن يوافق أحد.</string>
     <string name="waiting_for_picture">في انتظار الصورة…</string>
-    <string name="waiting_help">إن سأل الجهاز الآخر عن شاشته، فيجب أن يوافق أحد هناك.</string>
+    <string name="waiting_help">إن طلب الجهاز الآخر إذنًا لمشاركة شاشته، فيجب أن يوافق أحد هناك.</string>
     <string name="connection_lost">انقطع الاتصال بـ %1$s</string>
     <string name="no_answer">%1$s لا يرد</string>
     <string name="trying_again">تتكرر المحاولة تلقائيًا. تأكّد من أنه يعمل وأن farhand يعمل عليه.</string>
@@ -320,7 +320,7 @@
     <string name="mode_direct">ضغط</string>
     <string name="mode_trackpad">لوحة لمس</string>
     <string name="mode_touch">لمس</string>
-    <string name="mode_direct_help">اضغط للنقر، واضغط مطولًا للزر الأيمن، وإصبعان للتمرير، وقرّب أو باعد للتكبير.</string>
+    <string name="mode_direct_help">اضغط للنقر، واضغط مطولًا للزر الأيمن، وإصبعان للتمرير، وقرّب إصبعين أو باعدهما للتكبير.</string>
     <string name="mode_trackpad_help">مرّر لتحريك المؤشر، واضغط للنقر، وإصبعان للزر الأيمن أو للتمرير. اضغط ثم اضغط مطولًا للسحب.</string>
     <string name="mode_touch_help">يمر كل إصبع كما هو.</string>
     <string name="keyboard">لوحة المفاتيح</string>
@@ -375,6 +375,6 @@
     <string name="key_meta">ضغط مفتاح Windows أو Super</string>
     <string name="modifier_off">غير مضغوط</string>
     <string name="modifier_once">مضغوط للمفتاح التالي</string>
-    <string name="modifier_locked">مضغوط حتى تلمسه من جديد</string>
+    <string name="modifier_locked">مضغوط حتى تضغطه من جديد</string>
     <string name="comma">"، "</string>
 </resources>

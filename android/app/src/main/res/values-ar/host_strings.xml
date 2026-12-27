@@ -14,7 +14,7 @@
 
     <string name="host_step_notice">السماح بالإشعارات</string>
     <string name="host_step_notice_why">يعرض farhand إشعارًا كلما تحكّم جهاز آخر بهذا الهاتف، ومعه زر لإيقافه. ومن دونه لا يمكن لأي جهاز التحكّم بهذا الهاتف.</string>
-    <string name="host_step_network">السماح بالأجهزة على هذه الشبكة</string>
+    <string name="host_step_network">السماح بالوصول إلى الأجهزة على هذه الشبكة</string>
     <string name="host_step_network_why">يسأل Android 17 قبل أن يصل أي تطبيق إلى أجهزة أخرى في المنزل.</string>
     <string name="host_step_touch">تشغيل اللمس</string>
     <string name="host_step_touch_why">اختر farhand في إعدادات إمكانية الوصول وشغّله. إن كان المفتاح رماديًا، فافتح معلومات تطبيق farhand واضغط النقاط الثلاث واسمح بالإعدادات المقيّدة أولًا.</string>
