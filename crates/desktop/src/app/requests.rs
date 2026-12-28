@@ -10,6 +10,7 @@ use farhand_core::Files;
 
 use super::{App, post};
 use crate::control::{Answer, Handler, Request, find};
+use crate::lang::in_english;
 use crate::net::Net;
 use crate::words;
 
@@ -86,7 +87,7 @@ impl App {
                 super::quit();
                 Ok("farhand ends.".into())
             }
-            Request::Status => Ok(self.status()?),
+            Request::Status => in_english(|| self.status()),
             Request::Ids => {
                 let net = self.net()?;
                 let mut lines = vec![format!("{}  this PC", net.id())];
@@ -99,7 +100,7 @@ impl App {
                 let devices = net.devices();
                 let device = find(&devices, |device| &device.name, &device)?;
                 net.wake(device.id).map_err(|error| error.to_string())?;
-                Ok(words::waking(&device.name))
+                Ok(in_english(|| words::waking(&device.name)))
             }
             Request::Connect { device } => {
                 let devices = self.net()?.devices();

@@ -14,6 +14,7 @@ fn a_page_that_nobody_touched_changes_nothing() {
     };
     let prefs = Prefs {
         theme: Theme::Dark,
+        language: Language::Arabic,
         as_administrator: true,
         lid_closed: false,
         viewer_size: Size::Up720,

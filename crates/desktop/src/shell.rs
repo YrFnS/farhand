@@ -52,6 +52,7 @@ pub fn with_role<T>(role: Role, make: impl FnOnce() -> T) -> T {
     ROLE.set(role);
     let made = make();
     ROLE.set(Role::Main);
+    crate::lang::tell_windows();
     made
 }
 
@@ -62,6 +63,7 @@ pub fn overlay<T>(
     OVERLAY.set(true);
     let made = make();
     OVERLAY.set(false);
+    crate::lang::tell_windows();
     let window = MADE.take();
     window
         .zip(Some(made?))

@@ -1,0 +1,1306 @@
+# Arabic, for the PC program. farhand's own code reads this file, and so do its
+# windows. Each text is here once, after the first place that says it.
+#
+# msgstr[0] to [5] are for 0, 1, 2, 3 to 10, 11 to 99 and the rest, as Arabic
+# counts. A text that starts with a name or a number has an invisible mark
+# (U+200F) in front, without which the whole line would run the other way.
+msgid ""
+msgstr ""
+"Language: ar\n"
+"Content-Type: text/plain; charset=UTF-8\n"
+"Content-Transfer-Encoding: 8bit\n"
+"Plural-Forms: nplurals=6; plural=(n==0 ? 0 : n==1 ? 1 : n==2 ? 2 : n%100>=3 && n%100<=10 ? 3 : n%100>=11 ? 4 : 5);\n"
+
+#: src/app/acts.rs
+msgid "Send this file to which device?"
+msgid_plural "Send these {n} files to which device?"
+msgstr[0] "إلى أي جهاز تُرسل هذه الملفات؟"
+msgstr[1] "إلى أي جهاز يُرسل هذا الملف؟"
+msgstr[2] "إلى أي جهاز يُرسل هذان الملفان؟"
+msgstr[3] "إلى أي جهاز تُرسل هذه الملفات ({n})؟"
+msgstr[4] "إلى أي جهاز تُرسل هذه الملفات ({n})؟"
+msgstr[5] "إلى أي جهاز تُرسل هذه الملفات ({n})؟"
+
+#: src/app/acts.rs
+msgid "Let that device send files here first, under its rights."
+msgstr "اسمح أولًا لذلك الجهاز بإرسال ملفات إلى هنا، ضمن صلاحياته."
+
+#: src/app/acts.rs
+msgid "The settings can't be saved: {why}"
+msgstr "تعذّر حفظ الإعدادات: {why}"
+
+#: src/app/acts.rs
+msgid "Part of this starts to work when farhand is started again."
+msgstr "بعض هذا يسري عند تشغيل farhand من جديد."
+
+#: src/app/acts.rs
+msgid "The link is copied. It works until the code runs out."
+msgstr "نُسخ الرابط. يعمل حتى تنتهي مدة الرمز."
+
+#: src/app/acts.rs
+msgid "The line is copied."
+msgstr "نُسخ السطر."
+
+#: src/app/acts.rs
+msgid "The folder can't be opened: {why}"
+msgstr "تعذّر فتح المجلد: {why}"
+
+#: src/app/acts.rs
+msgid "The file can't be opened: {why}"
+msgstr "تعذّر فتح الملف: {why}"
+
+#: src/app/admin.rs
+msgid "Windows can't give farhand more rights in this account."
+msgstr "لا يستطيع Windows منح farhand صلاحيات أكثر في هذا الحساب."
+
+#: src/app/admin.rs
+msgid "farhand runs as administrator until you quit it and start it again."
+msgstr "يبقى farhand يعمل كمسؤول حتى تنهيه وتشغّله من جديد."
+
+#: src/app/admin.rs
+msgid "farhand goes on without an administrator's rights: {why}."
+msgstr "يتابع farhand من دون صلاحيات المسؤول: {why}."
+
+#: src/app/browse.rs
+msgid "Nothing can be asked: {why}"
+msgstr "تعذّر السؤال: {why}"
+
+#: src/app/events.rs
+msgid "{name} is paired"
+msgstr "تم إقران {name}"
+
+#: src/app/mod.rs
+msgid "Nothing can connect: {why}"
+msgstr "لا يمكن لأي جهاز الاتصال: {why}"
+
+#: src/app/mod.rs
+msgid "farhand's commands won't work: {why}"
+msgstr "لن تعمل أوامر farhand: {why}"
+
+#: src/app/ui.rs
+msgid "a device"
+msgstr "جهاز"
+
+#: src/files.rs
+msgid "Files to send"
+msgstr "الملفات المراد إرسالها"
+
+#: src/files.rs
+msgid "Folder to send"
+msgstr "المجلد المراد إرساله"
+
+#: src/files.rs
+msgid "Files for {name}"
+msgstr "ملفات من أجل {name}"
+
+#: src/files.rs
+msgid "Where received files go"
+msgstr "مكان حفظ الملفات المستلمة"
+
+#: src/files.rs
+msgid "The files can't be looked for: {why}"
+msgstr "تعذّر البحث عن الملفات: {why}"
+
+#: src/prefs.rs
+msgid "{file} can't be read, so the usual settings are used: {why}"
+msgstr "تعذّرت قراءة {file}، فتُستخدم الإعدادات المعتادة: {why}"
+
+#: src/sound.rs
+msgid "This PC has no sound output."
+msgstr "لا يوجد مخرج صوت على هذا الحاسوب."
+
+#: src/sound.rs
+msgid "The sound can't be played: {why}"
+msgstr "تعذّر تشغيل الصوت: {why}"
+
+#: src/sound.rs
+msgid "The sound stopped: {why}"
+msgstr "توقف الصوت: {why}"
+
+#: src/sys/admin_windows.rs
+msgid "Windows asked, and nobody said yes"
+msgstr "سأل Windows ولم يوافق أحد"
+
+#: src/sys/admin_windows.rs
+msgid "Windows didn't start it, error {number}"
+msgstr "لم يشغّله Windows، الخطأ {number}"
+
+#: src/sys/autostart.rs
+msgid "This account has no folder for its settings."
+msgstr "لا يوجد لهذا الحساب مجلد لإعداداته."
+
+#: src/sys/autostart.rs
+msgid "farhand can't tell where it is: {why}"
+msgstr "لا يعرف farhand أين هو: {why}"
+
+#: src/sys/autostart.rs
+msgid "{file} can't be changed: {why}"
+msgstr "تعذّر تغيير {file}: {why}"
+
+#: src/sys/autostart.rs
+msgid "It is set, but this desktop doesn't tell systemd when it starts. Add this line to {file}: {line}"
+msgstr "تم ضبطه، لكن سطح المكتب هذا لا يخبر systemd عند بدئه. أضف هذا السطر إلى {file}: {line}"
+
+#: src/sys/autostart.rs
+msgid "Windows didn't take the change: {why}"
+msgstr "لم يقبل Windows التغيير: {why}"
+
+#: src/sys/keyboard.rs
+msgid "The stop key doesn't work: another program has it. Pick another in the settings. ({why})"
+msgstr "لا يعمل مفتاح الإيقاف: يستخدمه برنامج آخر. اختر غيره في الإعدادات. ({why})"
+
+#: src/sys/shortcut.rs
+msgid "farhand doesn't know the key \"{key}\"."
+msgstr "لا يعرف farhand المفتاح «{key}»."
+
+#: src/sys/shortcut.rs
+msgid "The stop key can have one key beside Ctrl, Alt, Shift and Win."
+msgstr "يمكن أن يحتوي مفتاح الإيقاف على مفتاح واحد مع Ctrl وAlt وShift وWin."
+
+#: src/sys/shortcut.rs
+msgid "The stop key needs a key beside Ctrl, Alt, Shift and Win."
+msgstr "يحتاج مفتاح الإيقاف إلى مفتاح آخر مع Ctrl وAlt وShift وWin."
+
+#: src/sys/shortcut.rs
+msgid "The stop key needs Ctrl, Alt or Win with it."
+msgstr "يجب أن يكون مع مفتاح الإيقاف Ctrl أو Alt أو Win."
+
+#: src/viewer/gpu.rs
+msgid "The picture is larger than this graphics card can show ({largest})."
+msgstr "الصورة أكبر مما تستطيع بطاقة الرسوميات هذه عرضه ({largest})."
+
+#: src/viewer/paint.rs
+msgid "The picture can't be shown: {why}"
+msgstr "تعذّر عرض الصورة: {why}"
+
+#: src/viewer/planes.rs
+msgid "The decoder keeps its pictures where this window can't read them."
+msgstr "يحتفظ برنامج فك الترميز بصوره حيث لا تستطيع هذه النافذة قراءتها."
+
+#: src/viewer/planes.rs
+msgid "The decoder made a kind of picture this window can't show."
+msgstr "أنتج برنامج فك الترميز نوعًا من الصور لا تستطيع هذه النافذة عرضه."
+
+#: src/viewer/planes.rs
+msgid "The decoder made a damaged picture."
+msgstr "أنتج برنامج فك الترميز صورة تالفة."
+
+#: src/viewer/pointer.rs
+msgid "This desktop doesn't let farhand keep the pointer."
+msgstr "لا يسمح سطح المكتب هذا لـ farhand بحجز المؤشر."
+
+#: src/viewer/pointer.rs
+msgid "Game mouse is on. Ctrl+Alt+Shift+M turns it off."
+msgstr "فأرة الألعاب تعمل. توقفها Ctrl+Alt+Shift+M."
+
+#: src/viewer/screen.rs
+msgid "The viewer can't be opened: {why}"
+msgstr "تعذّر فتح نافذة العرض: {why}"
+
+#: src/viewer/screen.rs
+msgid "Trying again in {n} second"
+msgid_plural "Trying again in {n} seconds"
+msgstr[0] "إعادة المحاولة الآن"
+msgstr[1] "إعادة المحاولة بعد ثانية واحدة"
+msgstr[2] "إعادة المحاولة بعد ثانيتين"
+msgstr[3] "إعادة المحاولة بعد {n} ثوانٍ"
+msgstr[4] "إعادة المحاولة بعد {n} ثانية"
+msgstr[5] "إعادة المحاولة بعد {n} ثانية"
+
+#: src/viewer/screen.rs
+msgid "Drawn by the processor"
+msgstr "يرسمها المعالج"
+
+#: src/viewer/screen.rs
+msgid "System shortcuts go to the other device. Ctrl+Alt+Shift+Z takes them back."
+msgstr "تذهب اختصارات النظام إلى الجهاز الآخر. تستعيدها Ctrl+Alt+Shift+Z."
+
+#: src/viewer/screen.rs
+msgid "This desktop keeps its own shortcuts."
+msgstr "يحتفظ سطح المكتب هذا باختصاراته."
+
+#: src/viewer/screen.rs
+msgid "System shortcuts stay here."
+msgstr "تبقى اختصارات النظام هنا."
+
+#: src/viewer/session.rs
+msgid "Trying again now"
+msgstr "جارٍ إعادة المحاولة الآن"
+
+#: src/viewer/session.rs
+msgid "Connecting to {name}"
+msgstr "جارٍ الاتصال بـ {name}"
+
+#: src/viewer/session.rs
+msgid "{name} can't be reached"
+msgstr "تعذّر الوصول إلى {name}"
+
+#: src/viewer/session.rs
+msgid "The picture stopped"
+msgstr "توقفت الصورة"
+
+#: src/viewer/session.rs
+msgid "Waiting for the picture"
+msgstr "في انتظار الصورة"
+
+#: src/viewer/session.rs
+msgid "Pick the files in the window that opens there."
+msgstr "اختر الملفات في النافذة التي تُفتح هناك."
+
+#: src/viewer/soft.rs
+msgid "The window can't be drawn: {why}"
+msgstr "تعذّر رسم النافذة: {why}"
+
+#: src/viewer/window.rs
+msgid "The viewer's window can't be opened: {why}"
+msgstr "تعذّر فتح نافذة العرض: {why}"
+
+#: src/viewer/window.rs
+msgid "The viewer closed. {why}"
+msgstr "أُغلقت نافذة العرض. {why}"
+
+#: src/words.rs
+msgid "Windows PC"
+msgstr "حاسوب Windows"
+
+#: src/words.rs
+msgid "Linux PC"
+msgstr "حاسوب Linux"
+
+#: src/words.rs
+msgid "Android"
+msgstr "Android"
+
+#: src/words.rs
+msgid "just now"
+msgstr "الآن"
+
+#: src/words.rs
+msgid "{n} minute ago"
+msgid_plural "{n} minutes ago"
+msgstr[0] "الآن"
+msgstr[1] "قبل دقيقة"
+msgstr[2] "قبل دقيقتين"
+msgstr[3] "قبل {n} دقائق"
+msgstr[4] "قبل {n} دقيقة"
+msgstr[5] "قبل {n} دقيقة"
+
+#: src/words.rs
+msgid "{n} hour ago"
+msgid_plural "{n} hours ago"
+msgstr[0] "الآن"
+msgstr[1] "قبل ساعة"
+msgstr[2] "قبل ساعتين"
+msgstr[3] "قبل {n} ساعات"
+msgstr[4] "قبل {n} ساعة"
+msgstr[5] "قبل {n} ساعة"
+
+#: src/words.rs
+msgid "{n} day ago"
+msgid_plural "{n} days ago"
+msgstr[0] "اليوم"
+msgstr[1] "قبل يوم"
+msgstr[2] "قبل يومين"
+msgstr[3] "قبل {n} أيام"
+msgstr[4] "قبل {n} يومًا"
+msgstr[5] "قبل {n} يوم"
+
+#: src/words.rs
+msgid "{n} minute"
+msgid_plural "{n} minutes"
+msgstr[0] "أقل من دقيقة"
+msgstr[1] "دقيقة"
+msgstr[2] "دقيقتين"
+msgstr[3] "‏{n} دقائق"
+msgstr[4] "‏{n} دقيقة"
+msgstr[5] "‏{n} دقيقة"
+
+#: src/words.rs
+msgid "{n} hour"
+msgid_plural "{n} hours"
+msgstr[0] "أقل من ساعة"
+msgstr[1] "ساعة"
+msgstr[2] "ساعتين"
+msgstr[3] "‏{n} ساعات"
+msgstr[4] "‏{n} ساعة"
+msgstr[5] "‏{n} ساعة"
+
+#: src/words.rs
+msgid "{n} day"
+msgid_plural "{n} days"
+msgstr[0] "أقل من يوم"
+msgstr[1] "يوم"
+msgstr[2] "يومين"
+msgstr[3] "‏{n} أيام"
+msgstr[4] "‏{n} يومًا"
+msgstr[5] "‏{n} يوم"
+
+#: src/words.rs
+msgid "{kind}, nearby"
+msgstr "‏{kind}، قريب"
+
+#: src/words.rs
+msgid "{kind}, last connected {when}"
+msgstr "‏{kind}، آخر اتصال {when}"
+
+#: src/words.rs
+msgid "{kind}, not seen yet"
+msgstr "‏{kind}، لم يُرَ بعد"
+
+#: src/words.rs
+msgid "{name} was asked to wake up. Give it up to a minute, then connect."
+msgstr "طُلب من {name} أن يستيقظ. انتظر حتى دقيقة، ثم اتصل به."
+
+#: src/words.rs
+msgid "Sending to {name}"
+msgstr "جارٍ الإرسال إلى {name}"
+
+#: src/words.rs
+msgid "Controls this PC"
+msgstr "يتحكّم بهذا الحاسوب"
+
+#: src/words.rs
+msgid "Shown in a window here"
+msgstr "معروض في نافذة هنا"
+
+#: src/words.rs
+msgid "{what}, for {time}"
+msgstr "‏{what}، منذ {time}"
+
+#: src/words.rs
+msgid "{name} controls this PC"
+msgstr "‏{name} يتحكّم بهذا الحاسوب"
+
+#: src/words.rs
+msgid "{name} and {n} more controls this PC"
+msgid_plural "{name} and {n} more control this PC"
+msgstr[0] "‏{name} يتحكّم بهذا الحاسوب"
+msgstr[1] "‏{name} وجهاز آخر يتحكّمان بهذا الحاسوب"
+msgstr[2] "‏{name} وجهازان آخران يتحكّمون بهذا الحاسوب"
+msgstr[3] "‏{name} و{n} أجهزة أخرى تتحكّم بهذا الحاسوب"
+msgstr[4] "‏{name} و{n} جهازًا آخر تتحكّم بهذا الحاسوب"
+msgstr[5] "‏{name} و{n} جهاز آخر تتحكّم بهذا الحاسوب"
+
+#: src/words.rs
+msgid "{done} of {size} to {name}"
+msgstr "‏{done} من {size} إلى {name}"
+
+#: src/words.rs
+msgid "{done} of {size} from {name}"
+msgstr "‏{done} من {size}، من {name}"
+
+#: src/words.rs
+msgid "Sent to {name}, {size}"
+msgstr "أُرسل إلى {name}، {size}"
+
+#: src/words.rs
+msgid "Received from {name}, {size}"
+msgstr "استُلم من {name}، {size}"
+
+#: src/words.rs
+msgid "{name} arrived"
+msgstr "وصل {name}"
+
+#: src/words.rs
+msgid "{n} file arrived"
+msgid_plural "{n} files arrived"
+msgstr[0] "لم يصل أي ملف"
+msgstr[1] "وصل ملف واحد"
+msgstr[2] "وصل ملفان"
+msgstr[3] "وصلت {n} ملفات"
+msgstr[4] "وصل {n} ملفًا"
+msgstr[5] "وصل {n} ملف"
+
+#: src/words.rs
+msgid "{name} didn't get through: {why}"
+msgstr "لم يصل {name}: {why}"
+
+#: src/words.rs
+msgid "{n} file didn't get through: {why}"
+msgid_plural "{n} files didn't get through: {why}"
+msgstr[0] "وصلت كل الملفات"
+msgstr[1] "لم يصل ملف واحد: {why}"
+msgstr[2] "لم يصل ملفان: {why}"
+msgstr[3] "لم تصل {n} ملفات: {why}"
+msgstr[4] "لم يصل {n} ملفًا: {why}"
+msgstr[5] "لم يصل {n} ملف: {why}"
+
+#: src/words.rs
+msgid "Works for {time} more"
+msgstr "يعمل لمدة {time} أخرى"
+
+#: src/words.rs
+msgid "{name} ended the session"
+msgstr "أنهى {name} الجلسة"
+
+#: src/words.rs
+msgid "Someone at {name} stopped the session"
+msgstr "أوقف أحد عند {name} الجلسة"
+
+#: src/words.rs
+msgid "Ask them before you connect again."
+msgstr "اسأله قبل أن تتصل من جديد."
+
+#: src/words.rs
+msgid "{name} didn't let this PC in"
+msgstr "لم يسمح {name} لهذا الحاسوب بالدخول"
+
+#: src/words.rs
+msgid "Someone there has to say yes. You can turn on \"Connect without asking\" for this PC there."
+msgstr "يجب أن يوافق أحد هناك. يمكنك تشغيل «الاتصال من دون سؤال» لهذا الحاسوب هناك."
+
+#: src/words.rs
+msgid "{name} has forgotten this PC"
+msgstr "نسي {name} هذا الحاسوب"
+
+#: src/words.rs
+msgid "Pair the two again."
+msgstr "أقرنهما من جديد."
+
+#: src/words.rs
+msgid "{name} runs another version of farhand"
+msgstr "على {name} إصدار آخر من farhand"
+
+#: src/words.rs
+msgid "Update farhand on both devices."
+msgstr "حدّث farhand على الجهازين."
+
+#: src/words.rs
+msgid "The connection to {name} broke"
+msgstr "انقطع الاتصال بـ {name}"
+
+#: src/words.rs
+msgid "Check that it is on and on the network."
+msgstr "تأكّد من أنه يعمل ومتصل بالشبكة."
+
+#: src/words.rs
+msgid "{size}, {fps} a second"
+msgstr "‏{size}، {fps} في الثانية"
+
+#: src/words.rs
+msgid "{rate}, through a relay"
+msgstr "‏{rate}، عبر مرحّل"
+
+#: src/words.rs
+msgid "Delay {time}, at worst {worst}"
+msgstr "التأخير {time}، وأقصاه {worst}"
+
+#: src/words.rs
+msgid "Round trip {time}"
+msgstr "ذهابًا وإيابًا {time}"
+
+#: src/words.rs
+msgid "Encode {there}, decode {here}"
+msgstr "الترميز {there}، وفكّه {here}"
+
+#: src/words.rs
+msgid "Other devices can't control this PC. {why}"
+msgstr "لا تستطيع الأجهزة الأخرى التحكّم بهذا الحاسوب. {why}"
+
+#: ui/about.slint
+msgid "About"
+msgstr "حول"
+
+#: ui/about.slint
+msgid "Your own devices, from any of them. No account, no ads, no server."
+msgstr "أجهزتك كلها من أي واحد منها. لا حساب ولا إعلانات ولا خادم."
+
+#: ui/about.slint
+msgid "Quit farhand"
+msgstr "إنهاء farhand"
+
+#: ui/about.slint
+msgid "This device's id"
+msgstr "معرّف هذا الجهاز"
+
+#: ui/about.slint
+msgid "Not known until farhand has started."
+msgstr "لا يُعرف حتى يبدأ farhand."
+
+#: ui/about.slint
+msgid "Made with"
+msgstr "صُنع باستخدام"
+
+#: ui/approval.slint
+msgid "farhand: allow this device?"
+msgstr "‏farhand: هل تسمح لهذا الجهاز؟"
+
+#: ui/approval.slint
+msgid "wants to connect to this PC. Allow it only if you started this yourself."
+msgstr "يريد الاتصال بهذا الحاسوب. اسمح له فقط إن كنت أنت من بدأ ذلك."
+
+#: ui/approval.slint
+msgid "The answer is no in {n} second"
+msgid_plural "The answer is no in {n} seconds"
+msgstr[0] "الجواب لا"
+msgstr[1] "الجواب لا بعد ثانية واحدة"
+msgstr[2] "الجواب لا بعد ثانيتين"
+msgstr[3] "الجواب لا بعد {n} ثوانٍ"
+msgstr[4] "الجواب لا بعد {n} ثانية"
+msgstr[5] "الجواب لا بعد {n} ثانية"
+
+#: ui/approval.slint
+msgid "{n} more waiting"
+msgid_plural "{n} more waiting"
+msgstr[0] "لا أحد غيره ينتظر"
+msgstr[1] "ينتظر جهاز آخر"
+msgstr[2] "ينتظر جهازان آخران"
+msgstr[3] "تنتظر {n} أجهزة أخرى"
+msgstr[4] "ينتظر {n} جهازًا آخر"
+msgstr[5] "ينتظر {n} جهاز آخر"
+
+#: ui/approval.slint
+msgid "Deny"
+msgstr "رفض"
+
+#: ui/approval.slint
+msgid "Allow"
+msgstr "سماح"
+
+#: ui/devices.slint
+msgid "Wake"
+msgstr "إيقاظ"
+
+#: ui/devices.slint
+msgid "Connect"
+msgstr "اتصال"
+
+#: ui/devices.slint
+msgid "Send files to {}"
+msgstr "إرسال ملفات إلى {}"
+
+#: ui/devices.slint
+msgid "Send a folder to {}"
+msgstr "إرسال مجلد إلى {}"
+
+#: ui/devices.slint
+msgid "Get files from {}"
+msgstr "جلب ملفات من {}"
+
+#: ui/devices.slint
+msgid "Rights and name of {}"
+msgstr "صلاحيات {} واسمه"
+
+#: ui/devices.slint
+msgid "Devices"
+msgstr "الأجهزة"
+
+#: ui/devices.slint
+msgid "Pair a device"
+msgstr "إقران جهاز"
+
+#: ui/devices.slint
+msgid "Connected now"
+msgstr "متصل الآن"
+
+#: ui/devices.slint
+msgid "Stop"
+msgstr "إيقاف"
+
+#: ui/devices.slint
+msgid "Disconnect"
+msgstr "قطع الاتصال"
+
+#: ui/devices.slint
+msgid "Paired"
+msgstr "المقترنة"
+
+#: ui/devices.slint
+msgid "No device is paired yet"
+msgstr "لا أجهزة مقترنة بعد"
+
+#: ui/devices.slint
+msgid "Open farhand on your phone or other PC, then pair it with this one. After that either can control the other."
+msgstr "افتح farhand على هاتفك أو حاسوبك الآخر، ثم أقرنه بهذا. بعدها يستطيع كل منهما التحكّم بالآخر."
+
+#: ui/devices.slint
+msgid "Nearby, not paired"
+msgstr "قريبة وغير مقترنة"
+
+#: ui/devices.slint
+msgid "Pair"
+msgstr "إقران"
+
+#: ui/devices.slint
+msgid "Back"
+msgstr "رجوع"
+
+#: ui/devices.slint
+msgid "What it may do on this PC"
+msgstr "ما يُسمح له بفعله على هذا الحاسوب"
+
+#: ui/devices.slint
+msgid "See the screen"
+msgstr "رؤية الشاشة"
+
+#: ui/devices.slint
+msgid "It can watch everything on this PC's screens and hear its sound."
+msgstr "يرى كل ما على شاشات هذا الحاسوب ويسمع صوته."
+
+#: ui/devices.slint
+msgid "Control mouse and keyboard"
+msgstr "التحكّم بالفأرة ولوحة المفاتيح"
+
+#: ui/devices.slint
+msgid "It can click, type and open anything, as if it sat here."
+msgstr "ينقر ويكتب ويفتح أي شيء، كأنه جالس هنا."
+
+#: ui/devices.slint
+msgid "Control"
+msgstr "التحكّم"
+
+#: ui/devices.slint
+msgid "Share the clipboard"
+msgstr "مشاركة الحافظة"
+
+#: ui/devices.slint
+msgid "What you copy on one side can be pasted on the other while connected. Copied files need the right below as well."
+msgstr "ما تنسخه على أحدهما يمكن لصقه على الآخر أثناء الاتصال. أما الملفات المنسوخة فتحتاج إلى الصلاحية أدناه أيضًا."
+
+#: ui/devices.slint
+msgid "Clipboard"
+msgstr "الحافظة"
+
+#: ui/devices.slint
+msgid "Send files here"
+msgstr "إرسال ملفات إلى هنا"
+
+#: ui/devices.slint
+msgid "They land in your download folder and never replace a file."
+msgstr "تصل إلى مجلد التنزيلات ولا تحل محل أي ملف."
+
+#: ui/devices.slint
+msgid "Files"
+msgstr "الملفات"
+
+#: ui/devices.slint
+msgid "Connect without asking"
+msgstr "الاتصال من دون سؤال"
+
+#: ui/devices.slint
+msgid "It gets in while nobody is here to say yes. When off, this PC asks each time."
+msgstr "يدخل حتى إن لم يكن هنا من يوافق. عند إيقافه يسأل هذا الحاسوب في كل مرة."
+
+#: ui/devices.slint
+msgid "Unattended"
+msgstr "من دون سؤال"
+
+#: ui/devices.slint
+msgid "Look through all files here"
+msgstr "تصفّح كل الملفات هنا"
+
+#: ui/devices.slint
+msgid "It can open every folder that you can, and copy any file to itself. It can't change or delete anything."
+msgstr "يفتح كل مجلد تستطيع أنت فتحه، وينسخ أي ملف إليه. لا يستطيع تغيير شيء أو حذفه."
+
+#: ui/devices.slint
+msgid "All files"
+msgstr "كل الملفات"
+
+#: ui/devices.slint
+msgid "Name"
+msgstr "الاسم"
+
+#: ui/devices.slint
+msgid "Rename"
+msgstr "إعادة تسمية"
+
+#: ui/devices.slint
+msgid "Forget"
+msgstr "نسيان"
+
+#: ui/devices.slint
+msgid "Forget {}?"
+msgstr "هل تريد نسيان {}؟"
+
+#: ui/devices.slint
+msgid "Forget this device"
+msgstr "نسيان هذا الجهاز"
+
+#: ui/devices.slint
+msgid "Ends its sessions. It can't connect again until you pair it again."
+msgstr "تنتهي جلساته، ولا يستطيع الاتصال حتى تقرنه من جديد."
+
+#: ui/devices.slint
+msgid "Keep"
+msgstr "إبقاء"
+
+#: ui/files.slint
+msgid "Open {}"
+msgstr "فتح {}"
+
+#: ui/files.slint
+msgid "Get {}"
+msgstr "جلب {}"
+
+#: ui/files.slint
+msgid "Files on {}"
+msgstr "الملفات على {}"
+
+#: ui/files.slint
+msgid "Get"
+msgstr "جلب"
+
+#: ui/files.slint
+msgid "The folder above"
+msgstr "المجلد الأعلى"
+
+#: ui/files.slint
+msgid "Pick a place to start"
+msgstr "اختر مكانًا للبدء"
+
+#: ui/files.slint
+msgid "Try again"
+msgstr "إعادة المحاولة"
+
+#: ui/files.slint
+msgid "Asking {}…"
+msgstr "جارٍ سؤال {}…"
+
+#: ui/files.slint
+msgid "This folder is empty."
+msgstr "هذا المجلد فارغ."
+
+#: ui/files.slint
+msgid "This folder holds more than fits here. Get the whole folder to have all of it."
+msgstr "في هذا المجلد أكثر مما يتسع له المكان هنا. اجلب المجلد كله لتحصل على كل ما فيه."
+
+#: ui/main.slint
+msgid "Transfers"
+msgstr "عمليات النقل"
+
+#: ui/main.slint
+msgid "Settings"
+msgstr "الإعدادات"
+
+#: ui/main.slint
+msgid "Close"
+msgstr "إغلاق"
+
+#: ui/main.slint
+msgid "Pair a device first."
+msgstr "أقرن جهازًا أولًا."
+
+#: ui/main.slint
+msgid "Don't send"
+msgstr "عدم الإرسال"
+
+#: ui/pair.slint
+msgid "Show a code here"
+msgstr "عرض رمز هنا"
+
+#: ui/pair.slint
+msgid "Pairing QR code"
+msgstr "رمز الإقران على شكل صورة"
+
+#: ui/pair.slint
+msgid "Let another device pair with this PC"
+msgstr "السماح لجهاز آخر بالاقتران بهذا الحاسوب"
+
+#: ui/pair.slint
+msgid "Scan the picture with farhand on a phone, or type the code on a nearby device."
+msgstr "امسح الصورة بـ farhand على هاتف، أو اكتب الرمز على جهاز قريب."
+
+#: ui/pair.slint
+msgid "This shows a picture to scan and a code to type. They work for a short time and for one device."
+msgstr "يعرض هذا صورة للمسح ورمزًا للكتابة. يعملان لمدة قصيرة ولجهاز واحد."
+
+#: ui/pair.slint
+msgid "Show a code"
+msgstr "عرض رمز"
+
+#: ui/pair.slint
+msgid "Copy link"
+msgstr "نسخ الرابط"
+
+#: ui/pair.slint
+msgid "Type the code of a nearby device"
+msgstr "كتابة رمز جهاز قريب"
+
+#: ui/pair.slint
+msgid "No unpaired device is on this network right now. Open farhand there, or use a pairing link."
+msgstr "لا يوجد الآن جهاز غير مقترن على هذه الشبكة. افتح farhand هناك، أو استخدم رابط إقران."
+
+#: ui/pair.slint
+msgid "8-digit code"
+msgstr "رمز من 8 أرقام"
+
+#: ui/pair.slint
+msgid "Paste a pairing link"
+msgstr "لصق رابط إقران"
+
+#: ui/pair.slint
+msgid "Only paste a link that you copied on your own device. The device that made it gets the rights you set for new devices, which can mean seeing and controlling this PC without asking."
+msgstr "لا تلصق إلا رابطًا نسخته على جهاز لك. الجهاز الذي أنشأه يحصل على الصلاحيات التي حددتها للأجهزة الجديدة، وقد يعني ذلك رؤية هذا الحاسوب والتحكّم به من دون سؤال."
+
+#: ui/pair.slint
+msgid "farhand link from the other device"
+msgstr "رابط farhand من الجهاز الآخر"
+
+#: ui/pair.slint
+msgid "A device behind another router isn't seen above. Of the two, the one behind the inner router has to scan the other's picture or take its link."
+msgstr "الجهاز الذي خلف موجّه آخر لا يظهر أعلاه. من بين الاثنين، على الجهاز الذي خلف الموجّه الداخلي أن يمسح صورة الآخر أو يأخذ رابطه."
+
+#: ui/settings.slint
+msgid "Save"
+msgstr "حفظ"
+
+#: ui/settings.slint
+msgid "What your other devices call this one."
+msgstr "الاسم الذي يظهر به هذا الجهاز على أجهزتك الأخرى."
+
+#: ui/settings.slint
+msgid "Look"
+msgstr "المظهر"
+
+#: ui/settings.slint
+msgid "Like the system"
+msgstr "مثل النظام"
+
+#: ui/settings.slint
+msgid "Light"
+msgstr "فاتح"
+
+#: ui/settings.slint
+msgid "Dark"
+msgstr "داكن"
+
+#: ui/settings.slint
+msgid "Language"
+msgstr "اللغة"
+
+#: ui/settings.slint
+msgid "Start at login"
+msgstr "البدء عند تسجيل الدخول"
+
+#: ui/settings.slint
+msgid "farhand starts hidden, so your devices can reach this PC."
+msgstr "يبدأ farhand مخفيًا، لتتمكّن أجهزتك من الوصول إلى هذا الحاسوب."
+
+#: ui/settings.slint
+msgid "Keep running when the window is closed"
+msgstr "متابعة العمل عند إغلاق النافذة"
+
+#: ui/settings.slint
+msgid "When off, closing the window ends farhand and nothing can reach this PC."
+msgstr "عند إيقافه ينتهي farhand بإغلاق النافذة ولا يستطيع شيء الوصول إلى هذا الحاسوب."
+
+#: ui/settings.slint
+msgid "Keep running"
+msgstr "متابعة العمل"
+
+#: ui/settings.slint
+msgid "Run as administrator"
+msgstr "التشغيل كمسؤول"
+
+#: ui/settings.slint
+msgid "To control programs that run as administrator, such as some games. Whoever controls this PC can then change all of Windows, and so can a bad program that gets at farhand."
+msgstr "للتحكّم بالبرامج التي تعمل كمسؤول، مثل بعض الألعاب. من يتحكّم بهذا الحاسوب يستطيع عندها تغيير كل شيء في Windows، وكذلك أي برنامج ضار يصل إلى farhand."
+
+#: ui/settings.slint
+msgid "Stay on with the lid closed"
+msgstr "البقاء قيد العمل والغطاء مغلق"
+
+#: ui/settings.slint
+msgid "While a device is connected or a file is on its way. A laptop in a bag can get hot."
+msgstr "ما دام جهاز متصلًا أو ملف في الطريق. قد يسخن الحاسوب المحمول داخل الحقيبة."
+
+#: ui/settings.slint
+msgid "Stay on"
+msgstr "البقاء قيد العمل"
+
+#: ui/settings.slint
+msgid "Notifications"
+msgstr "الإشعارات"
+
+#: ui/settings.slint
+msgid "For files and errors, while you don't look at this window."
+msgstr "للملفات والأخطاء، عندما لا تنظر إلى هذه النافذة."
+
+#: ui/settings.slint
+msgid "Stop key"
+msgstr "مفتاح الإيقاف"
+
+#: ui/settings.slint
+msgid "Ends every session that controls this PC, from anywhere."
+msgstr "ينهي كل جلسة تتحكّم بهذا الحاسوب، من أي مكان."
+
+#: ui/settings.slint
+msgid "Add this line to {}. It ends every session that controls this PC."
+msgstr "أضف هذا السطر إلى {}. ينهي كل جلسة تتحكّم بهذا الحاسوب."
+
+#: ui/settings.slint
+msgid "Copy"
+msgstr "نسخ"
+
+#: ui/settings.slint
+msgid "A new device may see the screen"
+msgstr "يُسمح للجهاز الجديد برؤية الشاشة"
+
+#: ui/settings.slint
+msgid "A pairing code works for"
+msgstr "مدة صلاحية رمز الإقران"
+
+#: ui/settings.slint
+msgid "seconds"
+msgstr "ثانية"
+
+#: ui/settings.slint
+msgid "Wait for a yes for"
+msgstr "مدة انتظار الموافقة"
+
+#: ui/settings.slint
+msgid "For devices that must ask. After that the answer is no."
+msgstr "للأجهزة التي يجب أن تسأل. بعدها يكون الجواب لا."
+
+#: ui/settings.slint
+msgid "Most pictures a second"
+msgstr "أقصى عدد صور في الثانية"
+
+#: ui/settings.slint
+msgid "Most data"
+msgstr "أقصى قدر من البيانات"
+
+#: ui/settings.slint
+msgid "farhand uses less when the network is slow."
+msgstr "يستخدم farhand أقل من ذلك عندما تكون الشبكة بطيئة."
+
+#: ui/settings.slint
+msgid "Least data"
+msgstr "أدنى قدر من البيانات"
+
+#: ui/settings.slint
+msgid "Format to try first"
+msgstr "الصيغة التي تُجرَّب أولًا"
+
+#: ui/settings.slint
+msgid "HEVC looks better at the same speed. H.264 works on more devices."
+msgstr "‏HEVC أوضح بالسرعة نفسها. H.264 يعمل على أجهزة أكثر."
+
+#: ui/settings.slint
+msgid "Pictures on their way at once"
+msgstr "الصور في الطريق في وقت واحد"
+
+#: ui/settings.slint
+msgid "1 is quickest, 2 is smoother. Over a long distance farhand adds what it needs."
+msgstr "‏1 هو الأسرع، و2 أكثر سلاسة. وعلى المسافات البعيدة يضيف farhand ما يحتاج إليه."
+
+#: ui/settings.slint
+msgid "Size to ask for"
+msgstr "الحجم المطلوب"
+
+#: ui/settings.slint
+msgid "Smaller is quicker on a slow network. The whole screen is always shown."
+msgstr "الأصغر أسرع على شبكة بطيئة. تُعرض الشاشة كاملة دائمًا."
+
+#: ui/settings.slint
+msgid "The screen's own size"
+msgstr "حجم الشاشة نفسها"
+
+#: ui/settings.slint
+msgid "Up to 2560 x 1440"
+msgstr "حتى 2560 × 1440"
+
+#: ui/settings.slint
+msgid "Up to 1920 x 1080"
+msgstr "حتى 1920 × 1080"
+
+#: ui/settings.slint
+msgid "Up to 1280 x 720"
+msgstr "حتى 1280 × 720"
+
+#: ui/settings.slint
+msgid "Play its sound here"
+msgstr "تشغيل صوته هنا"
+
+#: ui/settings.slint
+msgid "Sound"
+msgstr "الصوت"
+
+#: ui/settings.slint
+msgid "Send system shortcuts too"
+msgstr "إرسال اختصارات النظام أيضًا"
+
+#: ui/settings.slint
+msgid "Such as Alt+Tab and the Windows key, while its window has the keyboard. Ctrl+Alt+Shift+Z lets go."
+msgstr "مثل Alt+Tab ومفتاح Windows، ما دامت لوحة المفاتيح لنافذته. يوقف ذلك Ctrl+Alt+Shift+Z."
+
+#: ui/settings.slint
+msgid "System shortcuts"
+msgstr "اختصارات النظام"
+
+#: ui/settings.slint
+msgid "Draw the mouse pointer on this PC"
+msgstr "رسم مؤشر الفأرة على هذا الحاسوب"
+
+#: ui/settings.slint
+msgid "It follows your hand at once. Off shows the other PC's own, a little later."
+msgstr "يتبع يدك فورًا. أوقفه لترى مؤشر الحاسوب الآخر نفسه، متأخرًا قليلًا."
+
+#: ui/settings.slint
+msgid "Mouse pointer"
+msgstr "مؤشر الفأرة"
+
+#: ui/settings.slint
+msgid "Show speed and delay"
+msgstr "عرض السرعة والتأخير"
+
+#: ui/settings.slint
+msgid "Speed and delay"
+msgstr "السرعة والتأخير"
+
+#: ui/settings.slint
+msgid "Share the clipboard while connected"
+msgstr "مشاركة الحافظة أثناء الاتصال"
+
+#: ui/settings.slint
+msgid "Largest copy to share"
+msgstr "أكبر نسخة تُشارَك"
+
+#: ui/settings.slint
+msgid "A larger one stays on its own device."
+msgstr "الأكبر منها تبقى على جهازها."
+
+#: ui/settings.slint
+msgid "Received files go to"
+msgstr "تُحفظ الملفات المستلمة في"
+
+#: ui/settings.slint
+msgid "Change"
+msgstr "تغيير"
+
+#: ui/settings.slint
+msgid "Let other devices find this one"
+msgstr "السماح للأجهزة الأخرى بالعثور على هذا"
+
+#: ui/settings.slint
+msgid "On the home network only. Pairing is still needed."
+msgstr "على الشبكة المنزلية فقط. يبقى الإقران لازمًا."
+
+#: ui/settings.slint
+msgid "Findable"
+msgstr "يمكن العثور عليه"
+
+#: ui/settings.slint
+msgid "Port"
+msgstr "المنفذ"
+
+#: ui/settings.slint
+msgid "UDP. Another is used when it is taken."
+msgstr "‏UDP. يُستخدم غيره إن كان مشغولًا."
+
+#: ui/settings.slint
+msgid "From other networks"
+msgstr "من شبكات أخرى"
+
+#: ui/settings.slint
+msgid "Off: only the home network and VPNs. Nothing outside is contacted."
+msgstr "متوقف: الشبكة المنزلية وVPN فقط، ولا يُتصل بأي شيء في الخارج."
+
+#: ui/settings.slint
+msgid "A relay passes sealed traffic on when there is no direct way. It can't read it."
+msgstr "ينقل المرحّل البيانات المشفّرة عندما لا يوجد طريق مباشر، ولا يستطيع قراءتها."
+
+#: ui/settings.slint
+msgid "Off"
+msgstr "متوقف"
+
+#: ui/settings.slint
+msgid "iroh's free relays"
+msgstr "مرحّلات iroh المجانية"
+
+#: ui/settings.slint
+msgid "My own relays"
+msgstr "مرحّلاتي الخاصة"
+
+#: ui/settings.slint
+msgid "My relays"
+msgstr "مرحّلاتي"
+
+#: ui/settings.slint
+msgid "Addresses, with a space between them."
+msgstr "عناوين، بينها مسافة."
+
+#: ui/settings.slint
+msgid "This PC"
+msgstr "هذا الحاسوب"
+
+#: ui/settings.slint
+msgid "Looking at another device"
+msgstr "عرض جهاز آخر"
+
+#: ui/settings.slint
+msgid "Picture"
+msgstr "الصورة"
+
+#: ui/settings.slint
+msgid "Clipboard and files"
+msgstr "الحافظة والملفات"
+
+#: ui/settings.slint
+msgid "New devices"
+msgstr "الأجهزة الجديدة"
+
+#: ui/settings.slint
+msgid "Network"
+msgstr "الشبكة"
+
+#: ui/strip.slint
+msgid "farhand: this PC is controlled"
+msgstr "‏farhand: هذا الحاسوب تحت التحكّم"
+
+#: ui/theme.slint
+msgid "left-to-right"
+msgstr "right-to-left"
+
+#: ui/transfers.slint
+msgid "Clear finished"
+msgstr "مسح المنتهية"
+
+#: ui/transfers.slint
+msgid "Nothing sent or received yet"
+msgstr "لم يُرسل أو يُستلم شيء بعد"
+
+#: ui/transfers.slint
+msgid "Drop files on this window, or press the send button beside a device."
+msgstr "أفلت ملفات على هذه النافذة، أو اضغط زر الإرسال بجانب جهاز."
+
+#: ui/transfers.slint
+msgid "Press the send button beside a device, or run farhand send."
+msgstr "اضغط زر الإرسال بجانب جهاز، أو شغّل farhand send."
+
+#: ui/transfers.slint
+msgid "Cancel"
+msgstr "إلغاء"
+
+#: ui/transfers.slint
+msgid "Send again"
+msgstr "إرسال من جديد"
+
+#: ui/transfers.slint
+msgid "Open"
+msgstr "فتح"
+
+#: ui/transfers.slint
+msgid "Show in its folder"
+msgstr "عرضه في مجلده"
+
+#: ui/tray.slint
+msgid "farhand is running"
+msgstr "يعمل farhand"
+
+#: ui/tray.slint
+msgid "Open farhand"
+msgstr "فتح farhand"
+
+#: ui/tray.slint
+msgid "{}: stop"
+msgstr "‏{}: إيقاف"
+
+#: ui/tray.slint
+msgid "Quit"
+msgstr "إنهاء"
+
+#: ui/viewer-parts.slint
+msgid "Try now"
+msgstr "المحاولة الآن"
+
+#: ui/viewer.slint
+msgid "Screens"
+msgstr "الشاشات"
+
+#: ui/viewer.slint
+msgid "Quality"
+msgstr "الجودة"
+
+#: ui/viewer.slint
+msgid "Sound is on"
+msgstr "الصوت يعمل"
+
+#: ui/viewer.slint
+msgid "Sound is off"
+msgstr "الصوت متوقف"
+
+#: ui/viewer.slint
+msgid "System shortcuts go there"
+msgstr "تذهب اختصارات النظام إلى هناك"
+
+#: ui/viewer.slint
+msgid "Game mouse"
+msgstr "فأرة الألعاب"
+
+#: ui/viewer.slint
+msgid "Full screen (F11)"
+msgstr "ملء الشاشة (F11)"
+
+#: ui/viewer.slint
+msgid "Home"
+msgstr "الشاشة الرئيسية"
+
+#: ui/viewer.slint
+msgid "Recent apps"
+msgstr "التطبيقات الأخيرة"
+
+#: ui/viewer.slint
+msgid "Power"
+msgstr "زر التشغيل"
+
+#: ui/viewer.slint
+msgid "Send Ctrl+Alt+Del"
+msgstr "إرسال Ctrl+Alt+Del"
+
+#: ui/viewer.slint
+msgid "Lock, sleep or restart"
+msgstr "القفل والسكون وإعادة التشغيل"
+
+#: ui/viewer.slint
+msgid "Hide this bar"
+msgstr "إخفاء هذا الشريط"
+
+#: ui/viewer.slint
+msgid "Largest size"
+msgstr "أكبر حجم"
+
+#: ui/viewer.slint
+msgid "Full"
+msgstr "كامل"
+
+#: ui/viewer.slint
+msgid "Most data, in Mbit/s"
+msgstr "أقصى قدر من البيانات، بوحدة Mbit/s"
+
+#: ui/viewer.slint
+msgid "Send files"
+msgstr "إرسال ملفات"
+
+#: ui/viewer.slint
+msgid "Send a folder"
+msgstr "إرسال مجلد"
+
+#: ui/viewer.slint
+msgid "Get files from there"
+msgstr "جلب ملفات من هناك"
+
+#: ui/viewer.slint
+msgid "Lock"
+msgstr "قفل"
+
+#: ui/viewer.slint
+msgid "Press again to put it to sleep"
+msgstr "اضغط مرة أخرى ليدخل في السكون"
+
+#: ui/viewer.slint
+msgid "Sleep"
+msgstr "سكون"
+
+#: ui/viewer.slint
+msgid "Press again to restart it"
+msgstr "اضغط مرة أخرى لإعادة تشغيله"
+
+#: ui/viewer.slint
+msgid "Restart"
+msgstr "إعادة تشغيل"
+
+#: ui/viewer.slint
+msgid "After a restart it can be reached once someone has signed in there."
+msgstr "بعد إعادة التشغيل يمكن الوصول إليه متى سجّل أحد الدخول هناك."

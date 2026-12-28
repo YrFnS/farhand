@@ -1,6 +1,26 @@
+import { ScrollView } from "std-widgets.slint";
 import { Theme } from "theme.slint";
 
 export enum Kind { plain, primary, danger, quiet }
+
+// A row whose first child is where reading starts: at the left, or at the
+// right in Arabic.
+export component Line inherits FlexboxLayout {
+    flex-direction: Theme.rtl ? FlexboxLayoutDirection.row-reverse : FlexboxLayoutDirection.row;
+    flex-wrap: FlexboxLayoutWrap.no-wrap;
+    alignment: stretch;
+}
+
+// The columns of a row that `Line` can't be, because a text in it goes on in
+// a second line and Slint can't tell its height there.
+export global Side {
+    // Of two.
+    out property <int> first: Theme.rtl ? 1 : 0;
+    out property <int> second: Theme.rtl ? 0 : 1;
+    // Of three. The one in the middle is 1.
+    out property <int> left: Theme.rtl ? 2 : 0;
+    out property <int> right: Theme.rtl ? 0 : 2;
+}
 
 export component Btn inherits Rectangle {
     in property <string> text;
@@ -39,7 +59,7 @@ export component Btn inherits Rectangle {
         border-width: 2px;
         border-color: Theme.text;
     }
-    row := HorizontalLayout {
+    row := Line {
         padding-left: root.text == "" ? 8px : 14px;
         padding-right: self.padding-left;
         spacing: 7px;
@@ -82,6 +102,7 @@ export component Title inherits Text {
     font-size: Theme.big;
     font-weight: 650;
     vertical-alignment: center;
+    horizontal-alignment: Theme.start;
 }
 
 export component Section inherits Text {
@@ -91,18 +112,27 @@ export component Section inherits Text {
     // Closer to what it names than to what is above it.
     min-height: 28px;
     vertical-alignment: bottom;
+    horizontal-alignment: Theme.start;
 }
 
 export component Body inherits Text {
     color: Theme.text;
     font-size: Theme.body;
     vertical-alignment: center;
+    horizontal-alignment: Theme.start;
 }
 
 export component Hint inherits Text {
     color: Theme.muted;
     font-size: Theme.small;
     wrap: word-wrap;
+    horizontal-alignment: Theme.start;
+}
+
+// A page that scrolls. Where it is wider than its room, it starts where
+// reading does.
+export component Page inherits ScrollView {
+    content-x: Theme.rtl ? min(0px, root.visible-width - root.content-width) : 0px;
 }
 
 // One setting: what it is, what it does, and the control at the right.
@@ -111,12 +141,14 @@ export component Row inherits Rectangle {
     in property <string> hint;
     in property <bool> last;
     vertical-stretch: 0;
-    HorizontalLayout {
+    GridLayout {
         padding: 12px;
         padding-left: 16px;
         padding-right: 16px;
         spacing: 16px;
         VerticalLayout {
+            row: 0;
+            col: Side.first;
             alignment: center;
             spacing: 2px;
             horizontal-stretch: 1;
@@ -124,6 +156,8 @@ export component Row inherits Rectangle {
             if root.hint != "" : Hint { text: root.hint; }
         }
         VerticalLayout {
+            row: 0;
+            col: Side.second;
             alignment: center;
             horizontal-stretch: 0;
             @children
@@ -151,7 +185,7 @@ export component Toggle inherits Rectangle {
     accessible-action-default => { root.toggled(!root.checked); }
     forward-focus: focus;
     Rectangle {
-        x: root.checked ? 21px : 5px;
+        x: root.checked != Theme.rtl ? 21px : 5px;
         width: root.checked ? 16px : 14px;
         height: self.width;
         border-radius: self.width / 2;
@@ -184,7 +218,7 @@ export component Badge inherits Rectangle {
     background: root.ink.with-alpha(0.14);
     horizontal-stretch: 0;
     vertical-stretch: 0;
-    HorizontalLayout {
+    Line {
         padding-left: 9px;
         padding-right: 9px;
         Text { text: root.text; color: root.ink; font-size: Theme.small; font-weight: 600; vertical-alignment: center; }
@@ -198,5 +232,5 @@ export component Bar inherits Rectangle {
     border-radius: 3px;
     background: Theme.line;
     clip: true;
-    Rectangle { x: 0; width: parent.width * clamp(root.value, 0, 1); background: root.ink; border-radius: 3px; }
+    Rectangle { x: Theme.rtl ? parent.width - self.width : 0px; width: parent.width * clamp(root.value, 0, 1); background: root.ink; border-radius: 3px; }
 }

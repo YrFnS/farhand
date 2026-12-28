@@ -1,6 +1,7 @@
 //! Windows' numbers for keys: the stop key as a person writes it, and the
 //! keys the system takes for itself.
 
+use crate::lang::tr;
 use farhand_proto::Key;
 
 pub const ALT: u32 = 1;
@@ -22,19 +23,20 @@ pub fn parse(text: &str) -> Result<(u32, u32), String> {
             "win" | "windows" | "super" => modifiers |= WIN,
             _ => {
                 let code = named(&word)
-                    .ok_or_else(|| format!("farhand doesn't know the key \"{part}\"."))?;
+                    .ok_or_else(|| tr!("farhand doesn't know the key \"{key}\".", key = part))?;
                 if key.replace(code).is_some() {
-                    return Err(
-                        "The stop key can have one key beside Ctrl, Alt, Shift and Win.".into(),
-                    );
+                    return Err(tr!(
+                        "The stop key can have one key beside Ctrl, Alt, Shift and Win."
+                    ));
                 }
             }
         }
     }
-    let key = key.ok_or("The stop key needs a key beside Ctrl, Alt, Shift and Win.")?;
+    let key =
+        key.ok_or_else(|| tr!("The stop key needs a key beside Ctrl, Alt, Shift and Win."))?;
     // A key alone would be lost for everything else.
     if modifiers & !SHIFT == 0 {
-        return Err("The stop key needs Ctrl, Alt or Win with it.".into());
+        return Err(tr!("The stop key needs Ctrl, Alt or Win with it."));
     }
     Ok((modifiers, key))
 }

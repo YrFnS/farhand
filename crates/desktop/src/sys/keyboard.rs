@@ -25,6 +25,7 @@ use windows::Win32::UI::WindowsAndMessaging::{
 
 use super::shortcut;
 use crate::app;
+use crate::lang::tr;
 
 const HOOK_ON: u32 = WM_APP + 1;
 const HOOK_OFF: u32 = WM_APP + 2;
@@ -158,8 +159,9 @@ fn register() {
     // SAFETY: as above.
     if let Err(error) = unsafe { RegisterHotKey(None, ID, modifiers, code) } {
         app::say(
-            format!(
-                "The stop key doesn't work: another program has it. Pick another in the settings. ({error})"
+            tr!(
+                "The stop key doesn't work: another program has it. Pick another in the settings. ({why})",
+                why = error
             ),
             true,
         );

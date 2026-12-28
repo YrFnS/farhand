@@ -6,9 +6,10 @@ use farhand_core::{RelayMode, Settings};
 use farhand_proto::{Codec, Rights};
 
 use crate::Options;
-use crate::prefs::{Prefs, Size, Theme};
+use crate::prefs::{Language, Prefs, Size, Theme};
 
 const THEMES: [Theme; 3] = [Theme::System, Theme::Light, Theme::Dark];
+const LANGUAGES: [Language; 3] = [Language::System, Language::English, Language::Arabic];
 
 fn place<T: PartialEq>(all: &[T], one: &T) -> i32 {
     all.iter().position(|each| each == one).unwrap_or(0) as i32
@@ -55,6 +56,7 @@ pub fn to_page(settings: &Settings, prefs: &Prefs, start_at_login: bool) -> Opti
     Options {
         device_name: settings.device_name.as_str().into(),
         theme: theme(prefs),
+        language: place(&LANGUAGES, &prefs.language),
         start_at_login,
         keep_running: prefs.keep_running,
         as_administrator: prefs.as_administrator,
@@ -132,6 +134,7 @@ pub fn from_page(page: &Options, old: &Settings, old_prefs: &Prefs) -> (Settings
     };
     let prefs = Prefs {
         theme: at(&THEMES, page.theme),
+        language: at(&LANGUAGES, page.language),
         keep_running: page.keep_running,
         as_administrator: page.as_administrator,
         lid_closed: page.lid_closed,

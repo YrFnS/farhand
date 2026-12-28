@@ -11,6 +11,7 @@ use slint::{ModelRc, VecModel};
 
 use super::link::{Link, LinkId, News};
 use super::screen::{Quality, Screen, current};
+use crate::lang::tr;
 use crate::net::{Net, Peer};
 use crate::prefs::Size;
 use crate::{ViewScreen, app, codec, words};
@@ -28,9 +29,11 @@ impl Screen {
         self.end_session();
         if self.broken {
             // What happened stays while it tries again and again.
-            self.overlay.ui.set_message_hint("Trying again now".into());
+            self.overlay
+                .ui
+                .set_message_hint(tr!("Trying again now").into());
         } else {
-            self.say_big(&format!("Connecting to {}", self.name), "", false);
+            self.say_big(&tr!("Connecting to {name}", name = self.name), "", false);
         }
         let link = Arc::new(Link::new(id, self.painter.canvas.clone()));
         let events: Arc<dyn farhand_core::ViewerEvents> = Arc::<Link>::clone(&link);
@@ -43,7 +46,7 @@ impl Screen {
             }
             Err(error) => {
                 self.say_big(
-                    &format!("{} can't be reached", self.name),
+                    &tr!("{name} can't be reached", name = self.name),
                     &error.to_string(),
                     true,
                 );
@@ -99,7 +102,7 @@ impl Screen {
             News::VideoStopped(why) => {
                 self.let_go();
                 self.video = None;
-                self.say_big("The picture stopped", &words::sentence(&why), true);
+                self.say_big(&tr!("The picture stopped"), &words::sentence(&why), true);
             }
             News::Pointer(shape) => self.pointer_looks(shape),
             News::Stats(stats) => self.show_stats(&stats),
@@ -127,7 +130,7 @@ impl Screen {
         self.screen = first.map_or(ScreenId(0), |screen| screen.id);
         self.set_screens(screens);
         self.broken = false;
-        self.say_big("Waiting for the picture", "", false);
+        self.say_big(&tr!("Waiting for the picture"), "", false);
         self.start_video();
         if self.wants.sound {
             self.with_peer(|peer| peer.set_audio(true));
@@ -180,7 +183,7 @@ impl Screen {
 
     pub fn get_files(&mut self) {
         self.with_peer(Peer::pick_files);
-        self.toast("Pick the files in the window that opens there.");
+        self.toast(&tr!("Pick the files in the window that opens there."));
     }
 
     fn start_video(&mut self) {
@@ -214,7 +217,7 @@ impl Screen {
             self.retry_at = Some(Instant::now() + wait);
             app::keep_ticking();
         }
-        self.say_big(&text, hint, true);
+        self.say_big(&text, &hint, true);
         self.tick(Instant::now());
     }
 }

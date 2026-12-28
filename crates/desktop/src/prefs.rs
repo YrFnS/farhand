@@ -8,6 +8,7 @@ use std::path::{Path, PathBuf};
 use farhand_core::Settings;
 use serde::{Deserialize, Serialize};
 
+use crate::lang::tr;
 use crate::viewer::{Quality, Wants};
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
@@ -16,6 +17,15 @@ pub enum Theme {
     System,
     Light,
     Dark,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum Language {
+    /// Like the system, and English where farhand doesn't speak that.
+    System,
+    English,
+    Arabic,
 }
 
 /// The largest picture a viewer asks for.
@@ -52,6 +62,7 @@ impl Size {
 #[serde(default)]
 pub struct Prefs {
     pub theme: Theme,
+    pub language: Language,
     /// Closing the window hides it, and devices can still reach this PC.
     pub keep_running: bool,
     /// Windows only: with an administrator's rights, to control programs that
@@ -80,6 +91,7 @@ impl Default for Prefs {
     fn default() -> Self {
         Self {
             theme: Theme::System,
+            language: Language::System,
             keep_running: true,
             as_administrator: false,
             lid_closed: true,
@@ -146,9 +158,10 @@ impl Store {
     }
 
     fn trouble(&self, why: &str) -> String {
-        format!(
-            "{} can't be read, so the usual settings are used: {why}",
-            self.path.display()
+        tr!(
+            "{file} can't be read, so the usual settings are used: {why}",
+            file = self.path.display(),
+            why = why
         )
     }
 

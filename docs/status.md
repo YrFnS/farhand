@@ -33,6 +33,7 @@ is listed in
 | A screen in the viewer's shape | stand-in (played Hyprland) | none | none |
 | Sound | runs | capture runs, playing compiles | stand-in (emulator), never listened to |
 | App windows, viewer | runs (Hyprland) | runs | runs |
+| Arabic, from right to left | stand-in (Sway) | compiles | stand-in (emulator) |
 | Sign and stop while controlled | runs (Hyprland) | stand-in (Wine) | stand-in (emulator) |
 | Start by itself | compiles | stand-in (Wine) | compiles |
 | Own relay | runs | compiles | compiles |
@@ -105,8 +106,10 @@ without a graphics card.
   for two minutes unless the settings say more and for three tries, and only while someone has it open.
 - On Windows, finding nearby devices and the notice that a relay is out of
   reach are untested: Wine can't list network adapters.
-- The PC's program is English only. The phone app also speaks Arabic, but what
-  another device says, and most reasons why something failed, stay English.
+- farhand speaks Arabic on phones and on PCs, but what another device says and
+  most reasons why something failed stay English, as do its commands on a
+  terminal. The boxes to type in and the lists to pick from are Slint's own and
+  keep their arrow on the right in Arabic.
 
 ## Choices
 

@@ -11,6 +11,7 @@ use winit::window::Window;
 
 use super::paint::{Layer, Place};
 use super::rows::{Picture, Room, blend};
+use crate::lang::tr;
 
 pub struct Soft {
     surface: softbuffer::Surface<Arc<Window>, Arc<Window>>,
@@ -20,7 +21,7 @@ pub struct Soft {
 }
 
 fn failed(error: softbuffer::SoftBufferError) -> String {
-    format!("The window can't be drawn: {error}")
+    tr!("The window can't be drawn: {why}", why = error)
 }
 
 impl Soft {

@@ -10,6 +10,7 @@ use winit::window::Window;
 use super::gpu::Gpu;
 use super::soft::Soft;
 use crate::input::view::Rect;
+use crate::lang::tr;
 
 /// What the overlay looks like, four bytes a pixel, red first, already
 /// multiplied by its alpha.
@@ -107,9 +108,6 @@ impl Canvas {
     }
 }
 
-/// Said in the numbers over the picture.
-const SOFT: &str = "Drawn by the processor";
-
 enum Brush {
     Gpu(Box<Gpu>),
     Soft(Box<Soft>),
@@ -122,6 +120,7 @@ type OnTrouble = Arc<dyn Fn(String) + Send + Sync>;
 pub struct Painter {
     pub canvas: Canvas,
     thread: Option<JoinHandle<()>>,
+    /// The graphics card's name, where one draws.
     pub with: String,
     on_shown: OnShown,
     on_trouble: OnTrouble,
@@ -158,14 +157,14 @@ impl Painter {
     }
 
     pub fn is_soft(&self) -> bool {
-        self.with == SOFT
+        self.with.is_empty()
     }
 
     /// Goes on without the graphics card.
     pub fn fall_back(&mut self, window: &Arc<Window>, why: &str) -> Result<(), String> {
         eprintln!("farhand: pictures are drawn without a graphics card: {why}");
         self.stop();
-        self.with = SOFT.into();
+        self.with.clear();
         self.run(Brush::Soft(Box::new(Soft::new(window)?)))?;
         self.canvas.refresh();
         Ok(())
@@ -182,7 +181,7 @@ impl Painter {
                     on_trouble(why);
                 }
             })
-            .map_err(|error| format!("The picture can't be shown: {error}"))?;
+            .map_err(|error| tr!("The picture can't be shown: {why}", why = error))?;
         self.thread = Some(thread);
         Ok(())
     }

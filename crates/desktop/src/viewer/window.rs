@@ -14,6 +14,7 @@ use winit::window::{CustomCursor, Icon, Window, WindowId};
 
 use super::link::{LinkId, News};
 use super::screen::{Screen, Wants};
+use crate::lang::tr;
 use crate::net::Net;
 use crate::shell::{self, Role};
 use crate::{app, icon};
@@ -37,7 +38,7 @@ pub fn make_window(event_loop: &ActiveEventLoop, name: &str) -> Result<Arc<Windo
     event_loop
         .create_window(shell::name(attributes, Role::Viewer))
         .map(Arc::new)
-        .map_err(|error| format!("The viewer's window can't be opened: {error}"))
+        .map_err(|error| tr!("The viewer's window can't be opened: {why}", why = error))
 }
 
 impl Viewers {
@@ -111,7 +112,7 @@ impl Viewers {
         };
         if let Err(why) = screen.fall_back(why) {
             self.close(id);
-            app::say(format!("The viewer closed. {why}"), true);
+            app::say(tr!("The viewer closed. {why}", why = why), true);
         }
     }
 

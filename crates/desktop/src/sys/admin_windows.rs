@@ -14,6 +14,7 @@ use windows::core::{HSTRING, PCWSTR, w};
 
 use super::owner;
 use crate::cli::INSTEAD;
+use crate::lang::tr;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Standing {
@@ -59,7 +60,10 @@ pub fn become_one(background: bool) -> Result<(), String> {
     // Not a handle but a number, and above 32 it went well.
     match answer.0 as usize {
         33.. => Ok(()),
-        5 => Err("Windows asked, and nobody said yes".into()),
-        other => Err(format!("Windows didn't start it, error {other}")),
+        5 => Err(tr!("Windows asked, and nobody said yes")),
+        other => Err(tr!(
+            "Windows didn't start it, error {number}",
+            number = other
+        )),
     }
 }

@@ -1,9 +1,9 @@
-import { ScrollView, LineEdit, ComboBox, SpinBox } from "std-widgets.slint";
+import { LineEdit, ComboBox, SpinBox } from "std-widgets.slint";
 import { Theme } from "theme.slint";
-import { Btn, Kind, Card, Title, Section, Body, Hint, Row, Toggle } from "widgets.slint";
+import { Btn, Kind, Card, Title, Section, Body, Hint, Row, Toggle, Line, Page } from "widgets.slint";
 import { Data, Act } from "data.slint";
 
-component Number inherits HorizontalLayout {
+component Number inherits Line {
     in property <int> value;
     in property <int> least;
     in property <int> most;
@@ -15,138 +15,140 @@ component Number inherits HorizontalLayout {
     if root.unit != "" : Hint { text: root.unit; vertical-alignment: center; width: 54px; }
 }
 
-component Words inherits HorizontalLayout {
+component Words inherits Line {
     in property <string> value;
     in property <length> wide: 220px;
     in property <string> placeholder;
     callback done(string);
     spacing: 8px;
-    edit := LineEdit { text: root.value; width: root.wide; placeholder-text: root.placeholder; accepted(text) => { root.done(text); } }
-    Btn { text: "Save"; enabled: edit.text != root.value; clicked => { root.done(edit.text); } }
+    edit := LineEdit { horizontal-alignment: Theme.start; text: root.value; width: root.wide; placeholder-text: root.placeholder; accepted(text) => { root.done(text); } }
+    Btn { text: @tr("Save"); enabled: edit.text != root.value; clicked => { root.done(edit.text); } }
 }
 
 component ThisDevice inherits Card {
     VerticalLayout {
-        Row { name: "Name"; hint: "What your other devices call this one.";
+        Row { name: @tr("Name"); hint: @tr("What your other devices call this one.");
             Words { value: Data.options.device-name; done(text) => { Data.options.device-name = text; Act.apply(); } } }
-        Row { name: "Look";
-            ComboBox { model: ["Like the system", "Light", "Dark"]; current-index: Data.options.theme; selected => { Data.options.theme = self.current-index; Act.apply(); } } }
-        Row { name: "Start at login"; hint: "farhand starts hidden, so your devices can reach this PC.";
-            Toggle { label: "Start at login"; checked: Data.options.start-at-login; toggled(on) => { Data.options.start-at-login = on; Act.apply(); } } }
-        Row { name: "Keep running when the window is closed"; hint: "When off, closing the window ends farhand and nothing can reach this PC.";
-            Toggle { label: "Keep running"; checked: Data.options.keep-running; toggled(on) => { Data.options.keep-running = on; Act.apply(); } } }
-        if Data.windows : Row { name: "Run as administrator"; hint: "To control programs that run as administrator, such as some games. Whoever controls this PC can then change all of Windows, and so can a bad program that gets at farhand.";
-            Toggle { label: "Run as administrator"; checked: Data.options.as-administrator; toggled(on) => { Data.options.as-administrator = on; Act.apply(); } } }
-        if !Data.windows : Row { name: "Stay on with the lid closed"; hint: "While a device is connected or a file is on its way. A laptop in a bag can get hot.";
-            Toggle { label: "Stay on"; checked: Data.options.lid-closed; toggled(on) => { Data.options.lid-closed = on; Act.apply(); } } }
-        Row { name: "Notifications"; hint: "For files and errors, while you don't look at this window.";
-            Toggle { label: "Notifications"; checked: Data.options.notify; toggled(on) => { Data.options.notify = on; Act.apply(); } } }
-        if Data.windows : Row { name: "Stop key"; hint: "Ends every session that controls this PC, from anywhere."; last: true;
+        Row { name: @tr("Look");
+            ComboBox { model: [@tr("Like the system"), @tr("Light"), @tr("Dark")]; current-index: Data.options.theme; selected => { Data.options.theme = self.current-index; Act.apply(); } } }
+        Row { name: @tr("Language");
+            ComboBox { model: [@tr("Like the system"), "English", "العربية"]; current-index: Data.options.language; selected => { Data.options.language = self.current-index; Act.apply(); } } }
+        Row { name: @tr("Start at login"); hint: @tr("farhand starts hidden, so your devices can reach this PC.");
+            Toggle { label: @tr("Start at login"); checked: Data.options.start-at-login; toggled(on) => { Data.options.start-at-login = on; Act.apply(); } } }
+        Row { name: @tr("Keep running when the window is closed"); hint: @tr("When off, closing the window ends farhand and nothing can reach this PC.");
+            Toggle { label: @tr("Keep running"); checked: Data.options.keep-running; toggled(on) => { Data.options.keep-running = on; Act.apply(); } } }
+        if Data.windows : Row { name: @tr("Run as administrator"); hint: @tr("To control programs that run as administrator, such as some games. Whoever controls this PC can then change all of Windows, and so can a bad program that gets at farhand.");
+            Toggle { label: @tr("Run as administrator"); checked: Data.options.as-administrator; toggled(on) => { Data.options.as-administrator = on; Act.apply(); } } }
+        if !Data.windows : Row { name: @tr("Stay on with the lid closed"); hint: @tr("While a device is connected or a file is on its way. A laptop in a bag can get hot.");
+            Toggle { label: @tr("Stay on"); checked: Data.options.lid-closed; toggled(on) => { Data.options.lid-closed = on; Act.apply(); } } }
+        Row { name: @tr("Notifications"); hint: @tr("For files and errors, while you don't look at this window.");
+            Toggle { label: @tr("Notifications"); checked: Data.options.notify; toggled(on) => { Data.options.notify = on; Act.apply(); } } }
+        if Data.windows : Row { name: @tr("Stop key"); hint: @tr("Ends every session that controls this PC, from anywhere."); last: true;
             Words { value: Data.options.stop-key; done(text) => { Data.options.stop-key = text; Act.apply(); } } }
-        if !Data.windows : Row { name: "Stop key"; hint: "Add this line to " + Data.hypr-file + ". It ends every session that controls this PC."; last: true;
-            HorizontalLayout {
+        if !Data.windows : Row { name: @tr("Stop key"); hint: @tr("Add this line to {}. It ends every session that controls this PC.", Data.hypr-file); last: true;
+            Line {
                 spacing: 8px;
                 LineEdit { read-only: true; text: Data.options.stop-key; width: 220px; }
-                Btn { text: "Copy"; clicked => { Act.copy(Data.options.stop-key); } }
+                Btn { text: @tr("Copy"); clicked => { Act.copy(Data.options.stop-key); } }
             } }
     }
 }
 
 component Pairing inherits Card {
     VerticalLayout {
-        Row { name: "A new device may see the screen";
-            Toggle { label: "See the screen"; checked: Data.options.view; toggled(on) => { Data.options.view = on; Act.apply(); } } }
-        Row { name: "Control mouse and keyboard";
-            Toggle { label: "Control"; checked: Data.options.control; toggled(on) => { Data.options.control = on; Act.apply(); } } }
-        Row { name: "Share the clipboard";
-            Toggle { label: "Clipboard"; checked: Data.options.clipboard; toggled(on) => { Data.options.clipboard = on; Act.apply(); } } }
-        Row { name: "Send files here";
-            Toggle { label: "Files"; checked: Data.options.files; toggled(on) => { Data.options.files = on; Act.apply(); } } }
-        Row { name: "Connect without asking";
-            Toggle { label: "Unattended"; checked: Data.options.unattended; toggled(on) => { Data.options.unattended = on; Act.apply(); } } }
-        Row { name: "Look through all files here";
-            Toggle { label: "All files"; checked: Data.options.browse; toggled(on) => { Data.options.browse = on; Act.apply(); } } }
-        Row { name: "A pairing code works for";
-            Number { value: Data.options.pairing-seconds; least: 30; most: 900; step: 30; unit: "seconds"; edited(v) => { Data.options.pairing-seconds = v; Act.apply(); } } }
-        Row { name: "Wait for a yes for"; hint: "For devices that must ask. After that the answer is no."; last: true;
-            Number { value: Data.options.approval-seconds; least: 10; most: 300; step: 5; unit: "seconds"; edited(v) => { Data.options.approval-seconds = v; Act.apply(); } } }
+        Row { name: @tr("A new device may see the screen");
+            Toggle { label: @tr("See the screen"); checked: Data.options.view; toggled(on) => { Data.options.view = on; Act.apply(); } } }
+        Row { name: @tr("Control mouse and keyboard");
+            Toggle { label: @tr("Control"); checked: Data.options.control; toggled(on) => { Data.options.control = on; Act.apply(); } } }
+        Row { name: @tr("Share the clipboard");
+            Toggle { label: @tr("Clipboard"); checked: Data.options.clipboard; toggled(on) => { Data.options.clipboard = on; Act.apply(); } } }
+        Row { name: @tr("Send files here");
+            Toggle { label: @tr("Files"); checked: Data.options.files; toggled(on) => { Data.options.files = on; Act.apply(); } } }
+        Row { name: @tr("Connect without asking");
+            Toggle { label: @tr("Unattended"); checked: Data.options.unattended; toggled(on) => { Data.options.unattended = on; Act.apply(); } } }
+        Row { name: @tr("Look through all files here");
+            Toggle { label: @tr("All files"); checked: Data.options.browse; toggled(on) => { Data.options.browse = on; Act.apply(); } } }
+        Row { name: @tr("A pairing code works for");
+            Number { value: Data.options.pairing-seconds; least: 30; most: 900; step: 30; unit: @tr("seconds"); edited(v) => { Data.options.pairing-seconds = v; Act.apply(); } } }
+        Row { name: @tr("Wait for a yes for"); hint: @tr("For devices that must ask. After that the answer is no."); last: true;
+            Number { value: Data.options.approval-seconds; least: 10; most: 300; step: 5; unit: @tr("seconds"); edited(v) => { Data.options.approval-seconds = v; Act.apply(); } } }
     }
 }
 
 component PictureSet inherits Card {
     VerticalLayout {
-        Row { name: "Most pictures a second";
+        Row { name: @tr("Most pictures a second");
             Number { value: Data.options.max-fps; least: 5; most: 240; step: 5; edited(v) => { Data.options.max-fps = v; Act.apply(); } } }
-        Row { name: "Most data"; hint: "farhand uses less when the network is slow.";
+        Row { name: @tr("Most data"); hint: @tr("farhand uses less when the network is slow.");
             Number { value: Data.options.max-mbps; least: 1; most: 200; unit: "Mbit/s"; edited(v) => { Data.options.max-mbps = v; Act.apply(); } } }
-        Row { name: "Least data";
+        Row { name: @tr("Least data");
             Number { value: Data.options.min-mbps; least: 1; most: 50; unit: "Mbit/s"; edited(v) => { Data.options.min-mbps = v; Act.apply(); } } }
-        Row { name: "Format to try first"; hint: "HEVC looks better at the same speed. H.264 works on more devices.";
+        Row { name: @tr("Format to try first"); hint: @tr("HEVC looks better at the same speed. H.264 works on more devices.");
             ComboBox { model: ["HEVC", "H.264"]; current-index: Data.options.codec; selected => { Data.options.codec = self.current-index; Act.apply(); } } }
-        Row { name: "Pictures on their way at once"; hint: "1 is quickest, 2 is smoother. Over a long distance farhand adds what it needs."; last: true;
+        Row { name: @tr("Pictures on their way at once"); hint: @tr("1 is quickest, 2 is smoother. Over a long distance farhand adds what it needs."); last: true;
             Number { value: Data.options.in-flight; least: 1; most: 8; edited(v) => { Data.options.in-flight = v; Act.apply(); } } }
     }
 }
 
 component Looking inherits Card {
     VerticalLayout {
-        Row { name: "Size to ask for"; hint: "Smaller is quicker on a slow network. The whole screen is always shown.";
-            ComboBox { model: ["The screen's own size", "Up to 2560 x 1440", "Up to 1920 x 1080", "Up to 1280 x 720"]; current-index: Data.options.viewer-size; selected => { Data.options.viewer-size = self.current-index; Act.apply(); } } }
-        Row { name: "Play its sound here";
-            Toggle { label: "Sound"; checked: Data.options.viewer-sound; toggled(on) => { Data.options.viewer-sound = on; Act.apply(); } } }
-        Row { name: "Send system shortcuts too"; hint: "Such as Alt+Tab and the Windows key, while its window has the keyboard. Ctrl+Alt+Shift+Z lets go.";
-            Toggle { label: "System shortcuts"; checked: Data.options.viewer-grab; toggled(on) => { Data.options.viewer-grab = on; Act.apply(); } } }
-        Row { name: "Draw the mouse pointer on this PC"; hint: "It follows your hand at once. Off shows the other PC's own, a little later.";
-            Toggle { label: "Mouse pointer"; checked: Data.options.viewer-pointer; toggled(on) => { Data.options.viewer-pointer = on; Act.apply(); } } }
-        Row { name: "Show speed and delay"; last: true;
-            Toggle { label: "Speed and delay"; checked: Data.options.viewer-stats; toggled(on) => { Data.options.viewer-stats = on; Act.apply(); } } }
+        Row { name: @tr("Size to ask for"); hint: @tr("Smaller is quicker on a slow network. The whole screen is always shown.");
+            ComboBox { model: [@tr("The screen's own size"), @tr("Up to 2560 x 1440"), @tr("Up to 1920 x 1080"), @tr("Up to 1280 x 720")]; current-index: Data.options.viewer-size; selected => { Data.options.viewer-size = self.current-index; Act.apply(); } } }
+        Row { name: @tr("Play its sound here");
+            Toggle { label: @tr("Sound"); checked: Data.options.viewer-sound; toggled(on) => { Data.options.viewer-sound = on; Act.apply(); } } }
+        Row { name: @tr("Send system shortcuts too"); hint: @tr("Such as Alt+Tab and the Windows key, while its window has the keyboard. Ctrl+Alt+Shift+Z lets go.");
+            Toggle { label: @tr("System shortcuts"); checked: Data.options.viewer-grab; toggled(on) => { Data.options.viewer-grab = on; Act.apply(); } } }
+        Row { name: @tr("Draw the mouse pointer on this PC"); hint: @tr("It follows your hand at once. Off shows the other PC's own, a little later.");
+            Toggle { label: @tr("Mouse pointer"); checked: Data.options.viewer-pointer; toggled(on) => { Data.options.viewer-pointer = on; Act.apply(); } } }
+        Row { name: @tr("Show speed and delay"); last: true;
+            Toggle { label: @tr("Speed and delay"); checked: Data.options.viewer-stats; toggled(on) => { Data.options.viewer-stats = on; Act.apply(); } } }
     }
 }
 
 component Sharing inherits Card {
     VerticalLayout {
-        Row { name: "Share the clipboard while connected";
-            Toggle { label: "Clipboard"; checked: Data.options.sync-clipboard; toggled(on) => { Data.options.sync-clipboard = on; Act.apply(); } } }
-        Row { name: "Largest copy to share"; hint: "A larger one stays on its own device.";
+        Row { name: @tr("Share the clipboard while connected");
+            Toggle { label: @tr("Clipboard"); checked: Data.options.sync-clipboard; toggled(on) => { Data.options.sync-clipboard = on; Act.apply(); } } }
+        Row { name: @tr("Largest copy to share"); hint: @tr("A larger one stays on its own device.");
             Number { value: Data.options.clipboard-mb; least: 1; most: 256; unit: "MB"; edited(v) => { Data.options.clipboard-mb = v; Act.apply(); } } }
-        Row { name: "Received files go to"; hint: Data.options.download-dir; last: true;
-            Btn { text: "Change"; clicked => { Act.pick-folder(); } } }
+        Row { name: @tr("Received files go to"); hint: Data.options.download-dir; last: true;
+            Btn { text: @tr("Change"); clicked => { Act.pick-folder(); } } }
     }
 }
 
 component Network inherits Card {
     VerticalLayout {
-        Row { name: "Let other devices find this one"; hint: "On the home network only. Pairing is still needed.";
-            Toggle { label: "Findable"; checked: Data.options.discoverable; toggled(on) => { Data.options.discoverable = on; Act.apply(); } } }
-        Row { name: "Port"; hint: "UDP. Another is used when it is taken.";
+        Row { name: @tr("Let other devices find this one"); hint: @tr("On the home network only. Pairing is still needed.");
+            Toggle { label: @tr("Findable"); checked: Data.options.discoverable; toggled(on) => { Data.options.discoverable = on; Act.apply(); } } }
+        Row { name: @tr("Port"); hint: @tr("UDP. Another is used when it is taken.");
             Number { value: Data.options.port; least: 1024; most: 65535; edited(v) => { Data.options.port = v; Act.apply(); } } }
-        Row { name: "From other networks"; hint: Data.options.relay == 0 ? "Off: only the home network and VPNs. Nothing outside is contacted." : "A relay passes sealed traffic on when there is no direct way. It can't read it."; last: Data.options.relay != 2;
-            ComboBox { model: ["Off", "iroh's free relays", "My own relays"]; current-index: Data.options.relay; selected => { Data.options.relay = self.current-index;
+        Row { name: @tr("From other networks"); hint: Data.options.relay == 0 ? @tr("Off: only the home network and VPNs. Nothing outside is contacted.") : @tr("A relay passes sealed traffic on when there is no direct way. It can't read it."); last: Data.options.relay != 2;
+            ComboBox { model: [@tr("Off"), @tr("iroh's free relays"), @tr("My own relays")]; current-index: Data.options.relay; selected => { Data.options.relay = self.current-index;
                 // The address comes first, and its field shows now.
                 if (self.current-index != 2 || Data.options.own-relays != "") { Act.apply(); } } } }
-        if Data.options.relay == 2 : Row { name: "My relays"; hint: "Addresses, with a space between them."; last: true;
+        if Data.options.relay == 2 : Row { name: @tr("My relays"); hint: @tr("Addresses, with a space between them."); last: true;
             Words { value: Data.options.own-relays; wide: 260px; placeholder: "https://relay.example"; done(text) => { Data.options.own-relays = text; Act.apply(); } } }
     }
 }
 
 export component SettingsPage inherits Rectangle {
-    ScrollView {
+    Page {
         VerticalLayout {
             padding: 24px;
             spacing: 12px;
             alignment: start;
-            Title { text: "Settings"; }
-            Section { text: "This PC"; }
+            Title { text: @tr("Settings"); }
+            Section { text: @tr("This PC"); }
             ThisDevice { }
-            Section { text: "Looking at another device"; }
+            Section { text: @tr("Looking at another device"); }
             Looking { }
-            Section { text: "Picture"; }
+            Section { text: @tr("Picture"); }
             PictureSet { }
-            Section { text: "Clipboard and files"; }
+            Section { text: @tr("Clipboard and files"); }
             Sharing { }
-            Section { text: "New devices"; }
+            Section { text: @tr("New devices"); }
             Pairing { }
-            Section { text: "Network"; }
+            Section { text: @tr("Network"); }
             Network { }
         }
     }
