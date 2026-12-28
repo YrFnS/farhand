@@ -35,7 +35,12 @@ class DarkSwitch(private val activity: FarhandActivity, private val link: Viewer
     fun press(name: String, platform: Platform?) {
         if (on == true) return link.darkScreen(false)
         val title = activity.getString(R.string.dark_sure, name)
-        val why = listOfNotNull(R.string.dark_why, R.string.dark_why_windows.takeIf { platform == Platform.Windows })
+        val more = when (platform) {
+            Platform.Windows -> R.string.dark_why_windows
+            Platform.Android -> R.string.dark_why_phone
+            Platform.Linux, null -> null
+        }
+        val why = listOfNotNull(R.string.dark_why, more)
         activity.askYes(title, why.joinToString("\n\n", transform = activity::getString), activity.getString(R.string.dark_do)) {
             link.darkScreen(true)
         }

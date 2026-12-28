@@ -332,6 +332,7 @@
     <string name="dark_do">Make it dark</string>
     <string name="dark_sure">Make the screen of %1$s dark?</string>
     <string name="dark_why">Whoever is near it sees nothing, and you see everything as before. When you disconnect, it is locked and its screen works as before.</string>
+    <string name="dark_why_phone">A phone without a screen lock only goes to sleep.</string>
     <string name="dark_why_windows">Windows still shows the pointer, the taskbar, the Start menu, its own menus and notifications there. Administrator questions and the lock screen aren\'t covered either. farhand can\'t unlock a Windows PC: after you disconnect, someone has to sign in there before you can use it again.</string>
     <string name="dark_now">The screen there is dark now.</string>
     <string name="dark_over">The screen there is lit again.</string>
