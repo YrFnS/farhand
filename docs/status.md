@@ -104,6 +104,7 @@ without a graphics card.
   It can't start while a night light such as wlsunset or gammastep runs;
   hyprsunset is in nobody's way. If farhand and the program that keeps the
   screens dark are both ended by force, they light up and nothing locks the PC.
+  The same goes for a lock screen that doesn't come up within seven seconds.
 - Some tests of `core` failed now and then on one PC. Each cause that was found
   is fixed, and 23 runs in a row went through elsewhere, 8 of them on a busy
   PC.

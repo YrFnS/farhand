@@ -134,6 +134,10 @@ impl Pc {
         fs::set_permissions(file, fs::Permissions::from_mode(0o755)).unwrap();
     }
 
+    pub fn forget_program(&self, name: &str) {
+        fs::remove_file(self.home.join("bin").join(name)).unwrap();
+    }
+
     /// Runs `farhand` a second time, as a person does in a terminal.
     pub fn ask(&self, args: &[&str]) -> Result<String, String> {
         let output = self

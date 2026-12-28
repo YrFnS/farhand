@@ -130,6 +130,12 @@ impl Lock {
         self.0.exists()
     }
 
+    /// Hyprland shows what was there before until the lock screen has drawn.
+    fn has_drawn(&self) -> bool {
+        let up = fs::metadata(&self.0).and_then(|about| about.modified());
+        up.is_ok_and(|up| up.elapsed().unwrap() >= Duration::from_secs(1))
+    }
+
     fn open(&self) {
         _ = fs::remove_file(&self.0);
     }
@@ -140,6 +146,8 @@ fn desk() -> (Pc, Lock) {
     host.play_hyprland(Version::Lua);
     let lock = Lock::of(&host);
     host.play_program("loginctl", &lock.puts_up());
+    // It is there, and nobody needs it.
+    host.play_program("hyprlock", "exit 1");
     (host, lock)
 }
 
@@ -163,7 +171,7 @@ fn name(process: &Path) -> String {
 /// The screens light up only when the PC is locked.
 fn ends_locked(lock: &Lock, what: &str) {
     eventually(what, || {
-        let locked = lock.is_up();
+        let locked = lock.has_drawn();
         let dark = holder().is_some();
         assert!(dark || locked, "{what}: lit and not locked");
         (!dark).then_some(())
@@ -228,11 +236,25 @@ fn a_lock_that_nobody_listens_for_is_put_up_by_farhand() {
     phone.viewer = None;
     ends_locked(&lock, "a goodbye");
 
-    // With no lock screen at all it still never stays dark.
+    // With one that doesn't come up it still never stays dark.
     host.play_program("hyprlock", "true");
     let mut phone = Phone::darkens(phone.core);
     phone.viewer = None;
     eventually("it lights up", || holder().is_none().then_some(()));
+
+    // Without any it wouldn't be locked in the end, so it never gets dark.
+    host.forget_program("hyprlock");
+    let (told, hears) = mpsc::channel();
+    let pc = phone.core.node.devices()[0].id;
+    let viewer = phone.core.node.connect(pc, Arc::new(Ears(told))).unwrap();
+    let next = || hears.recv_timeout(Duration::from_secs(10)).unwrap();
+    assert_eq!(next(), Heard::Dark(false));
+    viewer.set_dark_screen(true);
+    assert_eq!(next(), Heard::Dark(false));
+    let Heard::Refused(why) = next() else {
+        panic!("it wasn't told why");
+    };
+    assert!(why.contains("hyprlock"), "{why}");
 }
 
 #[test]

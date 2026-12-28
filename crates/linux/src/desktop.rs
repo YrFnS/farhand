@@ -127,10 +127,12 @@ impl LinuxDesktop {
     /// of it. Only for a program that does nothing else and ends soon after
     /// `on_light` was called.
     pub fn black_out(&self, on_light: OnLight) -> Result<Blackout> {
+        crate::power::can_lock()?;
         Blackout::start(&self.place, on_light)
     }
 
-    /// Locks this PC, and returns once it is or nothing is left to try.
+    /// Locks this PC, and returns once that can be seen or nothing is left
+    /// to try.
     pub fn lock(&self) {
         crate::power::lock_for_sure(&self.place);
     }

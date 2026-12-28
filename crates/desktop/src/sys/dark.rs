@@ -20,7 +20,7 @@ const DARK: &str = "dark";
 const LIGHT: &str = "light";
 /// A lock screen takes a moment to come up. The other program goes on without
 /// farhand, should it take longer.
-const PATIENCE: Duration = Duration::from_secs(6);
+const PATIENCE: Duration = Duration::from_secs(10);
 const LOOK_AGAIN: Duration = Duration::from_millis(10);
 
 /// Farhand's end of it.
