@@ -36,6 +36,8 @@ fn a_viewer_gets_files_and_locks_sleeps_and_restarts_the_other_pc() {
         let script = format!("echo {name} \"$@\" >> '{}'", asked.display());
         host.play_program(name, &script);
     }
+    // Without a lock screen it can't be made dark.
+    host.play_program("hyprlock", "exit 1");
     let holiday = host.home.join("holiday photo.txt");
     fs::write(&holiday, "sun").unwrap();
     let picker = Picker::on(host, holiday);
