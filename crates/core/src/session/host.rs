@@ -9,6 +9,8 @@ use iroh::endpoint::{Connection, RecvStream, SendStream};
 use tokio::sync::mpsc;
 use tokio::task::JoinHandle;
 
+mod rights;
+
 use super::streams::{self, PROMPT};
 use super::worker::Worker;
 use super::{FAREWELL, Session, asks, begin, finish};
@@ -302,44 +304,6 @@ impl Host {
     async fn tell(&self, message: HostMessage) {
         // The writer ends only with the connection.
         let _ = self.control.send(message).await;
-    }
-
-    /// Acts on a right that was taken at once, and tells the viewer.
-    async fn follow_rights(&self, mut before: Rights) -> EndReason {
-        let mut changes = self.session.rights.subscribe();
-        if before.control {
-            self.expect_input();
-        }
-        loop {
-            let rights = match changes.wait_for(|rights| *rights != before).await {
-                Ok(rights) => *rights,
-                Err(_) => return EndReason::Failed,
-            };
-            if !rights.control {
-                self.input.release();
-            } else if !before.control {
-                self.expect_input();
-            }
-            if !(rights.control && rights.view) {
-                self.own_screen.taken();
-                self.dark_screen.taken();
-            }
-            self.video.wake();
-            self.audio.poke();
-            self.tell(HostMessage::Rights(rights)).await;
-            if rights.view && !before.view {
-                let screens = screens(&self.shared, rights).await;
-                self.tell(HostMessage::Screens(screens)).await;
-            }
-            before = rights;
-        }
-    }
-
-    fn expect_input(&self) {
-        if self.shared.backend.opens_input_early() {
-            self.input.ready();
-            self.input_thread.start();
-        }
     }
 
     async fn take_streams(&self) -> EndReason {

@@ -242,3 +242,42 @@ fn who_may_only_look_cant() {
     });
     assert_eq!(screens(&host), []);
 }
+
+/// The wish to light up replaces the news of the right's end where the thread
+/// hasn't got to that yet.
+#[test]
+fn lighting_it_without_the_right_locks() {
+    let (host, viewer) = pair_that_can();
+    let (_looking, _view) = look(&viewer, &host);
+    let shared = host.node.shared();
+    let session = shared.sessions.all().remove(0);
+    let (control, _hears) = tokio::sync::mpsc::channel(4);
+    let dark = DarkScreen::new(shared, &session, &control);
+    dark.ask(true);
+    eventually(|| host.system.log.has(|done| *done == Done::Darkened));
+    let looking_only = Rights {
+        control: false,
+        ..Rights::FIRST
+    };
+    host.node.set_rights(viewer.id(), looking_only).unwrap();
+    eventually(|| !session.rights.borrow().control);
+    dark.ask(false);
+    eventually(|| lit(&host));
+    assert_eq!(screens(&host), [Done::Darkened, LOCKED]);
+}
+
+#[test]
+fn a_viewer_that_stops_reading_doesnt_keep_it_dark() {
+    let (host, viewer) = pair_that_can();
+    let (_looking, _view) = look(&viewer, &host);
+    let shared = host.node.shared();
+    let session = shared.sessions.all().remove(0);
+    let (control, _unread) = tokio::sync::mpsc::channel(1);
+    control.try_send(HostMessage::DarkScreen(false)).unwrap();
+    let dark = DarkScreen::new(shared, &session, &control);
+    dark.ask(true);
+    eventually(|| host.system.log.has(|done| *done == Done::Darkened));
+    dark.taken();
+    eventually(|| lit(&host));
+    assert_eq!(screens(&host), [Done::Darkened, LOCKED]);
+}
