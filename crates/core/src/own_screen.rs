@@ -72,6 +72,13 @@ impl OwnScreen {
     }
 }
 
+/// Nobody closes it where the session's own task has crashed.
+impl Drop for OwnScreen {
+    fn drop(&mut self) {
+        self.desk.close();
+    }
+}
+
 /// Adds the screen, and takes it away when the session is over.
 struct ScreenThread {
     desk: Arc<Wanted<Option<ScreenShape>>>,

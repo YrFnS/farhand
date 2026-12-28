@@ -94,6 +94,13 @@ impl DarkScreen {
     }
 }
 
+/// Nobody closes it where the session's own task has crashed.
+impl Drop for DarkScreen {
+    fn drop(&mut self) {
+        self.desk.close();
+    }
+}
+
 struct DarkThread {
     desk: Arc<Wanted<Order>>,
     shared: Arc<Shared>,

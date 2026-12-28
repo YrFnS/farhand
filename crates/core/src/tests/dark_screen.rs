@@ -9,6 +9,7 @@ use super::log::eventually;
 use super::raw::{Caller, Control, hello};
 use super::setup::{Device, Seen, View, join, pair};
 use crate::Viewer;
+use crate::dark_screen::DarkScreen;
 
 fn pair_that_can() -> (Device, Device) {
     let (host, viewer) = pair();
@@ -166,6 +167,22 @@ fn a_second_device_waits_and_the_same_one_goes_on() {
     drop(again);
     eventually(|| lit(&host));
     assert_eq!(screens(&host), [LOCKED]);
+}
+
+/// The session's own task is gone then, and nobody says goodbye.
+#[test]
+fn a_session_that_crashes_leaves_it_locked_and_lit() {
+    let (host, viewer) = pair_that_can();
+    let (_looking, _view) = look(&viewer, &host);
+    let shared = host.node.shared();
+    let session = shared.sessions.all().remove(0);
+    let (control, _hears) = tokio::sync::mpsc::channel(4);
+    let dark = DarkScreen::new(shared, &session, &control);
+    dark.ask(true);
+    eventually(|| host.system.log.has(|done| *done == Done::Darkened));
+    drop(dark);
+    eventually(|| lit(&host));
+    assert_eq!(screens(&host), [Done::Darkened, LOCKED]);
 }
 
 /// The windows go back to where people can see them.
