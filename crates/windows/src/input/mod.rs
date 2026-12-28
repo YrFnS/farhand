@@ -15,6 +15,8 @@ mod system;
 mod touch;
 
 #[cfg(windows)]
+pub use blocked::on_a_secure_desktop;
+#[cfg(windows)]
 pub use sink::WindowsInput;
 #[cfg(windows)]
 pub use system::nudge;

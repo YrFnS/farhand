@@ -38,7 +38,6 @@ pub const INSTEAD: &str = "--instead";
 /// Not for people either.
 #[cfg(target_os = "linux")]
 pub const MIND_SCREEN: &str = "mind-screen";
-#[cfg(target_os = "linux")]
 pub const HOLD_DARK: &str = "hold-dark";
 
 #[derive(Debug, PartialEq, Eq)]
@@ -59,7 +58,6 @@ pub enum Command {
     #[cfg(target_os = "linux")]
     MindScreen,
     /// The same, beside one that keeps the screens dark.
-    #[cfg(target_os = "linux")]
     HoldDark,
 }
 
@@ -77,7 +75,6 @@ pub fn parse(args: &[OsString], folder: &Path) -> Result<Command, String> {
         [Some("--version" | "-V")] => Ok(Command::Version),
         #[cfg(target_os = "linux")]
         [Some(MIND_SCREEN)] => Ok(Command::MindScreen),
-        #[cfg(target_os = "linux")]
         [Some(HOLD_DARK)] => Ok(Command::HoldDark),
         [Some("stop")] => Ok(Command::Ask(Request::Stop)),
         [Some("quit")] => Ok(Command::Ask(Request::Quit)),

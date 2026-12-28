@@ -97,8 +97,9 @@ fn locker() -> Option<&'static str> {
 }
 
 /// Locks the session as [`lock`] does, and returns once its lock screen can be
-/// seen. Where nothing did it, it starts one itself.
-pub fn lock_for_sure(place: &Place) {
+/// seen. Where nothing did it, it starts one itself. False where it isn't
+/// locked, or where nobody says so.
+pub fn lock_for_sure(place: &Place) -> bool {
     // Sway and an old Hyprland never say it.
     let locked = || place.hyprland.as_deref().and_then(is_locked) == Some(true);
     if !locked() {
@@ -111,6 +112,7 @@ pub fn lock_for_sure(place: &Place) {
         }
     }
     sleep(DRAWS);
+    locked()
 }
 
 fn start_locker(locker: &str, place: &Place) {

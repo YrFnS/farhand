@@ -186,6 +186,8 @@ export component ViewerUi inherits Window {
                     Choice { text: @tr("On"); on: root.dark; clicked => { if (!root.dark) { root.toggle("dark"); } } }
                 }
                 Text { horizontal-alignment: Theme.start; text: @tr("Whoever is near it sees nothing, and you see everything as before. When you disconnect, it is locked and its screen works as before."); color: #b9c4c8; font-size: 12px; wrap: word-wrap; }
+                if root.platform == "android" : Text { horizontal-alignment: Theme.start; text: @tr("A phone without a screen lock only goes to sleep."); color: white; font-size: 12px; wrap: word-wrap; }
+                if root.platform == "windows" : Text { horizontal-alignment: Theme.start; text: @tr("Windows still shows the pointer, the taskbar, the Start menu, its own menus and notifications there. Administrator questions and the lock screen aren't covered either. farhand can't unlock a Windows PC: after you disconnect, someone has to sign in there before you can use it again."); color: white; font-size: 12px; wrap: word-wrap; }
             }
         }
     }

@@ -52,7 +52,7 @@ use control::{Answer, Instance, Request};
 fn main() -> ExitCode {
     let args: Vec<_> = std::env::args_os().skip(1).collect();
     #[cfg(windows)]
-    if !args.is_empty() {
+    if args.first().is_some_and(|first| first != cli::HOLD_DARK) {
         sys::console::attach();
     }
     let folder = std::env::current_dir().unwrap_or_default();
@@ -80,8 +80,8 @@ fn run(command: Command) -> Result<String, String> {
             farhand_linux::mind_screen(std::io::stdin().lock());
             Ok(String::new())
         }
-        #[cfg(target_os = "linux")]
         Command::HoldDark => {
+            #[cfg(target_os = "linux")]
             sys::signals::ignore();
             sys::dark::hold(std::io::stdin(), std::io::stdout());
             Ok(String::new())

@@ -1,6 +1,7 @@
 package com.yrfns.farhand.viewer
 
 import com.yrfns.farhand.R
+import com.yrfns.farhand.core.Platform
 import com.yrfns.farhand.ui.FarhandActivity
 import com.yrfns.farhand.ui.askYes
 
@@ -31,10 +32,16 @@ class DarkSwitch(private val activity: FarhandActivity, private val link: Viewer
     }
 
     /** Lit again at once. Before it gets dark, what that means is said. */
-    fun press(name: String) {
+    fun press(name: String, platform: Platform?) {
         if (on == true) return link.darkScreen(false)
         val title = activity.getString(R.string.dark_sure, name)
-        activity.askYes(title, activity.getString(R.string.dark_why), activity.getString(R.string.dark_do)) {
+        val more = when (platform) {
+            Platform.Windows -> R.string.dark_why_windows
+            Platform.Android -> R.string.dark_why_phone
+            Platform.Linux, null -> null
+        }
+        val why = listOfNotNull(R.string.dark_why, more)
+        activity.askYes(title, why.joinToString("\n\n", transform = activity::getString), activity.getString(R.string.dark_do)) {
             link.darkScreen(true)
         }
     }

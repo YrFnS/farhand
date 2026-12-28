@@ -49,8 +49,9 @@ Not all of this has run on real devices yet: see [how far it is](#how-far-it-is)
 **Reach**
 
 - Wake a PC that sleeps, and lock it, put it to sleep or restart it from afar.
-- Make the screen of a Linux PC or a phone dark while you control it, so that
-  nobody near it sees what you do. It is locked when you disconnect.
+- Make the screen of a PC or a phone dark while you control it, so that nobody
+  near it sees what you do. It is locked when you disconnect. On Windows a few
+  things still show, such as the Start menu and notifications.
 - Away from home through [a relay of your own](docs/relay.md).
 
 **Stay in charge**

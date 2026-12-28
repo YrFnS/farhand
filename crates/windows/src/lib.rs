@@ -5,6 +5,8 @@
 
 #[cfg(windows)]
 mod awake;
+#[cfg(windows)]
+mod build;
 mod capture;
 mod cards;
 mod clipboard;
@@ -12,6 +14,8 @@ mod clipboard;
 mod clock;
 #[cfg(windows)]
 mod com;
+#[cfg(windows)]
+mod cover;
 #[cfg(windows)]
 mod desktop;
 #[cfg(windows)]
@@ -43,6 +47,8 @@ pub use cards::wake_targets;
 #[cfg(windows)]
 pub use clipboard::WindowsClipboard;
 #[cfg(windows)]
+pub use cover::Cover;
+#[cfg(windows)]
 pub use desktop::WindowsDesktop;
 #[cfg(windows)]
 pub use dpi::use_real_pixels;
@@ -51,6 +57,6 @@ pub use input::WindowsInput;
 #[cfg(windows)]
 pub use pointer_look::{pointer_at, pointer_look};
 #[cfg(windows)]
-pub use power::power;
+pub use power::{lock, power};
 #[cfg(windows)]
 pub use sound::WindowsSound;

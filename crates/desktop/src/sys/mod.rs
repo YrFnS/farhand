@@ -8,7 +8,6 @@ pub mod autostart;
 pub mod awake;
 #[cfg(windows)]
 pub mod console;
-#[cfg(target_os = "linux")]
 pub mod dark;
 #[cfg(target_os = "linux")]
 #[path = "grab_linux.rs"]

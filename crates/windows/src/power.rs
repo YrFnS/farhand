@@ -1,4 +1,7 @@
-//! Sleep and restart, as the Start menu does them.
+//! Sleep, restart and lock, as the Start menu does them.
+
+use std::thread::sleep;
+use std::time::{Duration, Instant};
 
 use farhand_platform::Result;
 use farhand_proto::PowerAct;
@@ -8,12 +11,18 @@ use windows::Win32::Security::{
     SE_SHUTDOWN_NAME, TOKEN_ADJUST_PRIVILEGES, TOKEN_PRIVILEGES, TOKEN_QUERY,
 };
 use windows::Win32::System::Power::SetSuspendState;
+use windows::Win32::System::RemoteDesktop::{
+    WTS_CURRENT_SESSION, WTS_SESSIONSTATE_LOCK, WTS_SESSIONSTATE_UNLOCK, WTSFreeMemory, WTSINFOEXW,
+    WTSQuerySessionInformationW, WTSSessionInfoEx,
+};
 use windows::Win32::System::Shutdown::{
-    EWX_REBOOT, ExitWindowsEx, SHTDN_REASON_FLAG_PLANNED, SHTDN_REASON_MAJOR_OTHER,
+    EWX_REBOOT, ExitWindowsEx, LockWorkStation, SHTDN_REASON_FLAG_PLANNED, SHTDN_REASON_MAJOR_OTHER,
 };
 use windows::Win32::System::Threading::{GetCurrentProcess, OpenProcessToken};
+use windows::core::PWSTR;
 
 use crate::errors::failed;
+use crate::input::on_a_secure_desktop;
 
 /// Sleep returns once the PC is awake again. A restart asks each program to
 /// close, and one with unsaved work holds it up on the screen.
@@ -35,6 +44,57 @@ pub fn power(act: PowerAct) -> Result<()> {
             unsafe { ExitWindowsEx(EWX_REBOOT, reason) }
                 .map_err(|e| failed("that PC didn't restart", &e))
         }
+    }
+}
+
+/// How long the lock screen may take to come up.
+const COMES_UP: Duration = Duration::from_secs(3);
+
+/// Locks this PC, and returns once its lock screen is up or doesn't come.
+/// Whether it did.
+pub fn lock() -> bool {
+    // SAFETY: takes nothing. An error, as where a rule forbids it, leaves the
+    // PC as it is, which is looked at below.
+    let asked = unsafe { LockWorkStation() }.is_ok();
+    let end = Instant::now() + COMES_UP;
+    // An administrator's question has a desktop that nobody gets at either.
+    let is_up = || on_a_secure_desktop() && is_locked() != Some(false);
+    while asked && !is_up() && Instant::now() < end {
+        sleep(Duration::from_millis(20));
+    }
+    is_up()
+}
+
+/// `None` where Windows doesn't say.
+fn is_locked() -> Option<bool> {
+    let mut about = PWSTR::null();
+    let mut bytes = 0;
+    // SAFETY: the pointers are to live places, which the call fills.
+    let asked = unsafe {
+        WTSQuerySessionInformationW(
+            None,
+            WTS_CURRENT_SESSION,
+            WTSSessionInfoEx,
+            &raw mut about,
+            &raw mut bytes,
+        )
+    };
+    asked.ok()?;
+    let whole = usize::try_from(bytes).is_ok_and(|bytes| bytes >= size_of::<WTSINFOEXW>());
+    let flags = whole.then(|| {
+        // SAFETY: the memory is that long, and the first level is the only
+        // one there is.
+        unsafe {
+            let about = about.0.cast::<WTSINFOEXW>().read_unaligned();
+            about.Data.WTSInfoExLevel1.SessionFlags
+        }
+    });
+    // SAFETY: the call above gave it, and nobody uses it any more.
+    unsafe { WTSFreeMemory(about.0.cast()) };
+    match u32::try_from(flags?) {
+        Ok(WTS_SESSIONSTATE_LOCK) => Some(true),
+        Ok(WTS_SESSIONSTATE_UNLOCK) => Some(false),
+        _ => None,
     }
 }
 

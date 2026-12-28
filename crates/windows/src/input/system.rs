@@ -85,13 +85,5 @@ fn media(code: u16, scan: u16) -> Vec<INPUT> {
 
 /// Whether this is Windows 11.
 fn has_a_panel_for_notifications() -> bool {
-    use windows::Wdk::System::SystemServices::RtlGetVersion;
-    use windows::Win32::System::SystemInformation::OSVERSIONINFOW;
-    let mut version = OSVERSIONINFOW {
-        dwOSVersionInfoSize: size_of::<OSVERSIONINFOW>() as u32,
-        ..OSVERSIONINFOW::default()
-    };
-    // SAFETY: the pointer is to a live record that says its size.
-    let read = unsafe { RtlGetVersion(&raw mut version) };
-    read.is_ok() && version.dwBuildNumber >= 22_000
+    crate::build::number() >= 22_000
 }
