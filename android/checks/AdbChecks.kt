@@ -209,6 +209,20 @@ private fun encrypted() {
         }
         refuses<IOException> { AdbLine.open(ServerSocket(0, 1, here).use { it.localPort }, ours) }
     }
+    check("one that talks without end is left") {
+        Phone { end ->
+            end.letIn()
+            val asked = end.receive().first
+            while (true) {
+                end.send(OKAY, 7, asked)
+                Thread.sleep(50)
+            }
+        }.use { phone ->
+            val begun = System.nanoTime()
+            AdbLine.open(phone.port, ours, 1_000).use { line -> refuses<IOException> { line.run("true") } }
+            check(System.nanoTime() - begun < 3_000_000_000) { "it went on for too long" }
+        }
+    }
     check("a line that breaks during a command is an error") {
         Phone { end ->
             end.letIn()

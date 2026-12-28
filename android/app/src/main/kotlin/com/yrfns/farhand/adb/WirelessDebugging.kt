@@ -33,8 +33,9 @@ internal class WirelessDebugging(context: Context) {
      * Turns wireless debugging on, tries [work] with each port where it may
      * listen until one goes well, and turns it off again if it was off.
      *
-     * In a Wi-Fi that isn't allowed yet Android asks the owner. With a
-     * [patience] in milliseconds this waits for the answer, else it gives up.
+     * In a Wi-Fi that isn't allowed yet Android asks the owner. For the
+     * [patience] in milliseconds this waits for the answer. A yes that comes
+     * after it leaves wireless debugging on, which Android does itself.
      */
     fun <T> during(patience: Long, work: (Int) -> T): T {
         val before = on
@@ -82,14 +83,14 @@ internal class WirelessDebugging(context: Context) {
                 if (port == null || !on) continue
                 try {
                     return work(port)
-                } catch (e: KeyNotTrusted) {
-                    throw e
                 } catch (e: IOException) {
-                    last = e
+                    // Any app may say that it is the debugging, so one no isn't the phone's yet.
+                    if (last !is KeyNotTrusted) last = e
                 }
             }
         } finally {
-            nsd.stopServiceDiscovery(listener)
+            // It throws where the search never began.
+            runCatching { nsd.stopServiceDiscovery(listener) }
         }
     }
 

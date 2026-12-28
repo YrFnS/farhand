@@ -20,8 +20,20 @@ internal class KeyNotTrusted : IOException("this phone doesn't trust farhand's k
  *
  * Written after `protocol.txt` and the source of Android's own ADB.
  */
-internal class AdbLine private constructor(private var socket: Socket) : Closeable {
+internal class AdbLine private constructor(private val plain: Socket, most: Long) : Closeable {
+    private var socket = plain
     private var input = DataInputStream(socket.getInputStream())
+
+    /** Another app may listen there and talk without end, while debugging is on. */
+    private val limit = Thread({
+        try {
+            Thread.sleep(most)
+            // Below the encryption, which would wait for its turn.
+            plain.close()
+        } catch (_: InterruptedException) {
+            // It is over in time.
+        }
+    }, "farhand-adb-limit").apply { isDaemon = true; start() }
 
     /** Runs one command and gives what it said. It must end by itself. */
     fun run(command: String): String {
@@ -43,7 +55,10 @@ internal class AdbLine private constructor(private var socket: Socket) : Closeab
         }
     }
 
-    override fun close() = socket.close()
+    override fun close() {
+        limit.interrupt()
+        socket.close()
+    }
 
     /** What follows is encrypted, and each side has shown its key. */
     private fun encrypt(key: AdbKey) {
@@ -94,9 +109,10 @@ internal class AdbLine private constructor(private var socket: Socket) : Closeab
 
         /** The helper takes up to ten seconds to start, and a phone that just started is busy. */
         private const val COMMAND_MILLIS = 30_000
+        private const val MOST_MILLIS = 45_000L
 
-        /** Through wireless debugging, which listens on [port]. */
-        fun open(port: Int, key: AdbKey): AdbLine = started(port) { line ->
+        /** Through wireless debugging, which listens on [port]. It breaks after [most] milliseconds. */
+        fun open(port: Int, key: AdbKey, most: Long = MOST_MILLIS): AdbLine = started(port, most) { line ->
             if (line.receive().command != ENCRYPT) throw IOException("that isn't wireless debugging")
             line.encrypt(key)
             // Android looks at the key only after its own side of the handshake
@@ -120,7 +136,7 @@ internal class AdbLine private constructor(private var socket: Socket) : Closeab
          * It never signs anything there: what listens could pass a signature
          * on and get in with it.
          */
-        fun introduce(port: Int, key: AdbKey, patience: Int): Unit = started(port) { line ->
+        fun introduce(port: Int, key: AdbKey, patience: Int): Unit = started(port, patience + MOST_MILLIS) { line ->
             if (line.receive().command != AUTH) throw IOException("the phone's debugging asks for no key")
             line.send(AUTH, PUBLIC_KEY, 0, "${key.line}\u0000".toByteArray())
             line.socket.soTimeout = patience
@@ -133,18 +149,19 @@ internal class AdbLine private constructor(private var socket: Socket) : Closeab
             line.close()
         }
 
-        private fun <T> started(port: Int, talk: (AdbLine) -> T): T {
+        private fun <T> started(port: Int, most: Long, talk: (AdbLine) -> T): T {
             val socket = Socket()
+            var line: AdbLine? = null
             try {
                 val here = InetAddress.getByAddress(byteArrayOf(127, 0, 0, 1))
                 socket.connect(InetSocketAddress(here, port), CONNECT_MILLIS)
                 socket.soTimeout = CONNECT_MILLIS
                 socket.tcpNoDelay = true
-                val line = AdbLine(socket)
+                line = AdbLine(socket, most)
                 line.send(CONNECT, VERSION, MOST_BYTES, "host::\u0000".toByteArray())
                 return talk(line)
             } catch (e: Exception) {
-                socket.close()
+                line?.close() ?: socket.close()
                 throw e
             }
         }

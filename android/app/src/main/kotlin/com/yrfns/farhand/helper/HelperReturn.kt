@@ -37,6 +37,9 @@ internal class HelperReturn private constructor(private val context: Context) {
     private val again = Semaphore(0)
     private var waiting = false
 
+    /** Whether wireless debugging may be on for a reason. */
+    @Volatile private var busy = false
+
     val on: Boolean get() = prefs.getBoolean(ON, false)
 
     /** How the last try went. */
@@ -49,9 +52,22 @@ internal class HelperReturn private constructor(private val context: Context) {
 
     /** The phone or farhand has started. Returns at once. */
     fun phoneIsUp(): Unit = synchronized(this) {
+        tidy()
         if (!on || waiting) return
         waiting = true
         Thread(::stay, "farhand-return").apply { isDaemon = true }.start()
+    }
+
+    /** After a farhand that was stopped in the middle of it. */
+    private fun tidy() {
+        if (busy) return
+        try {
+            wireless.tidy()
+        } catch (_: SecurityException) {
+            // The right was taken back, and with it Android turned nothing on.
+        }
+        // The setup's last step didn't get to its end, so nothing of it stays.
+        if (!on && prefs.getBoolean(KEYS_CHANGED, false)) forget()
     }
 
     private fun stay() {
@@ -60,7 +76,6 @@ internal class HelperReturn private constructor(private val context: Context) {
             override fun onAvailable(network: Network) = again.release()
         }
         try {
-            wireless.tidy()
             // The process may have started anew while the helper went on.
             link.find()
             if (link.alive) return
@@ -72,7 +87,9 @@ internal class HelperReturn private constructor(private val context: Context) {
             var tries = 0
             again.acquire()
             while (on && !link.alive) {
-                outcome = attempt(0)
+                // One that comes while this goes on is worth the next.
+                again.drainPermits()
+                outcome = busily(::attempt)
                 val rest = outcome.restMillis(++tries)
                 if (outcome == Outcome.Started) return
                 // Another Wi-Fi is always worth a new try.
@@ -81,19 +98,31 @@ internal class HelperReturn private constructor(private val context: Context) {
         } catch (_: SecurityException) {
             // The right was taken back, as by the setup's "undo".
             outcome = Outcome.NoRight
+        } catch (_: RuntimeException) {
+            // Android's own parts throw what they like, and it would end the whole app here.
+            outcome = Outcome.Failed
         } finally {
             runCatching { networks.unregisterNetworkCallback(wifi) }
             synchronized(this) { waiting = false }
         }
     }
 
-    /** With a [patience] the owner has that long to allow this Wi-Fi. */
-    private fun attempt(patience: Long): Outcome {
+    private fun <T> busily(work: () -> T): T {
+        busy = true
+        try {
+            return work()
+        } finally {
+            busy = false
+        }
+    }
+
+    /** The owner has a while to allow this Wi-Fi. */
+    private fun attempt(): Outcome {
         val key = vault.read() ?: return Outcome.KeyRefused
         // Without it the helper would end with wireless debugging, and it is the owner's to turn on.
         if (Settings.Global.getInt(context.contentResolver, Settings.Global.ADB_ENABLED, 0) == 0) return Outcome.DebuggingOff
         val said = try {
-            wireless.during(patience) { port -> AdbLine.open(port, key).use { it.run(START) } }
+            wireless.during(ASK_MILLIS.toLong()) { port -> AdbLine.open(port, key).use { it.run(START) } }
         } catch (_: KeyNotTrusted) {
             return Outcome.KeyRefused
         } catch (_: WifiNotAllowed) {
@@ -122,23 +151,22 @@ internal class HelperReturn private constructor(private val context: Context) {
     }
 
     /** From a computer: goes the whole way once, and from then on at each start. */
-    fun rehearse(): Outcome {
+    fun rehearse(): Outcome = busily {
         val before = Settings.Global.getString(context.contentResolver, KEYS_LAST)
         // Android forgets a key that came in over wireless debugging alone after a week.
         if (before != FOR_GOOD) {
             prefs.edit().putString(KEYS_LASTED, before).putBoolean(KEYS_CHANGED, true).apply()
             Settings.Global.putString(context.contentResolver, KEYS_LAST, FOR_GOOD)
         }
-        val result = attempt(ASK_MILLIS.toLong())
+        val result = attempt()
         if (result == Outcome.Started) prefs.edit().putBoolean(ON, true).apply() else forget()
         outcome = result
-        return result
+        result
     }
 
     /** Turns it off, and throws the key away: to turn it on again takes the computer. */
     fun forget() {
         prefs.edit().remove(ON).remove(OUTCOME).apply()
-        vault.forget()
         again.release()
         if (prefs.getBoolean(KEYS_CHANGED, false)) {
             try {
@@ -148,6 +176,9 @@ internal class HelperReturn private constructor(private val context: Context) {
             }
             prefs.edit().remove(KEYS_CHANGED).remove(KEYS_LASTED).apply()
         }
+        if (!busy) runCatching { wireless.tidy() }
+        // Last, as a broken key store throws.
+        runCatching { vault.forget() }
         HostChanges.tell()
     }
 
