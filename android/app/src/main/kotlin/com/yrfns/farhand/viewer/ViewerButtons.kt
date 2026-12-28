@@ -17,6 +17,7 @@ class ViewerButtons(toolbar: Toolbar, private val actions: Actions) {
         fun clipboard()
         fun files()
         fun getFiles()
+        fun dark()
         fun power()
         fun stats()
         fun disconnect()
@@ -37,11 +38,13 @@ class ViewerButtons(toolbar: Toolbar, private val actions: Actions) {
         toolbar.add(R.drawable.ic_stats, R.string.stats, actions::stats)
     }
 
+    private val dark = toolbar.add(R.drawable.ic_dark, R.string.dark_screen, actions::dark)
     private val power = toolbar.add(R.drawable.ic_power, R.string.power, actions::power)
 
     init {
         toolbar.add(R.drawable.ic_close, R.string.disconnect, actions::disconnect)
         screens(false)
+        dark(null)
     }
 
     /** Only a PC can be put to sleep or started again from here. */
@@ -65,6 +68,14 @@ class ViewerButtons(toolbar: Toolbar, private val actions: Actions) {
     fun sound(on: Boolean) {
         sound.icon.setImageResource(if (on) R.drawable.ic_sound else R.drawable.ic_sound_off)
         sound.view.stateDescription = sound.view.context.getString(if (on) R.string.on else R.string.off)
+    }
+
+    /** Null for a device that has no way to it, or doesn't let this phone control it. */
+    fun dark(on: Boolean?) {
+        dark.view.show(on != null)
+        val context = dark.view.context
+        dark.name.text = context.getString(if (on == true) R.string.dark_is_on else R.string.dark_screen)
+        dark.view.stateDescription = context.getString(if (on == true) R.string.on else R.string.off)
     }
 
     private fun View.show(show: Boolean) {

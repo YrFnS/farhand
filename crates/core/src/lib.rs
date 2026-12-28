@@ -15,6 +15,7 @@ mod clipboard;
 mod clock;
 mod congestion;
 mod copy;
+mod dark_screen;
 mod disk;
 mod endpoint;
 mod error;

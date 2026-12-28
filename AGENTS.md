@@ -28,7 +28,11 @@ Whoever gets in owns the device, so none of this is a setting.
 - A received file never lands outside the download folder and never replaces
   a file that was there.
 - The controlled device always shows that it is controlled, and has a way to
-  stop it that the viewer can't reach.
+  stop it that the viewer can't reach. The one exception is the dark screen,
+  which hides that sign with everything else. A viewer that may control the
+  device switches it on, and it is off at the start of each session. The way to
+  stop goes on working. However the session ends, the device is locked and its
+  screens light up, and no crash may leave them dark.
 - Held keys, buttons and fingers are let go of when a session ends, however it
   ends.
 - Keys, codes, clipboard text, file contents and typed text are never logged.

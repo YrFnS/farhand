@@ -169,6 +169,7 @@ pub(super) enum Seen {
     Pointer(PointerLook),
     PointerPicture(PointerPicture),
     OwnScreen(Option<ScreenId>),
+    DarkScreen(bool),
     Refused(String),
     Ended(EndReason),
 }
@@ -273,6 +274,10 @@ impl ViewerEvents for View {
 
     fn own_screen(&self, screen: Option<ScreenId>) {
         self.log.push(Seen::OwnScreen(screen));
+    }
+
+    fn dark_screen(&self, on: bool) {
+        self.log.push(Seen::DarkScreen(on));
     }
 
     fn refused(&self, reason: &str) {

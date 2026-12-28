@@ -10,6 +10,7 @@ use tokio_util::sync::CancellationToken;
 use tokio_util::task::TaskTracker;
 
 use crate::clock::Clock;
+use crate::dark_screen::DarkScreens;
 use crate::events::EventThread;
 use crate::guard::Guard;
 use crate::knock::Knocks;
@@ -83,6 +84,7 @@ impl Running {
             sessions: Sessions::default(),
             guard: Guard::default(),
             own_screens: OwnScreens::default(),
+            dark_screens: DarkScreens::default(),
             looks: Arc::default(),
             transfers: Arc::new(Transfers::default()),
             clipboards: Clipboards::new(),

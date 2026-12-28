@@ -32,3 +32,8 @@ internal fun FarhandActivity.choosePower(link: ViewerLink, name: String) {
         askYes(getString(R.string.power_sure, what, name), getString(why), what) { link.power(act) }
     }
 }
+
+/** It is tried again and again meanwhile, so it shows as soon as it is awake. */
+internal fun FarhandActivity.wake(device: String, name: String) {
+    if (holder.ask { it.wake(device) } != null) notice(getString(R.string.waking, name))
+}

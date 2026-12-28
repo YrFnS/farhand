@@ -31,6 +31,7 @@ is listed in
 | Files | runs | runs | runs. Picking a folder compiles |
 | Looking through another device's files | stand-in (tests, made-up devices in the window) | compiles | stand-in (emulator), both ways |
 | A screen in the viewer's shape | stand-in (played Hyprland) | none | none |
+| A dark screen while controlled | stand-in (a played Hyprland and a played desktop) | none | none |
 | Sound | runs | capture runs, playing compiles | stand-in (emulator), never listened to |
 | App windows, viewer | runs (Hyprland) | runs | runs |
 | Arabic, from right to left | stand-in (Sway) | compiles | stand-in (emulator) |
@@ -97,6 +98,13 @@ without a graphics card.
   went through, and the cause is not known. The check now has each step on the
   disk before it takes it, and `--check-locked` repeats the first run's way.
 - After a restart a PC can be reached once someone has signed in.
+- A dark screen on Linux shows black, but the light behind it stays on. No real
+  monitor has shown it yet: whether an NVIDIA card gives it black is open.
+  Hyprland doesn't say when a card refuses, so look once before you trust it.
+  It can't start while a night light such as wlsunset or gammastep runs;
+  hyprsunset is in nobody's way. If farhand and the program that keeps the
+  screens dark are both ended by force, they light up and nothing locks the PC.
+  The same goes for a lock screen that doesn't come up within seven seconds.
 - Some tests of `core` failed now and then on one PC. Each cause that was found
   is fixed, and 23 runs in a row went through elsewhere, 8 of them on a busy
   PC.

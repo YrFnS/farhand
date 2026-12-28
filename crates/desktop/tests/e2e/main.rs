@@ -7,6 +7,7 @@
 #![allow(clippy::unwrap_used, reason = "tests")]
 
 mod buttons;
+mod dark;
 mod endings;
 mod eyes;
 mod input;

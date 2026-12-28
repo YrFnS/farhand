@@ -31,7 +31,7 @@ pub use pointer::{PointerLook, PointerPicture};
 pub use reach::{MacAddress, Reach, WakeTarget};
 
 /// Raised with every change to a message.
-pub const PROTOCOL: u16 = 8;
+pub const PROTOCOL: u16 = 9;
 
 /// The name a control session is asked for by. A device answers it only to a
 /// key it is paired with.

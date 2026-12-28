@@ -346,6 +346,13 @@
     <string name="get_files_not_allowed">اسمح أولًا لـ %1$s بإرسال ملفات إلى هنا، ضمن ما يُسمح له بفعله على هذا الهاتف.</string>
     <string name="files_wanted">%1$s يطلب ملفات</string>
     <string name="files_wanted_text">اضغط لاختيارها.</string>
+    <string name="dark_screen">شاشة معتمة</string>
+    <string name="dark_is_on">الشاشة معتمة</string>
+    <string name="dark_do">تعتيمها</string>
+    <string name="dark_sure">هل تريد تعتيم شاشة %1$s؟</string>
+    <string name="dark_why">لا يرى من بجانبه شيئًا، وترى أنت كل شيء كما كان. وعندما تقطع الاتصال يُقفل وتعمل شاشته كما كانت.</string>
+    <string name="dark_now">الشاشة هناك معتمة الآن.</string>
+    <string name="dark_over">أضاءت الشاشة هناك من جديد.</string>
     <string name="power">القفل والسكون</string>
     <string name="power_sleep">سكون</string>
     <string name="power_sleep_why">لا يستطيع farhand الوصول إليه حتى يستيقظ من جديد.</string>

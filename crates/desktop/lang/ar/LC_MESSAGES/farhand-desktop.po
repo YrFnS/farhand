@@ -1250,6 +1250,22 @@ msgid "Send Ctrl+Alt+Del"
 msgstr "إرسال Ctrl+Alt+Del"
 
 #: ui/viewer.slint
+msgid "Dark screen there"
+msgstr "تعتيم الشاشة هناك"
+
+#: ui/viewer.slint
+msgid "The screen there is dark"
+msgstr "الشاشة هناك معتمة"
+
+#: ui/viewer.slint
+msgid "On"
+msgstr "يعمل"
+
+#: ui/viewer.slint
+msgid "Whoever is near it sees nothing, and you see everything as before. When you disconnect, it is locked and its screen works as before."
+msgstr "لا يرى من بجانبه شيئًا، وترى أنت كل شيء كما كان. وعندما تقطع الاتصال يُقفل وتعمل شاشته كما كانت."
+
+#: ui/viewer.slint
 msgid "Lock, sleep or restart"
 msgstr "القفل والسكون وإعادة التشغيل"
 
@@ -1304,3 +1320,11 @@ msgstr "إعادة تشغيل"
 #: ui/viewer.slint
 msgid "After a restart it can be reached once someone has signed in there."
 msgstr "بعد إعادة التشغيل يمكن الوصول إليه متى سجّل أحد الدخول هناك."
+
+#: src/viewer/session.rs
+msgid "The screen there is dark now."
+msgstr "الشاشة هناك معتمة الآن."
+
+#: src/viewer/session.rs
+msgid "The screen there is lit again."
+msgstr "أضاءت الشاشة هناك من جديد."

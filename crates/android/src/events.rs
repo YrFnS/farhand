@@ -184,6 +184,10 @@ impl ViewerEvents for Watcher {
         self.tell(|env, java| Ok(java.own_screen(env, screen)?));
     }
 
+    fn dark_screen(&self, on: bool) {
+        self.tell(|env, java| Ok(java.dark_screen(env, on)?));
+    }
+
     fn refused(&self, reason: &str) {
         self.tell(|env, java| {
             let reason = string(env, reason)?;

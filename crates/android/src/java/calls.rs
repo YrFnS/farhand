@@ -134,6 +134,7 @@ bind_java_type! {
             data: JByteBuffer,
         ),
         fn own_screen(screen: jint),
+        fn dark_screen(on: jboolean),
         fn refused(reason: JString),
         fn ended(reason: com.yrfns.farhand.core.EndReason),
     },

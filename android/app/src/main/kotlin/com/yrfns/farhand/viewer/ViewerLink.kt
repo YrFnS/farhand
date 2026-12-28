@@ -66,6 +66,8 @@ class ViewerLink(
         fun pointerLooks(look: PointerLook, picture: PointerPicture?)
         /** Which screen is this phone's own, or null for none. The first says that it could be. */
         fun ownScreen(screen: Int?)
+        /** Whether the screen there is dark. The first says that it could be. */
+        fun darkScreen(on: Boolean)
         fun say(text: String)
         /** What to ask for, without the codecs that failed here. Null until screens are known. */
         fun request(failed: Set<Codec>): VideoRequest?
@@ -190,6 +192,7 @@ class ViewerLink(
     fun pointerApart(apart: Boolean) = call { it.setPointerApart(apart) }
 
     fun ownScreen(shape: ScreenShape?) = call { it.setOwnScreen(shape) }
+    fun darkScreen(on: Boolean) = call { it.setDarkScreen(on) }
     fun pickFiles() = call { it.pickFiles() }
     fun power(act: PowerAct) = call { it.power(act) }
 
@@ -324,6 +327,7 @@ class ViewerLink(
         }
 
         override fun ownScreen(screen: Int) = onMain { this@ViewerLink.screen.ownScreen(screen.takeIf { it != NO_SCREEN }) }
+        override fun darkScreen(on: Boolean) = onMain { screen.darkScreen(on) }
         override fun refused(reason: String) = onMain { screen.say(reason) }
         override fun ended(reason: EndReason) = onMain { this@ViewerLink.ended(reason) }
     }

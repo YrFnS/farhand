@@ -80,6 +80,12 @@ fn run(command: Command) -> Result<String, String> {
             farhand_linux::mind_screen(std::io::stdin().lock());
             Ok(String::new())
         }
+        #[cfg(target_os = "linux")]
+        Command::HoldDark => {
+            sys::signals::ignore();
+            sys::dark::hold(std::io::stdin(), std::io::stdout());
+            Ok(String::new())
+        }
         Command::Version => Ok(format!("farhand {}", env!("CARGO_PKG_VERSION"))),
         Command::Ask(request) => match control::ask(&request)? {
             Some(answer) => told(answer),

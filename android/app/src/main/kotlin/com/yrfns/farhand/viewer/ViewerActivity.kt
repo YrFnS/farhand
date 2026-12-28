@@ -57,6 +57,7 @@ class ViewerActivity : FarhandActivity(), ViewerLink.Listener {
     private lateinit var statsView: TextView
     private var quality: Quality? = null
     private lateinit var remote: RemoteScreens
+    private lateinit var dark: DarkSwitch
     private var params: VideoParams? = null
     private var platform: Platform? = null
     /** Chosen by hand for this device, or null for what suits it. */
@@ -94,6 +95,7 @@ class ViewerActivity : FarhandActivity(), ViewerLink.Listener {
         keyboard.setOnCapturedPointerListener { _, event -> pointer.captured(event) }
         toolbar = Toolbar(this) { keyboard.releasePointerCapture() }
         buttons = ViewerButtons(toolbar, Actions())
+        dark = DarkSwitch(this, link, buttons)
         veil = Veil(this)
         statsView = label("", 12f, R.color.viewer_text).apply {
             setBackgroundColor(getColor(R.color.viewer_panel))
@@ -213,11 +215,6 @@ class ViewerActivity : FarhandActivity(), ViewerLink.Listener {
         if (lit) window.addFlags(flag) else window.clearFlags(flag)
     }
 
-    /** It is tried again and again meanwhile, so it shows as soon as it is awake. */
-    private fun wake() {
-        if (holder.ask { it.wake(device) } != null) notice(getString(R.string.waking, name))
-    }
-
     // What the link says.
 
     override fun state(state: ViewerLink.State) {
@@ -230,7 +227,7 @@ class ViewerActivity : FarhandActivity(), ViewerLink.Listener {
             is ViewerLink.State.Waiting -> {
                 val what = if (state.lost) R.string.connection_lost else R.string.no_answer
                 val why = if (LocalNetwork.missing(this)) R.string.network_needed else R.string.trying_again
-                val wake = Veil.Choice(R.string.wake, ::wake).takeIf { holder.device(device)?.canWake == true }
+                val wake = Veil.Choice(R.string.wake) { wake(device, name) }.takeIf { holder.device(device)?.canWake == true }
                 veil.show(getString(what, name), getString(why), *listOfNotNull(wake, close).toTypedArray())
             }
             is ViewerLink.State.Ended ->
@@ -250,6 +247,7 @@ class ViewerActivity : FarhandActivity(), ViewerLink.Listener {
 
     override fun welcome(info: DeviceInfo) {
         remote.own.newSession()
+        dark.newSession()
         keyRow.host(info.platform)
         platform = info.platform
         // A phone or tablet is made for fingers. On a PC they have to stand in for a mouse.
@@ -260,6 +258,7 @@ class ViewerActivity : FarhandActivity(), ViewerLink.Listener {
 
     override fun rights(rights: Rights) {
         buttons.rights(rights, isPc = platform != Platform.Android)
+        dark.allowed = rights.control
         remote.own.allowed = rights.control
         buttons.screens(remote.several)
         hands.drawPointer(rights.control && platform != Platform.Android && app.prefs.drawPointer)
@@ -280,6 +279,8 @@ class ViewerActivity : FarhandActivity(), ViewerLink.Listener {
         remote.own(screen, hands.screen)
         buttons.screens(remote.several)
     }
+
+    override fun darkScreen(on: Boolean) = dark.told(on)
 
     private fun look(screen: Screen, again: Boolean) {
         hands.screen = screen
@@ -362,6 +363,7 @@ class ViewerActivity : FarhandActivity(), ViewerLink.Listener {
 
         override fun files() = startActivity(SendActivity.intent(this@ViewerActivity, device))
         override fun getFiles() = getFiles(link, device)
+        override fun dark() = dark.press(name)
         override fun power() = choosePower(link, name)
 
         override fun stats() {

@@ -70,6 +70,11 @@ fn text(value: &Value, name: &str) -> String {
     value[name].as_str().unwrap_or_default().to_owned()
 }
 
+/// Whether the lock screen is up. Older ones don't say.
+pub fn is_locked(socket: &Path) -> Option<bool> {
+    ask(socket, "j/locked")?["locked"].as_bool()
+}
+
 /// The name of the screen the person is working on.
 pub fn focused_screen(socket: &Path) -> Option<String> {
     ask(socket, "j/monitors")?

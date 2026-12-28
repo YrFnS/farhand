@@ -49,13 +49,16 @@ Not all of this has run on real devices yet: see [how far it is](#how-far-it-is)
 **Reach**
 
 - Wake a PC that sleeps, and lock it, put it to sleep or restart it from afar.
+- Make a Linux PC's screens dark while you control it, so that nobody near it
+  sees what you do. It is locked when you disconnect.
 - Away from home through [a relay of your own](docs/relay.md).
 
 **Stay in charge**
 
 - Each device has its own rights: see, control, clipboard, files, looking
   through all files, and whether it may connect without asking.
-- The controlled device always shows it. A stop key ends every session on a PC.
+- The controlled device always shows it, unless the one who controls it has made
+  its screen dark. A stop key ends every session on a PC.
 
 | What a device may do | Files on their way |
 | --- | --- |

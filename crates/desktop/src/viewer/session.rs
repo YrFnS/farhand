@@ -72,6 +72,8 @@ impl Screen {
         }
         self.video = None;
         self.host = None;
+        self.overlay.ui.set_can_darken(false);
+        self.overlay.ui.set_dark(false);
         self.apply_grab();
         self.forget_pointer();
         self.painter.canvas.blank();
@@ -106,6 +108,7 @@ impl Screen {
             }
             News::Pointer(shape) => self.pointer_looks(shape),
             News::Stats(stats) => self.show_stats(&stats),
+            News::Dark(on) => self.dark(on),
             News::Say(text) => self.toast(&words::sentence(&text)),
             News::Ended(reason) => self.ended(reason),
         }
@@ -179,6 +182,26 @@ impl Screen {
         };
         self.start_video();
         self.remember();
+    }
+
+    fn dark(&mut self, on: bool) {
+        let ui = &self.overlay.ui;
+        let changed = ui.get_can_darken() && ui.get_dark() != on;
+        ui.set_can_darken(true);
+        ui.set_dark(on);
+        if changed {
+            self.toast(&if on {
+                tr!("The screen there is dark now.")
+            } else {
+                tr!("The screen there is lit again.")
+            });
+        }
+    }
+
+    /// The switch turns once the other side says that it did.
+    pub fn set_dark(&mut self) {
+        let on = !self.overlay.ui.get_dark();
+        self.with_peer(|peer| peer.set_dark_screen(on));
     }
 
     pub fn get_files(&mut self) {

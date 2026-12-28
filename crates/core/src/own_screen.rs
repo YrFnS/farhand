@@ -8,6 +8,7 @@ use tokio::sync::mpsc;
 
 use crate::SessionId;
 use crate::session::Session;
+use crate::session::worker::Worker;
 use crate::shared::Shared;
 use crate::util::lock;
 use crate::wanted::Wanted;
@@ -30,17 +31,64 @@ struct Held {
     device: DeviceId,
 }
 
-/// Adds the screen, and takes it away when the session is over. A desktop
-/// takes a moment for either.
-pub(crate) struct ScreenThread {
-    pub desk: Arc<Wanted<Option<ScreenShape>>>,
-    pub shared: Arc<Shared>,
-    pub session: Arc<Session>,
-    pub control: mpsc::Sender<HostMessage>,
+/// One session's way to it. A desktop takes a moment for each wish.
+pub(crate) struct OwnScreen {
+    desk: Arc<Wanted<Option<ScreenShape>>>,
+    thread: Worker,
+}
+
+impl OwnScreen {
+    pub(crate) fn new(
+        shared: &Arc<Shared>,
+        session: &Arc<Session>,
+        control: &mpsc::Sender<HostMessage>,
+    ) -> Self {
+        let desk = Arc::new(Wanted::new());
+        let thread = ScreenThread {
+            desk: Arc::clone(&desk),
+            shared: Arc::clone(shared),
+            session: Arc::clone(session),
+            control: control.clone(),
+        };
+        Self {
+            desk,
+            thread: Worker::new("farhand-screen", move || thread.run()),
+        }
+    }
+
+    pub(crate) fn ask(&self, shape: Option<ScreenShape>) {
+        self.desk.set(Some(shape));
+        self.thread.start();
+    }
+
+    /// The device may not have one any more.
+    pub(crate) fn taken(&self) {
+        self.desk.set(Some(None));
+    }
+
+    pub(crate) async fn close(&self) {
+        self.desk.close();
+        self.thread.ended().await;
+    }
+}
+
+/// Nobody closes it where the session's own task has crashed.
+impl Drop for OwnScreen {
+    fn drop(&mut self) {
+        self.desk.close();
+    }
+}
+
+/// Adds the screen, and takes it away when the session is over.
+struct ScreenThread {
+    desk: Arc<Wanted<Option<ScreenShape>>>,
+    shared: Arc<Shared>,
+    session: Arc<Session>,
+    control: mpsc::Sender<HostMessage>,
 }
 
 impl ScreenThread {
-    pub(crate) fn run(self) {
+    fn run(self) {
         // Its drop takes the screen away, also when this panics.
         let holder = Holder(&self);
         while let Some((shape, version)) = self.desk.next() {

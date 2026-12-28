@@ -201,6 +201,10 @@ impl Peer {
         pass!(self, Viewer, power(act));
     }
 
+    pub fn set_dark_screen(&self, on: bool) {
+        pass!(self, Viewer, set_dark_screen(on));
+    }
+
     pub fn input(&self, event: InputEvent) {
         pass!(self, Viewer, input(event));
     }

@@ -38,6 +38,8 @@ pub const INSTEAD: &str = "--instead";
 /// Not for people either.
 #[cfg(target_os = "linux")]
 pub const MIND_SCREEN: &str = "mind-screen";
+#[cfg(target_os = "linux")]
+pub const HOLD_DARK: &str = "hold-dark";
 
 #[derive(Debug, PartialEq, Eq)]
 pub enum Command {
@@ -56,6 +58,9 @@ pub enum Command {
     /// Farhand's own, beside a farhand that has added a screen.
     #[cfg(target_os = "linux")]
     MindScreen,
+    /// The same, beside one that keeps the screens dark.
+    #[cfg(target_os = "linux")]
+    HoldDark,
 }
 
 /// `folder` is where relative file names start.
@@ -72,6 +77,8 @@ pub fn parse(args: &[OsString], folder: &Path) -> Result<Command, String> {
         [Some("--version" | "-V")] => Ok(Command::Version),
         #[cfg(target_os = "linux")]
         [Some(MIND_SCREEN)] => Ok(Command::MindScreen),
+        #[cfg(target_os = "linux")]
+        [Some(HOLD_DARK)] => Ok(Command::HoldDark),
         [Some("stop")] => Ok(Command::Ask(Request::Stop)),
         [Some("quit")] => Ok(Command::Ask(Request::Quit)),
         [Some("status")] => Ok(Command::Ask(Request::Status)),

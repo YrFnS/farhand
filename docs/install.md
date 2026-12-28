@@ -103,6 +103,9 @@ scripts/linux.sh --check
   `target/farhand-check-linux.txt`.
 - It ends with the lines for Hyprland's settings, and with one for the firewall
   if there is one.
+- To lock it from afar it needs `hypridle` with a lock screen, such as
+  `hyprlock`, as its `lock_cmd`. A dark screen can't start without `hyprlock` or
+  `swaylock`: farhand starts it at the end if nothing else has locked the PC.
 
 ## A phone
 

@@ -10,6 +10,7 @@ use tokio_util::task::TaskTracker;
 
 use crate::RelayMode;
 use crate::clock::Clock;
+use crate::dark_screen::DarkScreens;
 use crate::events::EventSender;
 use crate::guard::Guard;
 use crate::knock::Knocks;
@@ -44,6 +45,7 @@ pub(crate) struct Shared {
     pub sessions: Sessions,
     pub guard: Guard,
     pub own_screens: OwnScreens,
+    pub dark_screens: DarkScreens,
     pub looks: Arc<Looks>,
     pub transfers: Arc<Transfers>,
     pub clipboards: Clipboards,

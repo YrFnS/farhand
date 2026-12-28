@@ -36,6 +36,8 @@ pub enum News {
     VideoStopped(String),
     Stats(Stats),
     Pointer(Shape),
+    /// Whether the screens there are dark, from a device that has a way.
+    Dark(bool),
     Say(String),
     Ended(EndReason),
 }
@@ -185,6 +187,10 @@ impl ViewerEvents for Link {
 
     /// A PC's window takes any shape, so it doesn't ask for one.
     fn own_screen(&self, _screen: Option<ScreenId>) {}
+
+    fn dark_screen(&self, on: bool) {
+        send(self.id, News::Dark(on));
+    }
 
     fn refused(&self, reason: &str) {
         send(self.id, News::Say(reason.to_owned()));
