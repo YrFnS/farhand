@@ -10,7 +10,9 @@ use windows::Win32::Graphics::Direct3D11::{
     D3D11_MAP_READ, D3D11_MAPPED_SUBRESOURCE, D3D11_TEXTURE2D_DESC, ID3D11RenderTargetView,
     ID3D11ShaderResourceView, ID3D11Texture2D,
 };
-use windows::Win32::Graphics::Dxgi::Common::DXGI_FORMAT_B8G8R8A8_UNORM;
+use windows::Win32::Graphics::Dxgi::Common::{
+    DXGI_FORMAT_B8G8R8A8_UNORM, DXGI_FORMAT_R16G16B16A16_FLOAT,
+};
 use windows::core::{Interface, Result};
 
 use super::gpu::{Area, Drawing, Gpu};
@@ -62,8 +64,9 @@ impl Canvas {
     }
 
     /// Copies the screen as Windows hands it out, which it does only for a
-    /// moment.
-    pub fn take(&mut self, screen: &ID3D11Texture2D, turn: Turn) -> Result<()> {
+    /// moment. `white` is the light of plain white on an HDR screen, and
+    /// means nothing on another one.
+    pub fn take(&mut self, screen: &ID3D11Texture2D, turn: Turn, white: f32) -> Result<()> {
         let mut about = D3D11_TEXTURE2D_DESC::default();
         // SAFETY: the pointer is to a live record, which the call fills.
         unsafe { screen.GetDesc(&raw mut about) };
@@ -83,7 +86,11 @@ impl Canvas {
                 width: size.0,
                 height: size.1,
             };
-            let drawing = Drawing::Turned(&view);
+            let drawing = if about.Format == DXGI_FORMAT_R16G16B16A16_FLOAT {
+                Drawing::Dimmed(&view, white)
+            } else {
+                Drawing::Turned(&view)
+            };
             self.gpu
                 .draw(&drawing, turn.rows(size), whole, &picture.target);
         }

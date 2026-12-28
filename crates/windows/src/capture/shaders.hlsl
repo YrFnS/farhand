@@ -7,6 +7,7 @@ Texture2D<float4> flip : register(t2);
 cbuffer Place : register(b0) {
     int4 column;
     int4 row;
+    float4 white;
 };
 
 // One triangle that covers the whole viewport.
@@ -17,10 +18,25 @@ float4 cover(uint corner : SV_VertexID) : SV_Position {
 
 // The picture as people see it. `column` and `row` say which pixel each one
 // comes from: a * x + b * y + c.
-float4 turned(float4 at : SV_Position) : SV_Target {
+float3 seen(float4 at) {
     int3 here = int3(int2(at.xy), 1);
     int2 there = int2(dot(here, column.xyz), dot(here, row.xyz));
-    return float4(picture.Load(int3(there, 0)).rgb, 1);
+    return picture.Load(int3(there, 0)).rgb;
+}
+
+float4 turned(float4 at : SV_Position) : SV_Target {
+    return float4(seen(at), 1);
+}
+
+// The same from an HDR screen, which comes as amounts of light. `white.x` is
+// how much of it plain white has. What is brighter gets as bright as can be
+// without another hue. The last step is sRGB's own curve.
+float4 dimmed(float4 at : SV_Position) : SV_Target {
+    float3 light = max(seen(at) / white.x, 0);
+    light /= max(1, max(light.r, max(light.g, light.b)));
+    float3 dark = light * 12.92;
+    float3 bright = 1.055 * pow(light, 1 / 2.4) - 0.055;
+    return float4(light <= 0.0031308 ? dark : bright, 1);
 }
 
 // The pointer laid over the picture: some colour, and then some bits flipped.

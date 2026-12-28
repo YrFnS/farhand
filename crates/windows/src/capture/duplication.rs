@@ -5,8 +5,8 @@ use std::time::Duration;
 
 use windows::Win32::Graphics::Direct3D11::{ID3D11Device, ID3D11Texture2D};
 use windows::Win32::Graphics::Dxgi::Common::{
-    DXGI_FORMAT_B8G8R8A8_UNORM, DXGI_MODE_ROTATION_ROTATE90, DXGI_MODE_ROTATION_ROTATE180,
-    DXGI_MODE_ROTATION_ROTATE270,
+    DXGI_FORMAT, DXGI_FORMAT_B8G8R8A8_UNORM, DXGI_FORMAT_R16G16B16A16_FLOAT,
+    DXGI_MODE_ROTATION_ROTATE90, DXGI_MODE_ROTATION_ROTATE180, DXGI_MODE_ROTATION_ROTATE270,
 };
 use windows::Win32::Graphics::Dxgi::{
     CreateDXGIFactory1, DXGI_ERROR_NOT_FOUND, DXGI_ERROR_WAIT_TIMEOUT, DXGI_OUTDUPL_FRAME_INFO,
@@ -18,6 +18,7 @@ use windows::Win32::Graphics::Dxgi::{
 use windows::core::{Interface, Result};
 
 use super::gpu::Gpu;
+use super::light::{Light, is_hdr};
 use super::pointer_shape::{Kind, Shape};
 use super::turn::Turn;
 use crate::monitor_names::text;
@@ -59,6 +60,8 @@ fn output(adapter: &IDXGIAdapter, name: &str) -> Result<Option<IDXGIOutput>> {
 pub struct Duplication {
     duplication: IDXGIOutputDuplication,
     pub turn: Turn,
+    /// For a screen that is HDR.
+    light: Option<Light>,
     /// Whether the last picture still has to be given back.
     held: bool,
 }
@@ -72,6 +75,10 @@ pub struct Update {
 impl Duplication {
     /// The screen must hang on the card that `gpu` is.
     pub fn open(gpu: &Gpu, name: &str) -> Result<Self> {
+        let fresh = find(name);
+        let hdr = fresh.as_ref().is_ok_and(|(_, output)| is_hdr(output));
+        let light = hdr.then(|| Light::of(name));
+        let formats = if hdr { HDR } else { PLAIN };
         // The way from the device itself always leads to the same card. If
         // its list is too old to have the screen, a new one may.
         let known = || -> Result<Option<IDXGIOutput>> {
@@ -82,15 +89,16 @@ impl Duplication {
             )
         };
         if let Ok(Some(output)) = known()
-            && let Ok(duplication) = duplicate(&output, &gpu.device)
+            && let Ok(duplication) = duplicate(&output, &gpu.device, formats)
         {
-            return Ok(Self::new(duplication));
+            return Ok(Self::new(duplication, light));
         }
-        let (_, output) = find(name)?;
-        Ok(Self::new(duplicate(&output, &gpu.device)?))
+        let (_, output) = fresh?;
+        let duplication = duplicate(&output, &gpu.device, formats)?;
+        Ok(Self::new(duplication, light))
     }
 
-    pub fn new(duplication: IDXGIOutputDuplication) -> Self {
+    pub fn new(duplication: IDXGIOutputDuplication, light: Option<Light>) -> Self {
         // SAFETY: takes nothing and gives a record by value.
         let rotation = unsafe { duplication.GetDesc() }.Rotation;
         Self {
@@ -102,8 +110,14 @@ impl Duplication {
                 // Not turned, or not said.
                 _ => Turn::None,
             },
+            light,
             held: false,
         }
+    }
+
+    /// The light of plain white on this screen, if it is an HDR one.
+    pub fn white(&mut self) -> f32 {
+        self.light.as_mut().map_or(1.0, Light::white)
     }
 
     /// Everything that changed since the last one, in one picture, or `None`
@@ -167,12 +181,21 @@ impl Duplication {
     }
 }
 
-/// Asks for eight bits a colour, whatever the screen runs at: on an HDR
-/// screen Windows then converts, cutting off what is brighter than white.
-fn duplicate(output: &IDXGIOutput, device: &ID3D11Device) -> Result<IDXGIOutputDuplication> {
+/// Eight bits a colour, whatever the screen runs at.
+const PLAIN: &[DXGI_FORMAT] = &[DXGI_FORMAT_B8G8R8A8_UNORM];
+/// From an HDR screen the light itself. Windows' own way to eight bits takes
+/// 80 candela for white and cuts off what is brighter, which on such a screen
+/// is most of what there is. A game that fills it may still have eight bits.
+const HDR: &[DXGI_FORMAT] = &[DXGI_FORMAT_R16G16B16A16_FLOAT, DXGI_FORMAT_B8G8R8A8_UNORM];
+
+fn duplicate(
+    output: &IDXGIOutput,
+    device: &ID3D11Device,
+    formats: &[DXGI_FORMAT],
+) -> Result<IDXGIOutputDuplication> {
     if let Ok(output) = output.cast::<IDXGIOutput5>() {
         // SAFETY: the device is alive, and the flags must be 0.
-        let new = unsafe { output.DuplicateOutput1(device, 0, &[DXGI_FORMAT_B8G8R8A8_UNORM]) };
+        let new = unsafe { output.DuplicateOutput1(device, 0, formats) };
         if new.is_ok() {
             return new;
         }

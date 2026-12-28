@@ -100,7 +100,8 @@ without a graphics card.
 - Some tests of `core` failed now and then on one PC. Each cause that was found
   is fixed, and 23 runs in a row went through elsewhere, 8 of them on a busy
   PC.
-- HDR screens on Windows are shown with ordinary brightness.
+- What an HDR screen on Windows shows brighter than plain white, as in films,
+  arrives as bright as white. No real HDR screen was tried yet.
 - `spake2`, which pairing uses, has had no public audit, and no other library
   for it in Rust was found that has. What limits the harm: a code works once,
   for two minutes unless the settings say more and for three tries, and only while someone has it open.

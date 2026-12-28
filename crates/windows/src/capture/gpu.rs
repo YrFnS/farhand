@@ -33,6 +33,7 @@ pub struct Gpu {
     lock: ID3D11Multithread,
     cover: ID3D11VertexShader,
     turned: ID3D11PixelShader,
+    dimmed: ID3D11PixelShader,
     pointed: ID3D11PixelShader,
     place: ID3D11Buffer,
 }
@@ -47,9 +48,18 @@ pub struct Area {
     pub height: u32,
 }
 
+/// What the shaders read, as `Place` in their text says it.
+#[repr(C)]
+struct Place {
+    rows: [Row; 2],
+    white: [f32; 4],
+}
+
 pub enum Drawing<'a> {
     /// The first texture, turned.
     Turned(&'a ID3D11ShaderResourceView),
+    /// An HDR screen's light, turned, with the light that plain white has.
+    Dimmed(&'a ID3D11ShaderResourceView, f32),
     /// The first texture under the pointer in the other two.
     Pointed(&'a [ID3D11ShaderResourceView; 3]),
 }
@@ -69,12 +79,13 @@ impl Gpu {
             // doesn't matter.
             _ = unsafe { dxgi.SetGPUThreadPriority(7) };
         }
-        let (cover, turned, pointed) = (
+        let (cover, turned, dimmed, pointed) = (
             compile(s!("cover"), s!("vs_4_0"))?,
             compile(s!("turned"), s!("ps_4_0"))?,
+            compile(s!("dimmed"), s!("ps_4_0"))?,
             compile(s!("pointed"), s!("ps_4_0"))?,
         );
-        let size = size_of::<[Row; 2]>() as u32;
+        let size = size_of::<Place>() as u32;
         let description = D3D11_BUFFER_DESC {
             ByteWidth: size,
             Usage: D3D11_USAGE_DEFAULT,
@@ -87,6 +98,7 @@ impl Gpu {
             Ok(Self {
                 cover: made(|to| device.CreateVertexShader(bytes(&cover), None, Some(to)))?,
                 turned: made(|to| device.CreatePixelShader(bytes(&turned), None, Some(to)))?,
+                dimmed: made(|to| device.CreatePixelShader(bytes(&dimmed), None, Some(to)))?,
                 pointed: made(|to| device.CreatePixelShader(bytes(&pointed), None, Some(to)))?,
                 place: made(|to| device.CreateBuffer(&raw const description, None, Some(to)))?,
                 device,
@@ -161,17 +173,20 @@ impl Gpu {
         unsafe { self.context.CopyResource(to, from) };
     }
 
-    pub fn draw(
-        &self,
-        drawing: &Drawing,
-        place: [Row; 2],
-        area: Area,
-        to: &ID3D11RenderTargetView,
-    ) {
+    pub fn draw(&self, drawing: &Drawing, rows: [Row; 2], area: Area, to: &ID3D11RenderTargetView) {
         let _turn = self.hold();
         let (shader, sources) = match drawing {
             Drawing::Turned(view) => (&self.turned, vec![Some((*view).clone())]),
+            Drawing::Dimmed(view, _) => (&self.dimmed, vec![Some((*view).clone())]),
             Drawing::Pointed(views) => (&self.pointed, views.iter().cloned().map(Some).collect()),
+        };
+        let white = match drawing {
+            Drawing::Dimmed(_, white) => *white,
+            Drawing::Turned(_) | Drawing::Pointed(_) => 1.0,
+        };
+        let place = Place {
+            rows,
+            white: [white; 4],
         };
         let viewport = D3D11_VIEWPORT {
             TopLeftX: area.x as f32,
@@ -187,7 +202,7 @@ impl Gpu {
         // the encoder uses the same context and leaves its own behind.
         unsafe {
             let context = &self.context;
-            let numbers = place.as_ptr().cast::<c_void>();
+            let numbers = (&raw const place).cast::<c_void>();
             context.UpdateSubresource(&self.place, 0, None, numbers, 0, 0);
             context.IASetInputLayout(None);
             context.IASetPrimitiveTopology(D3D_PRIMITIVE_TOPOLOGY_TRIANGLELIST);
