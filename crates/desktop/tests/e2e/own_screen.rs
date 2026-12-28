@@ -10,8 +10,8 @@ use std::time::{Duration, Instant};
 use farhand_core::{Stats, ViewerEvents};
 use farhand_linux::testing::{Version, eventually};
 use farhand_proto::{
-    AudioParams, DeviceInfo, EndReason, PacketHeader, Platform, PointerLook, Rights, Screen,
-    ScreenId, ScreenShape, VideoParams,
+    AudioParams, DeviceInfo, EndReason, PacketHeader, Platform, PointerLook, PointerPicture,
+    Rights, Screen, ScreenId, ScreenShape, VideoParams,
 };
 
 use crate::alone;
@@ -45,6 +45,7 @@ impl ViewerEvents for Ears {
     fn audio_stopped(&self, _: &str) {}
     fn stats(&self, _: &Stats) {}
     fn pointer(&self, _: PointerLook) {}
+    fn pointer_picture(&self, _: &PointerPicture) {}
     fn refused(&self, reason: &str) {
         eprintln!("the phone was refused: {reason}");
     }

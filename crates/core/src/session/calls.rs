@@ -4,7 +4,9 @@
 use std::sync::Arc;
 use std::time::Duration;
 
-use farhand_proto::{AudioParams, DeviceInfo, EndReason, PointerLook, Rights, Screen, ScreenId};
+use farhand_proto::{
+    AudioParams, DeviceInfo, EndReason, PointerLook, PointerPicture, Rights, Screen, ScreenId,
+};
 use tokio::sync::{mpsc, oneshot, watch};
 
 use crate::video::receive::PictureCall;
@@ -20,6 +22,7 @@ pub(crate) enum Call {
     Stats(Stats),
     Refused(String),
     Pointer(PointerLook),
+    PointerPicture(PointerPicture),
     OwnScreen(Option<ScreenId>),
 }
 
@@ -129,6 +132,7 @@ fn give(events: &dyn ViewerEvents, call: Call, audio_known: &watch::Sender<bool>
         Call::Stats(stats) => events.stats(&stats),
         Call::Refused(reason) => events.refused(&reason),
         Call::Pointer(look) => events.pointer(look),
+        Call::PointerPicture(picture) => events.pointer_picture(&picture),
         Call::OwnScreen(screen) => events.own_screen(screen),
     }
 }

@@ -62,7 +62,8 @@ class ViewerLink(
         /** Nothing here decodes what the other device can send. */
         fun noDecoder()
         fun stats(stats: Stats)
-        fun pointerLooks(look: PointerLook)
+        /** With a picture, `look` is only the closest one. */
+        fun pointerLooks(look: PointerLook, picture: PointerPicture?)
         /** Which screen is this phone's own, or null for none. The first says that it could be. */
         fun ownScreen(screen: Int?)
         fun say(text: String)
@@ -316,7 +317,12 @@ class ViewerLink(
         }
 
         override fun stats(stats: Stats) = onMain { screen.stats(stats) }
-        override fun pointer(look: PointerLook) = onMain { screen.pointerLooks(look) }
+        override fun pointer(look: PointerLook) = onMain { screen.pointerLooks(look, null) }
+        override fun pointerPicture(width: Int, height: Int, hotX: Int, hotY: Int, scale: Int, data: ByteBuffer) {
+            val picture = PointerPicture(width, height, hotX, hotY, scale, data)
+            onMain { screen.pointerLooks(PointerLook.Arrow, picture) }
+        }
+
         override fun ownScreen(screen: Int) = onMain { this@ViewerLink.screen.ownScreen(screen.takeIf { it != NO_SCREEN }) }
         override fun refused(reason: String) = onMain { screen.say(reason) }
         override fun ended(reason: EndReason) = onMain { this@ViewerLink.ended(reason) }

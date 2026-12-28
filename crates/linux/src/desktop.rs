@@ -1,11 +1,12 @@
 use std::process::Command;
 use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
 
-use farhand_platform::{CaptureOptions, Error, Result};
+use farhand_platform::{CaptureOptions, Error, PointerShape, Result};
 use farhand_proto::{Screen, ScreenId, ScreenShape};
 
 use crate::banner::{Banner, OnBanner};
 use crate::capture::Capture;
+use crate::capture::pointer::PointerWatch;
 use crate::clipboard::LinuxClipboard;
 use crate::input::LinuxInput;
 use crate::outputs::Names;
@@ -19,6 +20,7 @@ pub struct LinuxDesktop {
     place: Place,
     max_clipboard_bytes: usize,
     names: Arc<Names>,
+    pointer: PointerWatch,
     clipboard: Mutex<Option<Arc<LinuxClipboard>>>,
     own_screen: Mutex<Option<OwnScreen>>,
 }
@@ -32,6 +34,7 @@ impl LinuxDesktop {
 
     pub(crate) fn at(place: Place, max_clipboard_bytes: usize) -> Self {
         Self {
+            pointer: PointerWatch::new(place.clone()),
             place,
             max_clipboard_bytes,
             names: Arc::default(),
@@ -99,6 +102,14 @@ impl LinuxDesktop {
     /// Where the pointer is. Only Hyprland says so.
     pub fn pointer_at(&self) -> Option<(i32, i32)> {
         crate::hyprland::pointer_at(self.place.hyprland.as_ref()?)
+    }
+
+    /// What the pointer looks like, as of a moment ago. Asking keeps a thread
+    /// looking at it. `None` where nobody says where it is.
+    pub fn pointer_shape(&self) -> Option<PointerShape> {
+        let socket = self.place.hyprland.clone()?;
+        self.pointer
+            .shape(|| Box::new(move || crate::hyprland::pointer_at(&socket)))
     }
 
     pub fn open_sound(&self) -> Result<PipeWireSound> {

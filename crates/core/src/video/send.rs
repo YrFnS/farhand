@@ -5,7 +5,7 @@ use std::sync::Arc;
 use std::sync::atomic::Ordering;
 use std::time::{Duration, Instant};
 
-use farhand_platform::{Error, HostBackend, VideoSource};
+use farhand_platform::{Error, HostBackend, PointerShape, VideoSource};
 use farhand_proto::{DeviceId, HostMessage, Rights, Screen, ScreenId, VideoParams, VideoRequest};
 use tokio::sync::{mpsc, watch};
 use tokio_util::sync::CancellationToken;
@@ -216,8 +216,13 @@ impl VideoThread {
             }
             let apart = self.desk.pointer_apart.load(Ordering::Relaxed);
             let hand = &self.desk.hand;
-            if let Some(look) = pointer.follow(apart, hand, source, self.backend.as_ref())
-                && !self.tell(HostMessage::Pointer(look))
+            if let Some(shape) = pointer.follow(apart, hand, source, self.backend.as_ref())
+                && !self.tell(match shape {
+                    PointerShape::Look(look) => HostMessage::Pointer(look),
+                    PointerShape::Picture(picture) => {
+                        HostMessage::PointerPicture(Arc::unwrap_or_clone(picture))
+                    }
+                })
             {
                 return Over::Ended;
             }

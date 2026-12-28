@@ -1,8 +1,8 @@
 use std::path::PathBuf;
 
 use farhand_proto::{
-    AudioParams, DeviceId, DeviceInfo, EndReason, PacketHeader, Platform, PointerLook, Rights,
-    Screen, ScreenId, VideoParams, WakeTarget,
+    AudioParams, DeviceId, DeviceInfo, EndReason, PacketHeader, Platform, PointerLook,
+    PointerPicture, Rights, Screen, ScreenId, VideoParams, WakeTarget,
 };
 use serde::{Deserialize, Serialize};
 
@@ -188,6 +188,8 @@ pub trait ViewerEvents: Send + Sync {
     /// What the host's pointer looks like, after `Viewer::set_pointer_apart`.
     /// Never called by a host that can't tell.
     fn pointer(&self, look: PointerLook);
+    /// The same from a host that can only show it. It fits its own numbers.
+    fn pointer_picture(&self, picture: &PointerPicture);
     /// Which of the screens is this device's own, after
     /// `Viewer::set_own_screen`. The first call, with none, says that the
     /// host can make one, and never comes from a host that can't.

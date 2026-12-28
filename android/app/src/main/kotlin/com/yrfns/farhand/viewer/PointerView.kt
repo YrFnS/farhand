@@ -1,10 +1,12 @@
 package com.yrfns.farhand.viewer
 
 import android.content.Context
+import android.graphics.Bitmap
 import android.graphics.Canvas
 import android.graphics.Color
 import android.graphics.Paint
 import android.graphics.Path
+import android.graphics.RectF
 import android.view.View
 import com.yrfns.farhand.core.PointerLook
 import com.yrfns.farhand.ui.dp
@@ -26,6 +28,18 @@ class PointerView(context: Context) : View(context) {
             invalidate()
         }
 
+    /** Instead of [look], from a PC that can't name it. */
+    var picture: PointerPicture? = null
+        set(value) {
+            if (field === value) return
+            field = value
+            bitmap = value?.bitmap()
+            invalidate()
+        }
+    private var bitmap: Bitmap? = null
+    private val place = RectF()
+    private val smooth = Paint(Paint.FILTER_BITMAP_FLAG)
+
     init {
         importantForAccessibility = IMPORTANT_FOR_ACCESSIBILITY_NO
     }
@@ -33,6 +47,15 @@ class PointerView(context: Context) : View(context) {
     override fun onDraw(canvas: Canvas) {
         canvas.translate(width / 2f, height / 2f)
         canvas.scale(unit, unit)
+        val picture = picture
+        val bitmap = bitmap
+        if (picture != null && bitmap != null) {
+            val left = -picture.hotX * picture.dp
+            val top = -picture.hotY * picture.dp
+            place.set(left, top, left + picture.width * picture.dp, top + picture.height * picture.dp)
+            canvas.drawBitmap(bitmap, null, place, smooth)
+            return
+        }
         when (look) {
             PointerLook.Arrow -> body(canvas, ARROW)
             PointerLook.Hidden -> Unit
@@ -89,7 +112,8 @@ class PointerView(context: Context) : View(context) {
 
     /** In dp from the spot it points with. */
     private companion object {
-        const val SIDE = 56
+        /** Room for the largest picture, whichever of its corners it points with. */
+        const val SIDE = 2 * 96
         const val EDGE = 0xFF101A1D.toInt()
 
         val ARROW = closed(0f, 0f, 0f, 17f, 4f, 13.2f, 6.6f, 19f, 9.2f, 17.9f, 6.7f, 12.2f, 12f, 12.2f)

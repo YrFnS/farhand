@@ -6,10 +6,10 @@ use std::sync::{Arc, Mutex, PoisonError};
 
 use farhand_media::{Memory, OpusSource, PipelineSource};
 use farhand_platform::{
-    AudioSource, CaptureOptions, Clipboard, Error, HostBackend, InputSink, Place, Result,
-    ScreenCapture, SoundCapture, VideoSource,
+    AudioSource, CaptureOptions, Clipboard, Error, HostBackend, InputSink, Place, PointerShape,
+    Result, ScreenCapture, SoundCapture, VideoSource,
 };
-use farhand_proto::{PointerLook, PowerAct, Screen, VideoRequest, WakeTarget};
+use farhand_proto::{PowerAct, Screen, VideoRequest, WakeTarget};
 #[cfg(target_os = "linux")]
 use farhand_proto::{ScreenId, ScreenShape};
 
@@ -23,11 +23,6 @@ mod system {
     use super::*;
 
     pub use farhand_linux::{power, wake_targets};
-
-    /// `wlr-screencopy` keeps that to itself.
-    pub fn pointer_look() -> Option<PointerLook> {
-        None
-    }
 
     pub struct Desktop(LinuxDesktop);
 
@@ -57,6 +52,10 @@ mod system {
 
         pub fn pointer_at(&self) -> Option<(i32, i32)> {
             self.0.pointer_at()
+        }
+
+        pub fn pointer_shape(&self) -> Option<PointerShape> {
+            self.0.pointer_shape()
         }
 
         pub fn makes_screens(&self) -> bool {
@@ -91,7 +90,7 @@ mod system {
 
     use super::*;
 
-    pub use farhand_windows::{pointer_look, power, wake_targets};
+    pub use farhand_windows::{power, wake_targets};
 
     pub struct Desktop(WindowsDesktop);
 
@@ -104,6 +103,11 @@ mod system {
         #[allow(clippy::unused_self, reason = "Linux has to ask its desktop")]
         pub fn pointer_at(&self) -> Option<(i32, i32)> {
             farhand_windows::pointer_at()
+        }
+
+        #[allow(clippy::unused_self, reason = "Linux has to ask its desktop")]
+        pub fn pointer_shape(&self) -> Option<PointerShape> {
+            farhand_windows::pointer_look().map(PointerShape::Look)
         }
 
         pub fn screens(&self) -> Result<Vec<Screen>> {
@@ -211,8 +215,8 @@ impl HostBackend for Pc {
         cfg!(target_os = "linux")
     }
 
-    fn pointer_look(&self) -> Option<PointerLook> {
-        system::pointer_look()
+    fn pointer_shape(&self) -> Option<PointerShape> {
+        self.desktop().ok()?.pointer_shape()
     }
 
     fn pointer_at(&self) -> Option<(i32, i32)> {

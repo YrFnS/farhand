@@ -92,6 +92,11 @@ interface ViewerEvents {
     /** After [Viewer.setPointerApart], from a device that can tell. */
     fun pointer(look: PointerLook)
     /**
+     * The same, from a device that only sees a picture of it: red, green, blue and how solid each
+     * pixel is. `scale` is its screen's, in percent. `data` is good only until this returns.
+     */
+    fun pointerPicture(width: Int, height: Int, hotX: Int, hotY: Int, scale: Int, data: ByteBuffer)
+    /**
      * Which of the screens is this phone's own, after [Viewer.setOwnScreen]. The first call, with
      * [NO_SCREEN], says that the other device can make one. One that can't never calls this.
      */

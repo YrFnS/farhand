@@ -11,6 +11,7 @@ mod awake;
 mod feedback;
 mod gpu;
 mod memory;
+pub mod pointer;
 mod route;
 mod shot;
 mod turn;

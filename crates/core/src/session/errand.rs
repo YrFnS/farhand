@@ -2,7 +2,7 @@
 
 use std::sync::Arc;
 
-use farhand_proto::{DeviceId, EndReason, PointerLook, ScreenId};
+use farhand_proto::{DeviceId, EndReason, PointerLook, PointerPicture, ScreenId};
 
 use super::handle::{Progress, ViewerHandle};
 use super::{Session, viewer};
@@ -77,6 +77,7 @@ impl ViewerEvents for NobodyLooks {
     fn audio_packet(&self, _: &[u8]) {}
     fn audio_stopped(&self, _: &str) {}
     fn pointer(&self, _: PointerLook) {}
+    fn pointer_picture(&self, _: &PointerPicture) {}
     fn own_screen(&self, _: Option<ScreenId>) {}
     fn stats(&self, _: &crate::Stats) {}
     fn refused(&self, _: &str) {}

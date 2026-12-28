@@ -144,6 +144,7 @@ impl Screen {
             .resize((size.width, size.height), self.window.scale_factor() as f32);
         self.view.window = (size.width.max(1) as f32, size.height.max(1) as f32);
         self.place();
+        self.fit_pointer();
     }
 
     /// Tells the painter where the picture goes now.

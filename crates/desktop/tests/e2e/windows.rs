@@ -86,7 +86,7 @@ fn two_pcs_pair_connect_and_forget_through_their_windows() {
     keep("pair-4", &look(&viewer, 0));
 
     // "Connect", which is on the page that pairing led to.
-    at_viewer.click(834.0, 107.0);
+    at_viewer.click(750.0, 107.0);
     eventually("the viewer's window", || viewer.window(VIEWER));
     let controlled = |pc: &Pc| {
         let said = pc.ask(&["status"]).unwrap();
@@ -98,7 +98,7 @@ fn two_pcs_pair_connect_and_forget_through_their_windows() {
 
     // The host forgets it: the arrow beside the device, "Forget", and that
     // again where it asks once more.
-    for (x, y) in [(945.0, 262.0), (924.0, 622.0), (924.0, 622.0)] {
+    for (x, y) in [(945.0, 262.0), (924.0, 680.0), (924.0, 680.0)] {
         at_host.click(x, y);
         moment();
     }

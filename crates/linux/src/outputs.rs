@@ -27,6 +27,8 @@ pub struct OutputInfo {
     pub transform: Transform,
     /// In the units pointers move in, after rotation.
     pub logical: Option<(u32, u32)>,
+    /// The top left corner on the whole desktop, in the same units.
+    pub position: (i32, i32),
 }
 
 impl OutputInfo {
@@ -83,10 +85,8 @@ impl ObjectData for Listener {
             if let Ok((_, event)) = WlOutput::parse_event(&connection, message) {
                 self.change(|told| told.hear(event));
             }
-        } else if let Ok((_, zxdg_output_v1::Event::LogicalSize { width, height })) =
-            ZxdgOutputV1::parse_event(&connection, message)
-        {
-            self.change(|told| told.building.logical = Some((positive(width), positive(height))));
+        } else if let Ok((_, event)) = ZxdgOutputV1::parse_event(&connection, message) {
+            self.change(|told| told.hear_place(&event));
         }
         None
     }
@@ -95,6 +95,20 @@ impl ObjectData for Listener {
 }
 
 impl Told {
+    fn hear_place(&mut self, event: &zxdg_output_v1::Event) {
+        #[expect(
+            clippy::wildcard_enum_match_arm,
+            reason = "the rest says nothing farhand uses"
+        )]
+        match event {
+            zxdg_output_v1::Event::LogicalSize { width, height } => {
+                self.building.logical = Some((positive(*width), positive(*height)));
+            }
+            zxdg_output_v1::Event::LogicalPosition { x, y } => self.building.position = (*x, *y),
+            _ => {}
+        }
+    }
+
     fn hear(&mut self, event: wl_output::Event) {
         #[expect(
             clippy::wildcard_enum_match_arm,
@@ -211,6 +225,7 @@ fn listen(globals: &Globals, global: &Global) -> Option<Output> {
             refresh: 0,
             transform: Transform::Normal,
             logical: None,
+            position: (0, 0),
         },
         current: OutputInfo {
             name: String::new(),
@@ -218,6 +233,7 @@ fn listen(globals: &Globals, global: &Global) -> Option<Output> {
             refresh: 0,
             transform: Transform::Normal,
             logical: None,
+            position: (0, 0),
         },
         count: 0,
     })));

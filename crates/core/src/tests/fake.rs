@@ -6,11 +6,11 @@ use std::time::{Duration, Instant};
 
 use farhand_platform::{
     AudioPacket, AudioSource, Clipboard, Copied, EncodedPicture, Error, HostBackend, InputSink,
-    OnClipboard, Place, Result, VideoSource,
+    OnClipboard, Place, PointerShape, Result, VideoSource,
 };
 use farhand_proto::{
-    AudioParams, ClipboardContent, Codec, InputEvent, PointerLook, PowerAct, Screen, ScreenId,
-    ScreenShape, VideoParams, VideoRequest, WakeTarget,
+    AudioParams, ClipboardContent, Codec, InputEvent, PowerAct, Screen, ScreenId, ScreenShape,
+    VideoParams, VideoRequest, WakeTarget,
 };
 
 use super::log::Log;
@@ -47,7 +47,7 @@ pub(super) struct FakeSystem {
     pub lose_input: Arc<AtomicBool>,
     pub early_input: AtomicBool,
     pub wake: Mutex<Vec<WakeTarget>>,
-    pub look: Mutex<Option<PointerLook>>,
+    pub look: Mutex<Option<PointerShape>>,
     pub pointer_at: Mutex<Option<(i32, i32)>>,
     pub makes_screens: AtomicBool,
     pub places: Mutex<Vec<Place>>,
@@ -190,8 +190,8 @@ impl HostBackend for FakeSystem {
         *lock(&self.pointer_at)
     }
 
-    fn pointer_look(&self) -> Option<PointerLook> {
-        *lock(&self.look)
+    fn pointer_shape(&self) -> Option<PointerShape> {
+        lock(&self.look).clone()
     }
 
     fn open_audio(&self) -> Result<Box<dyn AudioSource>> {

@@ -204,3 +204,27 @@ fn some_room_is_always_left() {
     assert_eq!(refused.kind(), io::ErrorKind::StorageFull);
     partial.append(b"").unwrap();
 }
+
+/// The last file that ends removes the folder which the next one is about to
+/// open, and on Windows a folder in use goes only a moment later.
+#[test]
+fn files_that_come_and_go_at_once_always_find_their_folder() {
+    let root = tempfile::tempdir().unwrap();
+    std::thread::scope(|scope| {
+        for file in 0..8_u8 {
+            let root = root.path();
+            scope.spawn(move || {
+                for turn in 0..100_u8 {
+                    let offer = FileOffer {
+                        transfer: [file; 16],
+                        path: "a".into(),
+                        size: 1,
+                        hash: [turn; 32],
+                    };
+                    let (partial, _) = Partial::open(root, &offer).unwrap();
+                    partial.discard();
+                }
+            });
+        }
+    });
+}

@@ -5,8 +5,8 @@
 use std::sync::Mutex;
 use std::time::{Duration, Instant};
 
-use farhand_platform::{HostBackend, VideoSource};
-use farhand_proto::{InputEvent, PointerLook};
+use farhand_platform::{HostBackend, PointerShape, VideoSource};
+use farhand_proto::InputEvent;
 
 use crate::util::lock;
 
@@ -41,7 +41,7 @@ impl Hand {
 #[derive(Default)]
 pub(super) struct Pointer {
     apart: bool,
-    told: Option<PointerLook>,
+    told: Option<PointerShape>,
     /// Somebody else moved it since the viewer's hand did.
     others: bool,
     /// Where it was, and when that was seen.
@@ -56,7 +56,7 @@ impl Pointer {
         hand: &Hand,
         source: &mut dyn VideoSource,
         backend: &dyn HostBackend,
-    ) -> Option<PointerLook> {
+    ) -> Option<PointerShape> {
         if apart != self.apart {
             source.set_pointer(!apart);
             *self = Self {
@@ -72,10 +72,10 @@ impl Pointer {
             self.others = others;
             source.set_pointer(others);
         }
-        let look = backend.pointer_look()?;
-        (self.told != Some(look)).then(|| {
-            self.told = Some(look);
-            look
+        let shape = backend.pointer_shape()?;
+        (self.told.as_ref() != Some(&shape)).then(|| {
+            self.told = Some(shape.clone());
+            shape
         })
     }
 

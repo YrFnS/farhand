@@ -28,19 +28,22 @@ class RemoteHands(
         private set
 
     private val drawn = DrawnPointer()
+    private var picture: PointerPicture? = null
 
     /** With each session, and when the rights change. */
     fun drawPointer(on: Boolean) {
         link.pointerApart(on)
         drawn.start(on)
+        picture = null
         show()
     }
 
-    fun pointerLooks(look: PointerLook) {
+    fun pointerLooks(look: PointerLook, picture: PointerPicture?) {
+        this.picture = picture
         if (drawn.looks(look)) placePointer() else show()
     }
 
-    private fun show() = stage.pointer(drawn.on, pointer.takeIf { drawn.shows }, drawn.look)
+    private fun show() = stage.pointer(drawn.on, pointer.takeIf { drawn.shows }, drawn.look, picture)
 
     override val zoomed get() = view.zoomed
 
