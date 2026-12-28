@@ -155,6 +155,14 @@ impl Screens {
     }
 }
 
+impl Drop for Screens {
+    fn drop(&mut self) {
+        self.dark.clear();
+        // Nothing would send that any more once the connection is gone.
+        _ = self.link.sync();
+    }
+}
+
 /// The one that farhand adds for a phone, and the like, have no light.
 fn can_be_seen(name: &str) -> bool {
     name != own_screen::NAME && !name.starts_with(UNSEEN)

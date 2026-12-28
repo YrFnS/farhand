@@ -32,6 +32,8 @@ struct Screen {
     ramp: Option<Vec<u8>>,
     /// Another program has them.
     refuses: bool,
+    /// The last ramp it was given, also when that is gone.
+    last: Vec<u8>,
     control: Option<ZwlrGammaControlV1>,
 }
 
@@ -99,6 +101,12 @@ impl StandIn {
 
     pub fn refuse(&self, screen: &str) {
         lock(&self.scene).screens.get_mut(screen).unwrap().refuses = true;
+    }
+
+    /// What it was given last for the darkest, a middle and the brightest red.
+    pub fn last(&self, screen: &str) -> [u16; 3] {
+        let last = &lock(&self.scene).screens[screen].last;
+        [0, 128, 255].map(|level| u16::from_ne_bytes([last[level * 2], last[level * 2 + 1]]))
     }
 
     /// The names of the screens that show nothing.
@@ -245,6 +253,7 @@ impl Dispatch<ZwlrGammaControlV1, String> for Desktop {
             if let Some(screen) = scene.screens.get_mut(name)
                 && screen.control.as_ref() == Some(control)
             {
+                screen.last.clone_from(&ramp);
                 screen.ramp = Some(ramp);
             }
         }

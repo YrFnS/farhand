@@ -33,7 +33,9 @@ fn every_screen_is_dark_until_it_is_dropped() {
     // The last two are no monitors.
     assert_eq!(desktop.dark(), ["DP-1", "HDMI-A-1"]);
     drop(dark);
-    eventually("they light up", || desktop.dark().is_empty().then_some(()));
+    assert!(desktop.dark().is_empty());
+    // A desktop on which nothing moves draws itself anew only for a ramp.
+    assert_eq!(desktop.last("DP-1"), [0, 0x8080, 0xFFFF]);
     assert!(hears.try_recv().is_err());
 }
 

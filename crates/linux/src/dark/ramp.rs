@@ -1,10 +1,11 @@
 //! What the graphics card makes of each level of a colour on its way to one
-//! screen: here always black.
+//! screen: here always black, and at the end what it was.
 
 use std::fs::File;
+use std::io::{Seek, Write};
 use std::os::fd::AsFd;
 use std::sync::Arc;
-use std::sync::atomic::{AtomicU8, Ordering};
+use std::sync::atomic::{AtomicU8, AtomicU32, Ordering};
 
 use rustix::fs::{MemfdFlags, memfd_create};
 use wayland_client::protocol::wl_output::WlOutput;
@@ -21,7 +22,15 @@ pub struct Desk;
 const SET: u8 = 1;
 const FAILED: u8 = 2;
 
-type State = Arc<AtomicU8>;
+type State = Arc<Told>;
+
+/// What the desktop said.
+#[derive(Default)]
+pub struct Told {
+    now: AtomicU8,
+    /// How many levels a colour has.
+    levels: AtomicU32,
+}
 
 /// The screen gets its colours back when this is dropped.
 pub struct Ramp {
@@ -44,24 +53,35 @@ impl Ramp {
     }
 
     pub fn holds(&self) -> bool {
-        self.state.load(Ordering::Relaxed) == SET
+        self.state.now.load(Ordering::Relaxed) == SET
     }
 
     pub fn failed(&self) -> bool {
-        self.state.load(Ordering::Relaxed) == FAILED
+        self.state.now.load(Ordering::Relaxed) == FAILED
     }
 }
 
 impl Drop for Ramp {
     fn drop(&mut self) {
+        // Hyprland draws a screen anew for a ramp and not for the end of one,
+        // so one on which nothing moves would stay black.
+        let levels = self.state.levels.load(Ordering::Relaxed);
+        if self.holds()
+            && let Ok(plain) = ramp(levels, |level| level * 0xFFFF / (levels - 1).max(1))
+        {
+            self.control.set_gamma(plain.as_fd());
+        }
         self.control.destroy();
     }
 }
 
-/// All zeros, for red, green and blue.
-fn zeros(size: u32) -> std::io::Result<File> {
-    let file = File::from(memfd_create("farhand-dark", MemfdFlags::CLOEXEC)?);
-    file.set_len(u64::from(size) * 3 * 2)?;
+/// The same for red, green and blue.
+fn ramp(levels: u32, becomes: impl Fn(u32) -> u32) -> std::io::Result<File> {
+    let one = (0..levels).flat_map(|level| (becomes(level) as u16).to_ne_bytes());
+    let mut file = File::from(memfd_create("farhand-dark", MemfdFlags::CLOEXEC)?);
+    file.write_all(&one.collect::<Vec<u8>>().repeat(3))?;
+    // The desktop reads on from here.
+    file.rewind()?;
     Ok(file)
 }
 
@@ -75,9 +95,10 @@ impl Dispatch<ZwlrGammaControlV1, State> for Desk {
         _: &QueueHandle<Self>,
     ) {
         let now = match event {
-            control::Event::GammaSize { size } => match zeros(size) {
-                Ok(ramp) => {
-                    control.set_gamma(ramp.as_fd());
+            control::Event::GammaSize { size } => match ramp(size, |_| 0) {
+                Ok(black) => {
+                    control.set_gamma(black.as_fd());
+                    state.levels.store(size, Ordering::Relaxed);
                     SET
                 }
                 Err(_) => FAILED,
@@ -86,7 +107,7 @@ impl Dispatch<ZwlrGammaControlV1, State> for Desk {
             control::Event::Failed => FAILED,
             _ => return,
         };
-        state.store(now, Ordering::Relaxed);
+        state.now.store(now, Ordering::Relaxed);
     }
 }
 
