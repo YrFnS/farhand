@@ -120,6 +120,11 @@ fn look_on(place: &Place, whereabouts: &Whereabouts, shared: &Mutex<Watch>) -> R
             // On its way. Copies would show it somewhere else.
             (at, change) = (now, None);
             (due, pause, again) = (Some(Instant::now()), SOON, true);
+            // Most programs that hide it show it again with the first move.
+            let mut shared = lock(shared);
+            if let Some(PointerShape::Look(PointerLook::Hidden)) = shared.shape {
+                shared.shape = eye.known.as_ref().map(|(_, shape)| shape.clone());
+            }
             continue;
         }
         if changed {
@@ -143,6 +148,8 @@ fn look_on(place: &Place, whereabouts: &Whereabouts, shared: &Mutex<Watch>) -> R
             let news = shared.shape.as_ref() != Some(&shape);
             pause = if news { SOON } else { (pause * 2).min(LATE) };
             shared.shape = Some(shape);
+        } else {
+            pause = (pause * 2).min(LATE);
         }
     }
     Ok(())

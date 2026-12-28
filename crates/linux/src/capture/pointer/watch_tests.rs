@@ -91,6 +91,23 @@ fn the_pointer_is_seen_where_it_comes_to_rest_and_when_the_screen_changes() {
 }
 
 #[test]
+fn a_hidden_pointer_is_back_while_it_moves() {
+    let eyes = Eyes::open("back");
+    let first = eyes.wait_for(22);
+    eyes.desktop.change(true, |scene| scene.pointer = None);
+    eventually("it is hidden", || {
+        (eyes.shape()? == PointerShape::Look(PointerLook::Hidden)).then_some(())
+    });
+    let before = eyes.copied();
+    // It never rests, so it can't be looked at.
+    eventually("it is back", || {
+        eyes.desktop.change(false, |scene| scene.at.0 ^= 1);
+        (eyes.shape()? == PointerShape::Picture(first.clone())).then_some(())
+    });
+    assert!(eyes.copied() <= before + 2);
+}
+
+#[test]
 fn at_the_screens_edge_the_last_clear_look_stays() {
     let eyes = Eyes::open("edge");
     let first = eyes.wait_for(22);
