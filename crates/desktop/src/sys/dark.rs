@@ -60,8 +60,10 @@ impl Holder {
                 let why = line(&mut says);
                 if !over.load(Ordering::Acquire) {
                     // It has done so itself, unless it was killed.
-                    lock();
-                    on_light(why.map_or_else(silence, Error::Lost));
+                    let locked = lock();
+                    let killed =
+                        || format!("What kept that screen dark has ended. {}", then(locked));
+                    on_light(Error::Lost(why.unwrap_or_else(killed)));
                 }
             })
             .map_err(failed)?;
@@ -98,7 +100,16 @@ impl Drop for Holder {
 }
 
 fn silence() -> Error {
-    Error::Lost("What kept that screen dark has ended. That PC was locked.".into())
+    Error::Lost("What keeps that screen dark has ended.".into())
+}
+
+/// For whoever sees it from afar.
+fn then(locked: bool) -> &'static str {
+    if locked {
+        "That PC was locked."
+    } else {
+        "It may not be locked."
+    }
 }
 
 fn line(says: &mut impl BufRead) -> Option<String> {
@@ -146,10 +157,10 @@ pub fn hold(input: impl Read + Send + 'static, mut says: impl Write) {
     // Locked first in either case, while they still are dark.
     match hears.recv() {
         Ok(Word::Light) => {}
-        Ok(Word::End) | Err(_) => lock(),
+        Ok(Word::End) | Err(_) => _ = lock(),
         Ok(Word::Lit(why)) => {
-            lock();
-            _ = writeln!(says, "{why} That PC was locked.");
+            let locked = lock();
+            _ = writeln!(says, "{why} {}", then(locked));
         }
     }
     drop(dark);

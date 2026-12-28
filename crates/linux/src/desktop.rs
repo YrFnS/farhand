@@ -132,9 +132,9 @@ impl LinuxDesktop {
     }
 
     /// Locks this PC, and returns once that can be seen or nothing is left
-    /// to try.
-    pub fn lock(&self) {
-        crate::power::lock_for_sure(&self.place);
+    /// to try. Whether it is known to be locked.
+    pub fn lock(&self) -> bool {
+        crate::power::lock_for_sure(&self.place)
     }
 
     /// The same one each time, unless the desktop closed it.

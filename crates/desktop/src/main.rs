@@ -52,7 +52,7 @@ use control::{Answer, Instance, Request};
 fn main() -> ExitCode {
     let args: Vec<_> = std::env::args_os().skip(1).collect();
     #[cfg(windows)]
-    if !args.is_empty() {
+    if args.first().is_some_and(|first| first != cli::HOLD_DARK) {
         sys::console::attach();
     }
     let folder = std::env::current_dir().unwrap_or_default();

@@ -34,11 +34,10 @@ mod system {
         LinuxDesktop::new(0)?.black_out(on_light)
     }
 
-    pub fn lock() {
+    /// Whether it is known to be locked.
+    pub fn lock() -> bool {
         // Without a desktop there is nothing to lock.
-        if let Ok(desktop) = LinuxDesktop::new(0) {
-            desktop.lock();
-        }
+        LinuxDesktop::new(0).is_ok_and(|desktop| desktop.lock())
     }
 
     /// It is this very program, also when its file was replaced by a newer one
@@ -111,7 +110,10 @@ mod system {
 
 #[cfg(windows)]
 mod system {
+    use std::os::windows::process::CommandExt;
+
     use farhand_windows::WindowsDesktop;
+    use windows::Win32::System::Threading::DETACHED_PROCESS;
 
     use super::*;
 
@@ -127,7 +129,9 @@ mod system {
         let program = std::env::current_exe()
             .map_err(|e| Error::Failed(format!("farhand doesn't find itself: {e}.")))?;
         let mut helper = std::process::Command::new(program);
-        helper.arg(role);
+        // Whoever closes a terminal ends all programs in it, and this one has
+        // to stay for the end.
+        helper.arg(role).creation_flags(DETACHED_PROCESS.0);
         Ok(helper)
     }
 
