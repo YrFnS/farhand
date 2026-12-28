@@ -27,11 +27,19 @@ internal class DarkGuard(
             throw e
         }
         say(DARK)
+        var since = System.nanoTime()
         while (true) {
             when (heard.poll(LOOK_MILLIS, TimeUnit.MILLISECONDS)) {
                 // Someone pressed the power button. The phone sleeps now, and Android lights the
                 // screen when it wakes.
-                null -> if (!isOn()) return say(BUTTON)
+                null -> {
+                    if (!isOn()) return say(BUTTON)
+                    // Android lights a display itself, as when the phone is unfolded.
+                    if (System.nanoTime() - since > AGAIN_MILLIS * 1_000_000) {
+                        power(false)
+                        since = System.nanoTime()
+                    }
+                }
                 LIGHT -> return power(true)
                 else -> return end()
             }
@@ -53,7 +61,8 @@ internal class DarkGuard(
         const val DARK = "dark"
         const val BUTTON = "button"
         const val LIGHT = "light"
-        private const val LOOK_MILLIS = 200L
+        private const val LOOK_MILLIS = 50L
+        private const val AGAIN_MILLIS = 1_000L
         private const val SLEEPS_MILLIS = 1_500L
         private const val STEP_MILLIS = 20L
 

@@ -9,6 +9,7 @@ import com.yrfns.farhand.helper.Channel
 import com.yrfns.farhand.helper.DarkGuard
 import com.yrfns.farhand.helper.DarkServer
 import com.yrfns.farhand.helper.HelperDark
+import com.yrfns.farhand.helper.Wire
 import java.io.File
 import java.io.PipedInputStream
 import java.io.PipedOutputStream
@@ -30,11 +31,18 @@ private const val WAIT = 5L
 /** What the phone does is written down, and it sleeps when it is locked. */
 private class Body(val done: (String) -> Unit, val locks: Boolean = true) {
     @Volatile var on = true
-    fun guard() = DarkGuard({ done(if (it) "lit" else "dark") }, { on }, {
+    @Volatile var lit = true
+    fun guard() = DarkGuard(::power, { on }, {
         done("lock")
         if (!locks) throw IllegalStateException("not allowed")
         on = false
     })
+
+    /** The same again is nothing to a display. */
+    private fun power(now: Boolean) {
+        if (lit != now) done(if (now) "lit" else "dark")
+        lit = now
+    }
 }
 
 private class Held(locks: Boolean = true) {
@@ -80,6 +88,13 @@ private fun alone() {
         same(held.said.poll(WAIT, TimeUnit.SECONDS), DarkGuard.BUTTON)
         same(held.end(), emptyList<String>())
     }
+    check("dark: a display that Android lights gets dark again") {
+        val held = Held()
+        held.body.lit = true
+        same(held.done.poll(WAIT, TimeUnit.SECONDS), "dark")
+        held.orders.close()
+        same(held.end(), listOf("lock"))
+    }
     check("dark: a display that refuses leaves none dark") {
         val done = mutableListOf<Boolean>()
         val guard = DarkGuard({ done += it; if (!it) error("no") }, { true }, {})
@@ -93,6 +108,8 @@ private fun guard(log: File) {
     val body = Body({ log.appendText("$it\n") })
     if (File("$log.asleep").exists()) body.on = false
     if (File("$log.refuses").exists()) return println("No way to do it here.")
+    // As a phone's own parts may.
+    if (File("$log.talks").exists()) println("no app info: something")
     body.guard().hold(System.`in`, ::println)
 }
 
@@ -100,8 +117,10 @@ private class Desk : AutoCloseable {
     val log: File = File.createTempFile("farhand-dark", ".log")
     val rescued = LinkedBlockingQueue<String>()
     var guard: Process? = null
+    @Volatile private var helper: Wire? = null
     private val phone = Phone { channel, wire ->
         same(channel, Channel.Dark)
+        helper = wire
         DarkServer(::start) { rescued += "rescued" }.serve(wire)
     }
 
@@ -113,12 +132,16 @@ private class Desk : AutoCloseable {
     }
 
     fun wire() = phone.dial(Channel.Dark)
-    fun open() = HelperDark.over(wire())
+    val locked = LinkedBlockingQueue<String>()
+    fun open() = HelperDark.over(wire()) { locked.add("locked") }
     fun done(): List<String> {
         val guard = checkNotNull(guard)
         CompletableFuture.supplyAsync(guard::waitFor).get(WAIT, TimeUnit.SECONDS)
         return log.readLines()
     }
+
+    /** The helper is gone, and the guard with it. */
+    fun crash() = checkNotNull(helper).close()
 
     override fun close() {
         guard?.destroy()
@@ -155,7 +178,7 @@ private fun together() {
     check("dark: an app that is gone leaves the phone locked") {
         Desk().use { desk ->
             val wire = desk.wire()
-            HelperDark.over(wire)
+            HelperDark.over(wire) { false }
             // As the system does for one that crashed.
             wire.close()
             same(desk.done(), listOf("dark", "lock"))
@@ -169,6 +192,22 @@ private fun together() {
             same(desk.rescued.poll(WAIT, TimeUnit.SECONDS), "rescued")
             check("locked" in news.now())
             dark.close()
+        }
+    }
+    check("dark: without the helper the app locks the phone itself") {
+        Desk().use { desk ->
+            val news = desk.open().news()
+            desk.crash()
+            check("locked" in news.now())
+            same(desk.locked.size, 1)
+        }
+    }
+    check("dark: a guard that wasn't understood leaves no dark phone behind") {
+        Desk().use { desk ->
+            val mark = File("${desk.log}.talks").apply { createNewFile() }
+            refuses<BackendException> { desk.open() }
+            same(desk.done(), listOf("dark", "lock"))
+            mark.delete()
         }
     }
     check("dark: a phone that can't says why") {

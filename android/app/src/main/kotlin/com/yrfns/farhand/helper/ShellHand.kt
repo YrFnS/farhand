@@ -242,8 +242,8 @@ internal class ShellHand(private val clipboard: ShellClipboard) {
         /** With a key that means nothing. Some phones refuse here, and it is better to know first. */
         fun mayTouch() = inject(KeyEvent(KeyEvent.ACTION_UP, KeyEvent.KEYCODE_UNKNOWN))
 
-        /** As the power button does. */
-        fun lock() = pressAlone(KeyEvent.KEYCODE_POWER)
+        /** As the power button does. But this one never wakes it, nor does a second one start the camera. */
+        fun lock() = pressAlone(KeyEvent.KEYCODE_SLEEP)
 
         fun isOn(): Boolean =
             (ShellContext.getSystemService(Context.POWER_SERVICE) as PowerManager).isInteractive

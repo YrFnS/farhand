@@ -108,8 +108,10 @@ without a graphics card.
 - A phone's screen gets dark only with the helper. The way to switch it off is
   not one that Android gives to apps: it follows scrcpy, and no phone has tried
   it here. Its power button always ends it. If the helper and the program that
-  it leaves beside itself are both ended by force, the screen stays dark until
-  that button is pressed. A phone without a screen lock only goes to sleep.
+  it leaves beside itself are both ended by force, as switching USB debugging off
+  may do, farhand locks the phone with its touch service. Where that is off too,
+  the screen stays dark until the button is pressed. A phone without a screen
+  lock only goes to sleep.
 - Some tests of `core` failed now and then on one PC. Each cause that was found
   is fixed, and 23 runs in a row went through elsewhere, 8 of them on a busy
   PC.

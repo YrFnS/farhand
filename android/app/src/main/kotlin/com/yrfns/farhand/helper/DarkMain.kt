@@ -4,12 +4,18 @@ import android.os.Looper
 import android.system.ErrnoException
 import android.system.Os
 import java.io.File
+import java.io.FileDescriptor
+import java.io.FileOutputStream
+import java.io.PrintStream
 import kotlin.system.exitProcess
 
 /** The program around [DarkGuard], which the helper starts. */
 object DarkMain {
     @JvmStatic
     fun main(@Suppress("unused") args: Array<String>) {
+        // The helper reads this, and all else that is said on some phones would be taken for an answer.
+        val says = PrintStream(FileOutputStream(FileDescriptor.out))
+        System.setOut(System.err)
         try {
             // It has to outlive the helper, also when all of its session is ended.
             Os.setsid()
@@ -21,10 +27,10 @@ object DarkMain {
             ShellContext.prepare()
             // Without that right it could never lock the phone again.
             ShellHand.mayTouch()
-            DarkGuard.ofThisPhone().hold(System.`in`, ::println)
+            DarkGuard.ofThisPhone().hold(System.`in`, says::println)
             0
         } catch (e: Throwable) {
-            println(whyNot(e))
+            says.println(whyNot(e))
             1
         }
         exitProcess(done)
