@@ -4,6 +4,7 @@ import com.yrfns.farhand.helper.Channel
 import com.yrfns.farhand.helper.Handshake
 import com.yrfns.farhand.helper.HelperServer
 import com.yrfns.farhand.helper.Kind
+import com.yrfns.farhand.helper.Outcome
 import com.yrfns.farhand.helper.PeerUid
 import com.yrfns.farhand.helper.Wire
 import com.yrfns.farhand.helper.fromHex
@@ -29,6 +30,7 @@ private val myUid = File("/proc/self/status").readLines().first { it.startsWith(
 fun main() {
     peers()
     strangers()
+    returns()
 }
 
 /** A helper with [serve] behind it, and the words it said. */
@@ -156,6 +158,14 @@ private fun strangers() {
     check("a token survives being written down") {
         same(token.toHex().fromHex().toList(), token.toList())
         same(token.toHex().length, 64)
+    }
+}
+
+private fun returns() {
+    check("only what may pass by itself is tried again, and not for ever") {
+        same((1..4).map(Outcome.Failed::restMillis), listOf(5_000L, 20_000L, 60_000L, null))
+        // Each try on a Wi-Fi that isn't allowed would make Android ask again.
+        for (outcome in Outcome.entries - Outcome.Failed) same(outcome.restMillis(1), null)
     }
 }
 

@@ -45,6 +45,51 @@ After each restart of the phone and each update of farhand, run the last one
 again with `helper` in place of `setup`. With `undo` it takes everything back;
 then turn USB debugging off.
 
+**Without a computer after each restart**, if you want that: run these once, with
+the phone on the Wi-Fi where it usually is.
+
+```
+adb shell sh /data/local/tmp/farhand-setup.sh trust
+adb tcpip 5555
+adb shell sh /data/local/tmp/farhand-setup.sh key 5555
+adb usb
+adb shell sh /data/local/tmp/farhand-setup.sh return
+```
+
+At `key` the phone asks whether to allow USB debugging. This time the "computer"
+is farhand on the phone itself: compare the fingerprint with the one that the
+command shows, tick "Always allow" and press Allow. At `return` it asks the same
+about wireless debugging on this network. If one of them fails, run `adb usb` and
+then the one with `helper`.
+
+From `trust` to `return` the phone is in no Wi-Fi and has no mobile data. ADB
+listens on a port then, and anybody in the same network could have the phone ask
+about their own key.
+
+After a restart, once you have unlocked the phone, farhand then waits for a Wi-Fi,
+turns wireless debugging on for a
+few seconds, starts its helper and turns it off again. Before you do this:
+
+- `trust` gives farhand the right to change all of Android's own settings. It
+  uses it for two of them, those of wireless debugging and of how long computers
+  stay allowed. Only `undo` takes that right back.
+
+- farhand keeps a key that can do anything on the phone, as a computer can that
+  you allowed. The key is locked with Android's key store and only starts the
+  helper.
+- Android usually forgets a computer that stays away for a week. That would lock
+  farhand out too, so it stops for all of them.
+- It works only on a Wi-Fi where you ticked "Always allow". At home with more
+  than one access point, each counts by itself.
+  After a restart elsewhere Android asks about that Wi-Fi. Say yes only to one
+  that you trust. farhand waits a minute for it: a later yes leaves wireless
+  debugging on until you leave that Wi-Fi.
+- USB debugging has to stay on, as for the helper anyway.
+- The switch in farhand's settings ends it: the key is thrown away, and Android
+  forgets computers again. To turn it on takes these commands again. Use the
+  switch or `undo` before you uninstall farhand, or Android goes on to forget no
+  computer.
+
 A farhand that you built yourself has another signature. Take it off the phone
 before you install the download, and pair again.
 
@@ -122,6 +167,8 @@ powershell -ExecutionPolicy Bypass -File scripts\android.ps1
 - It needs a JDK and Android's SDK with its NDK.
 - After each restart of the phone, run the same with `helper` at the end. Until
   then farhand works without the helper, only slower to touch.
+- Or run it once with `trust`: the phone then starts its helper by itself. What
+  that costs is [above](#android).
 
 # Afterwards
 

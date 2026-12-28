@@ -39,6 +39,7 @@ is listed in
 | Start by itself | compiles | stand-in (Wine) | compiles |
 | Own relay | runs | compiles | compiles |
 | Wake on LAN | runs, packet only | stand-in (Wine) | compiles |
+| Helper back after a restart, without a computer | none | none | compiles, off at first |
 | Lock screen and admin prompts | none | none | through its helper: stand-in (emulator) |
 | Install script | runs, on Ubuntu | unbuilt | stand-in |
 | Installer | AppImage: stand-in (Sway) | runs | compiles |
@@ -77,8 +78,10 @@ without a graphics card.
   GTX 1050 Ti a 1440p picture takes 6.6 ms to encode from there, and 1080p 4 ms,
   where 60 pictures a second leave 16.7 ms.
 - The phone's helper ends at each restart, and `scripts/android.sh helper`
-  starts it again. Without it the clipboard is read only while farhand is open
-  or after Copy is pressed.
+  starts it again. After `scripts/android.sh trust` farhand is to do that by
+  itself, through wireless debugging. That has only talked to a made-up phone in
+  tests so far: no real one, and no emulator. Without the helper the clipboard
+  is read only while farhand is open or after Copy is pressed.
 - A direct connection that breaks while a relay is in use can freeze the
   picture for up to 10 seconds: a bug in noq-proto 1.7.0, shortened here.
 - On a slow line a still screen takes long to get sharp. A 1440p page full of

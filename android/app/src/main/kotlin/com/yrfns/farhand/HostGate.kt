@@ -26,6 +26,9 @@ interface HostGate {
         val full: Boolean = false,
     )
 
+    /** Whether something is on, and what that means now. */
+    class Toggle(val on: Boolean, val detail: String)
+
     val backend: HostBackend
     /** How much another device can do here now, and what that means. */
     fun level(): Route
@@ -52,6 +55,12 @@ interface HostGate {
 
     /** The owner switched "stay reachable", which also means after the phone was restarted. */
     fun stayReachable(on: Boolean)
+
+    /** Whether the helper starts again after a restart without a computer. Only a computer can turn it on. */
+    fun helperReturn(): Toggle
+
+    /** Turns [helperReturn] off, and forgets the key that it takes. */
+    fun endHelperReturn()
 
     /** A screen of the app is in front, so Android lets the app see what was copied. */
     fun inFront()

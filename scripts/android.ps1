@@ -4,13 +4,14 @@
 #   powershell -ExecutionPolicy Bypass -File scripts\android.ps1
 #
 #   ... android.ps1 helper     after the phone restarted: only the helper
+#   ... android.ps1 trust      let the phone start it by itself from now on
 #   ... android.ps1 status     what the phone allows now
 #   ... android.ps1 uninstall  put the phone back and remove the app
 #
 # It installs nothing on this computer but what Gradle fetches for the build.
 # What is missing it names, with the command that gets it.
 param(
-    [ValidateSet('install', 'helper', 'status', 'uninstall')]
+    [ValidateSet('install', 'helper', 'trust', 'status', 'uninstall')]
     [string]$What = 'install'
 )
 
@@ -121,6 +122,47 @@ function Invoke-OnPhone([string]$Word) {
     return $LASTEXITCODE -eq 0
 }
 
+# ADB comes back a moment after it was told to listen elsewhere.
+function Wait-Adb {
+    Start-Sleep -Seconds 2
+    & $adb wait-for-device
+}
+
+# Only while ADB listens on a port does Android ask about a key that comes from
+# the phone itself. Whoever is in the same network could have it ask about
+# theirs, so the phone leaves its networks meanwhile.
+function Set-Trust {
+    $port = 5555
+    if ("$(& $adb get-serialno)" -match ':') { Stop-Here 'Plug the phone in with a cable for this.' }
+    $trusted = $false
+    try {
+        if (-not (Invoke-OnPhone 'trust')) { exit 1 }
+        & $adb tcpip $port | Out-Host
+        Wait-Adb
+        Write-Host ''
+        Write-Host 'The phone now asks whether to allow USB debugging. This time the "computer" is farhand on'
+        Write-Host 'the phone itself. Tick "Always allow from this computer", then press Allow.'
+        & $adb shell sh $there key $port | Out-Host
+        $trusted = $LASTEXITCODE -eq 0
+    } finally {
+        # However this ends. The phone goes back into its networks after it.
+        & $adb usb | Out-Host
+        Wait-Adb
+        & $adb shell sh $there online | Out-Host
+    }
+    if (-not $trusted) { Stop-Trust }
+    Write-Host ''
+    Write-Host 'If the phone asks about wireless debugging on this network, tick "Always allow" and press Allow.'
+    & $adb shell sh $there return | Out-Host
+    if ($LASTEXITCODE -ne 0) { Stop-Trust }
+}
+
+# The helper ended when ADB listened elsewhere.
+function Stop-Trust {
+    & $adb shell sh $there helper | Out-Host
+    Stop-Here "The phone can't start it by itself yet. Run this again with the word trust."
+}
+
 $sdk = Get-Sdk
 if ($What -eq 'install') { Assert-Tools $sdk }
 $adb = Get-Adb $sdk
@@ -141,7 +183,9 @@ switch ($What) {
         Write-Host ''
         Write-Host 'farhand is on the phone. Open it there and pair it with your other devices.' -ForegroundColor Green
         Write-Host 'After each restart of the phone, plug it in and run this script with the word helper.'
+        Write-Host 'Or let the phone do that by itself: run it once with the word trust.'
     }
+    'trust' { Set-Trust }
     'uninstall' {
         if (-not (Invoke-OnPhone 'undo')) { Write-Host 'Going on without that.' }
         & $adb uninstall $app
