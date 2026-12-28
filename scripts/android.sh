@@ -149,7 +149,13 @@ trust_phone() {
 
 # However this ends. The phone goes back into its networks after it.
 close_port() {
-    "$adb" usb || true
+    # An ADB that is still restarting takes no orders.
+    come_back
+    if ! "$adb" usb; then
+        say "Port 5555 may still be open, so the phone stays out of its networks. Restart the phone,"
+        say "then run this again with the word helper."
+        return
+    fi
     come_back
     "$adb" shell sh "$there" online || true
 }

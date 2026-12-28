@@ -129,6 +129,13 @@ wifi_is_on() {
     case "$(settings get global wifi_on)" in 1 | 2) return 0 ;; *) return 1 ;; esac
 }
 
+# With more than one SIM slot Android keeps mobile data under the SIM's number.
+data_is_on() {
+    value=$(settings get global "mobile_data$(settings get global multi_sim_data_call)")
+    [ "$value" != null ] || value=$(settings get global mobile_data)
+    [ "$value" = 1 ]
+}
+
 # Someone else in the same network could ask for the owner's yes too, and get it.
 leave_networks() {
     go_back
@@ -136,18 +143,22 @@ leave_networks() {
         echo wifi >>"$LEFT" || fail "Can't write to $DIR."
         svc wifi disable
     fi
-    if [ "$(settings get global mobile_data)" = 1 ]; then
+    if data_is_on; then
         echo data >>"$LEFT" || fail "Can't write to $DIR."
         svc data disable
     fi
     tries=0
-    while wifi_is_on && [ $tries -lt 50 ]; do
+    while { wifi_is_on || data_is_on; } && [ $tries -lt 50 ]; do
         sleep 0.1
         tries=$((tries + 1))
     done
     if wifi_is_on; then
         go_back
         fail "The phone doesn't let ADB turn its Wi-Fi off. Turn it off yourself and run this again."
+    fi
+    if data_is_on; then
+        go_back
+        fail "The phone doesn't let ADB turn its mobile data off. Turn it off yourself and run this again."
     fi
 }
 
