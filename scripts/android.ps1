@@ -146,10 +146,19 @@ function Set-Trust {
         $trusted = $LASTEXITCODE -eq 0
     } finally {
         # However this ends. The phone goes back into its networks after it.
-        & $adb usb | Out-Host
         Wait-Adb
-        & $adb shell sh $there online | Out-Host
+        & $adb usb | Out-Host
+        # An ADB that was still restarting took no orders.
+        $closed = $LASTEXITCODE -eq 0
+        Wait-Adb
+        if ($closed) {
+            & $adb shell sh $there online | Out-Host
+        } else {
+            Write-Host "Port 5555 may still be open, so the phone stays out of its networks. Restart the phone,"
+            Write-Host 'then run this again with the word helper.'
+        }
     }
+    if (-not $closed) { exit 1 }
     if (-not $trusted) { Stop-Trust }
     Write-Host ''
     Write-Host 'If the phone asks about wireless debugging on this network, tick "Always allow" and press Allow.'

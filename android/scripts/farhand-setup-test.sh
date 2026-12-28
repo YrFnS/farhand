@@ -46,7 +46,7 @@ done
 P
 command_file svc <<'P'
 [ -e "$PHONE/stuck" ] && exit
-case "$1" in wifi) name=wifi_on ;; data) name=mobile_data ;; esac
+case "$1" in wifi) name=wifi_on ;; data) name=mobile_data$(cat "$PHONE/secure/multi_sim_data_call" 2>/dev/null) ;; esac
 case "$2" in enable) echo 1 ;; disable) echo 0 ;; esac >"$PHONE/secure/$name"
 P
 command_file cmd <<'P'
@@ -159,6 +159,16 @@ run trust >/dev/null
 run online
 is "it goes back only where it was" "$(networks)" 10
 is "farhand was asked each step" "$(tr '\n' ',' <"$phone/asked")" "key 5555,state 0,state 0,state 0,return 0,state 0,state 0,state 0,"
+# Two SIM slots: the plain setting is stale, the SIM's own one counts.
+echo 3 >"$phone/secure/multi_sim_data_call"
+echo 0 >"$phone/secure/mobile_data"
+echo 1 >"$phone/secure/mobile_data3"
+run trust >/dev/null
+is "it turns off the SIM's mobile data" "$(cat "$phone/secure/mobile_data3")" 0
+run online
+is "and turns it on again" "$(cat "$phone/secure/mobile_data3")" 1
+unlink "$phone/secure/multi_sim_data_call"
+unlink "$phone/secure/mobile_data3"
 : >"$phone/no"
 refuses "a key that the owner refused" run key 5555
 unlink "$phone/no"
