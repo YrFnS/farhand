@@ -140,6 +140,11 @@ private fun keys() {
         same(again.line, ours.line)
         same(again.certificate.publicKey, ours.certificate.publicKey)
     }
+    check("its fingerprint is the one that Android shows") {
+        // As AdbDebuggingManager does it, for a key that `adb keygen` made.
+        val key = AdbKey(ours.secret, listed(AdbChecks.LINE.substringBefore(' ')))
+        same(key.fingerprint, AdbChecks.FINGERPRINT)
+    }
     check("the certificate holds the key, is signed with it and never ends") {
         val certificate = ours.certificate
         certificate.verify(certificate.publicKey)
@@ -241,6 +246,7 @@ private fun introduced() {
 }
 
 private object AdbChecks {
+    const val FINGERPRINT = "51:30:F9:27:D5:2F:EA:66:65:AB:14:8C:E3:C3:77:D1"
     const val LINE =
         "QAAAACHMPg8fSHzeSmxNC26889rKodehFq2FrMEpw+K6VOBxWqmCTVLXcwnmWcWRUSE+30fSuoH1N/1emBUCqflapYx6Wgpag8ZY" +
             "3/Th/+81OakwAL1ud9wOwyqC/XFpAgw2+v3dlFN6TaeyxcKIj+et3z3+k/BzP/pc/0ZSSFVdtgjqMYST6s/D3r0SI86piGoSWl0I" +

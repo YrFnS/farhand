@@ -100,7 +100,7 @@ farhand is young, so expect rough edges.
 | --- | --- |
 | To control other devices | No |
 | To be controlled | No. But Android asks before each look at the screen, and may stop it when the phone locks. Touch needs farhand's accessibility service, which you switch on in Android's settings. |
-| To be controlled at any time, also when locked | Yes, with USB debugging left on. After each restart of the phone and each update of farhand, a computer has to start its helper again, unless you [let the phone do it](docs/install.md#android). |
+| To be controlled at any time, also when locked | Yes, with USB debugging left on. After each restart of the phone and each update of farhand, a computer has to start its helper again, unless you [let the phone do it](docs/install.md#android) once it is unlocked. |
 | To install farhand | No |
 
 ## Safety

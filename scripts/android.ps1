@@ -129,21 +129,27 @@ function Wait-Adb {
 }
 
 # Only while ADB listens on a port does Android ask about a key that comes from
-# the phone itself. That port is open for as long as this takes, and lets in
-# nobody without a key either.
+# the phone itself. Whoever is in the same network could have it ask about
+# theirs, so the phone leaves its networks meanwhile.
 function Set-Trust {
     $port = 5555
     if ("$(& $adb get-serialno)" -match ':') { Stop-Here 'Plug the phone in with a cable for this.' }
-    if (-not (Invoke-OnPhone 'trust')) { exit 1 }
-    & $adb tcpip $port | Out-Host
-    Wait-Adb
-    Write-Host ''
-    Write-Host 'The phone now asks whether to allow USB debugging. This time the "computer" is farhand on'
-    Write-Host 'the phone itself. Tick "Always allow from this computer", then press Allow.'
-    & $adb shell sh $there key $port | Out-Host
-    $trusted = $LASTEXITCODE -eq 0
-    & $adb usb | Out-Host
-    Wait-Adb
+    $trusted = $false
+    try {
+        if (-not (Invoke-OnPhone 'trust')) { exit 1 }
+        & $adb tcpip $port | Out-Host
+        Wait-Adb
+        Write-Host ''
+        Write-Host 'The phone now asks whether to allow USB debugging. This time the "computer" is farhand on'
+        Write-Host 'the phone itself. Tick "Always allow from this computer", then press Allow.'
+        & $adb shell sh $there key $port | Out-Host
+        $trusted = $LASTEXITCODE -eq 0
+    } finally {
+        # However this ends. The phone goes back into its networks after it.
+        & $adb usb | Out-Host
+        Wait-Adb
+        & $adb shell sh $there online | Out-Host
+    }
     if (-not $trusted) { Stop-Trust }
     Write-Host ''
     Write-Host 'If the phone asks about wireless debugging on this network, tick "Always allow" and press Allow.'

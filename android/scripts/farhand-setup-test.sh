@@ -44,6 +44,14 @@ for grant in "$PHONE"/grants/*; do
     [ -e "$grant" ] && echo "      $(basename "$grant"): granted=true, flags=[ USER_SET ]"
 done
 P
+command_file svc <<'P'
+[ -e "$PHONE/stuck" ] && exit
+case "$1" in wifi) name=wifi_on ;; data) name=mobile_data ;; esac
+case "$2" in enable) echo 1 ;; disable) echo 0 ;; esac >"$PHONE/secure/$name"
+P
+command_file cmd <<'P'
+[ "$(cat "$PHONE/secure/wifi_on")" = 1 ] && echo 'Wifi is connected to "home"'
+P
 # farhand's own part: the owner's yes comes after the second look.
 command_file am <<'P'
 while [ $# -gt 0 ]; do [ "$1 $2" = "--es step" ] && step=$3; [ "$1 $2" = "--ei port" ] && port=$3; shift; done
@@ -52,7 +60,7 @@ case "$step" in
 key | return) answer=wait; echo 2 >"$PHONE/looks" ;;
 state)
     looks=$(cat "$PHONE/looks")
-    if [ "$looks" -gt 0 ]; then answer=wait; echo $((looks - 1)) >"$PHONE/looks"
+    if [ "$looks" -gt 0 ]; then answer="wait AB:CD"; echo $((looks - 1)) >"$PHONE/looks"
     elif [ -e "$PHONE/no" ]; then answer="the owner said no"
     else answer=ok; fi ;;
 *) answer=ok ;;
@@ -133,14 +141,29 @@ is "undo on a used phone" "$(snapshot)" "$before"
 
 run setup >/dev/null
 is "a restart takes a computer" "$(run status | tail -n 2 | head -n 1)" "Helper after a restart: from a computer"
+echo 1 >"$phone/secure/wifi_on"
+echo 1 >"$phone/secure/mobile_data"
+: >"$phone/stuck"
+refuses "a phone that stays in its Wi-Fi" run trust
+unlink "$phone/stuck"
+networks() { cat "$phone/secure/wifi_on" "$phone/secure/mobile_data" | tr -d '\n'; }
 run trust >/dev/null
+is "it leaves its networks" "$(networks)" 00
 is "farhand may start it" "$(run status | tail -n 2 | head -n 1)" "Helper after a restart: farhand may start it"
-run key 5555 >/dev/null
+is "the key's fingerprint is shown once" "$(run key 5555 | grep -c '^AB:CD$')" 1
+is "it stays away until the port is closed" "$(networks)" 00
 run return >/dev/null
+is "it goes back" "$(networks)" 11
+echo 0 >"$phone/secure/mobile_data"
+run trust >/dev/null
+run online
+is "it goes back only where it was" "$(networks)" 10
 is "farhand was asked each step" "$(tr '\n' ',' <"$phone/asked")" "key 5555,state 0,state 0,state 0,return 0,state 0,state 0,state 0,"
 : >"$phone/no"
 refuses "a key that the owner refused" run key 5555
 unlink "$phone/no"
+unlink "$phone/secure/wifi_on"
+unlink "$phone/secure/mobile_data"
 run undo >/dev/null
 is "undo makes farhand forget its key" "$(tail -n 1 "$phone/asked")" "forget 0"
 is "undo takes farhand's right" "$(snapshot)" "$before"

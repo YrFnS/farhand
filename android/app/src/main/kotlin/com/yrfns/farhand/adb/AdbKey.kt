@@ -7,6 +7,7 @@ import java.nio.ByteBuffer
 import java.nio.ByteOrder
 import java.security.KeyFactory
 import java.security.KeyPairGenerator
+import java.security.MessageDigest
 import java.security.PrivateKey
 import java.security.Signature
 import java.security.cert.CertificateFactory
@@ -24,6 +25,10 @@ internal class AdbKey(val secret: PrivateKey, private val public: RSAPublicKey) 
 
     /** The key's public half as Android keeps it in its list, and shows it in its settings. */
     val line: String get() = Base64.getEncoder().encodeToString(listed()) + " farhand@this-phone"
+
+    /** What Android shows of the key when it asks the owner about it. */
+    val fingerprint: String
+        get() = MessageDigest.getInstance("MD5").digest(listed()).joinToString(":") { "%02X".format(it) }
 
     /** Android looks only at the key in it, so it is valid for all time and says little else. */
     val certificate: X509Certificate by lazy {

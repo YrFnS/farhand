@@ -123,13 +123,14 @@ come_back() {
 }
 
 # Only while ADB listens on a port does Android ask about a key that comes from
-# the phone itself. That port is open for as long as this takes, and lets in
-# nobody without a key either.
+# the phone itself. Whoever is in the same network could have it ask about
+# theirs, so the phone leaves its networks meanwhile.
 trust_phone() {
     local port=5555 trusted=yes
     case "$("$adb" get-serialno)" in
     *:*) stop "Plug the phone in with a cable for this." ;;
     esac
+    trap close_port EXIT
     on_phone trust
     "$adb" tcpip $port
     come_back
@@ -138,11 +139,19 @@ trust_phone() {
     say "the phone itself. Tick \"Always allow from this computer\", then press Allow."
     "$adb" shell sh "$there" key $port || trusted=no
     "$adb" usb
+    trap - EXIT
     come_back
     [ $trusted = yes ] || without_trust
     say
     say "If the phone asks about wireless debugging on this network, tick \"Always allow\" and press Allow."
     "$adb" shell sh "$there" return || without_trust
+}
+
+# However this ends. The phone goes back into its networks after it.
+close_port() {
+    "$adb" usb || true
+    come_back
+    "$adb" shell sh "$there" online || true
 }
 
 # The helper ended when ADB listened elsewhere.

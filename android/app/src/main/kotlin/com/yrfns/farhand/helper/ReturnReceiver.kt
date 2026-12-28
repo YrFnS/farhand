@@ -7,8 +7,8 @@ import java.io.IOException
 
 /**
  * Lets the setup script on a computer set up [HelperReturn], one step after
- * the other. Each answer is a word: "wait" while the owner is asked, "ok", or
- * why it didn't work. As with [HelperReceiver] only ADB can call it.
+ * the other. Each answer is a word: "wait" while the owner is asked, with what
+ * Android shows of the key, "ok", or why it didn't work. As with [HelperReceiver] only ADB can call it.
  */
 class ReturnReceiver : BroadcastReceiver() {
     override fun onReceive(context: Context, intent: Intent) {
@@ -16,7 +16,7 @@ class ReturnReceiver : BroadcastReceiver() {
         val answer = when (intent.getStringExtra(EXTRA_STEP)) {
             "key" -> {
                 val port = intent.getIntExtra(EXTRA_PORT, 0)
-                begin { returns.introduce(port) }
+                begin { returns.introduce(port) { state = "$WAIT $it" } }
             }
             "return" -> begin {
                 val outcome = returns.rehearse()
@@ -33,7 +33,7 @@ class ReturnReceiver : BroadcastReceiver() {
     }
 
     private fun begin(work: () -> Unit): String {
-        if (state == WAIT) return "something else is still going on"
+        if (state.startsWith(WAIT)) return "something else is still going on"
         state = WAIT
         Thread({
             state = try {

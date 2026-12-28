@@ -106,9 +106,13 @@ internal class HelperReturn private constructor(private val context: Context) {
         return if (said.contains("No such file")) Outcome.NoScript else Outcome.Failed
     }
 
-    /** From a computer: Android asks whether to trust a new key. Throws unless the owner says yes. */
-    fun introduce(port: Int) {
+    /**
+     * From a computer: Android asks whether to trust a new key, of which it
+     * shows what [show] is told. Throws unless the owner says yes.
+     */
+    fun introduce(port: Int, show: (String) -> Unit) {
         val key = vault.make()
+        show(key.fingerprint)
         try {
             AdbLine.introduce(port, key, ASK_MILLIS)
         } catch (e: IOException) {

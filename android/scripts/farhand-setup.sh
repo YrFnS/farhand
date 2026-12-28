@@ -8,6 +8,8 @@
 #   adb shell sh /data/local/tmp/farhand-setup.sh helper
 # Or let farhand start it by itself from then on. Between the steps ADB has to
 # listen on a port, because only then Android asks about farhand's key:
+# That port is open to every network, so "trust" leaves them all and "return"
+# goes back:
 #   adb shell sh /data/local/tmp/farhand-setup.sh trust
 #   adb tcpip 5555
 #   adb shell sh /data/local/tmp/farhand-setup.sh key 5555
@@ -29,6 +31,8 @@ DIR=${FARHAND_DIR:-/data/local/tmp}
 LOG=$DIR/farhand-helper.log
 # How things were before the first setup, for undo.
 STATE=$DIR/farhand-setup.state
+# The networks that "trust" left.
+LEFT=$DIR/farhand-setup.left
 # Xiaomi, Oppo, OnePlus, Realme and Vivo keep ADB from all this until asked.
 HINT="In the phone's developer options turn on \"USB debugging (Security settings)\" or
 \"Disable permission monitoring\", whichever is there, restart the phone and run this again."
@@ -101,11 +105,18 @@ ask_app() { # <step> [port]
         sed -n 's/.*data="\(.*\)".*/\1/p'
 }
 
-# Android asks the owner meanwhile, and farhand gives up after a minute.
+# Android asks the owner meanwhile, and farhand gives up after a minute. Once it
+# has a key it says "wait" and what Android shows of that key.
 wait_for_app() { # <step> [port]
     answer=$(ask_app "$1" "$2")
     tries=0
-    while [ "$answer" = wait ] && [ $tries -lt 120 ]; do
+    shown=
+    while [ "${answer%% *}" = wait ] && [ $tries -lt 120 ]; do
+        if [ -z "$shown" ] && [ "$answer" != wait ]; then
+            shown=${answer#wait }
+            echo "Allow it only if Android shows this as the fingerprint:"
+            echo "$shown"
+        fi
         sleep 1
         answer=$(ask_app state)
         tries=$((tries + 1))
@@ -113,11 +124,55 @@ wait_for_app() { # <step> [port]
     [ "$answer" = ok ] || fail "That didn't work: ${answer:-farhand on the phone said nothing}."
 }
 
+wifi_is_on() {
+    # 3 is off for airplane mode, and 2 is on in spite of it.
+    case "$(settings get global wifi_on)" in 1 | 2) return 0 ;; *) return 1 ;; esac
+}
+
+# Someone else in the same network could ask for the owner's yes too, and get it.
+leave_networks() {
+    go_back
+    if wifi_is_on; then
+        echo wifi >>"$LEFT" || fail "Can't write to $DIR."
+        svc wifi disable
+    fi
+    if [ "$(settings get global mobile_data)" = 1 ]; then
+        echo data >>"$LEFT" || fail "Can't write to $DIR."
+        svc data disable
+    fi
+    tries=0
+    while wifi_is_on && [ $tries -lt 50 ]; do
+        sleep 0.1
+        tries=$((tries + 1))
+    done
+    if wifi_is_on; then
+        go_back
+        fail "The phone doesn't let ADB turn its Wi-Fi off. Turn it off yourself and run this again."
+    fi
+}
+
+go_back() {
+    [ -e "$LEFT" ] || return
+    while read -r network; do svc "$network" enable; done <"$LEFT"
+    rm -f "$LEFT"
+}
+
+# Android turns wireless debugging off again where there is no Wi-Fi yet.
+wait_for_wifi() {
+    tries=0
+    until cmd wifi status 2>/dev/null | grep -q 'is connected to' || [ $tries -ge 30 ]; do
+        sleep 1
+        tries=$((tries + 1))
+    done
+}
+
 trust() {
     need_app
     pm grant "$APP" "$SWITCH" 2>/dev/null
     granted "${SWITCH##*.}" || fail "This phone doesn't let ADB give farhand that right. $HINT"
-    echo "farhand may now turn wireless debugging on."
+    leave_networks
+    echo "farhand may now turn wireless debugging on. That right covers all of Android's own settings,"
+    echo "and only \"undo\" takes it back. The phone is in no network until this is done."
 }
 
 # Gives farhand's key and its right back, if it ever had them.
@@ -196,6 +251,7 @@ status() {
 }
 
 undo() {
+    go_back
     stop_helper
     rm -f "$LOG"
     untrust
@@ -238,6 +294,7 @@ restore() {
 case "$1" in
 setup) setup ;;
 helper)
+    go_back
     need_app
     start_helper
     ;;
@@ -247,10 +304,13 @@ key)
     echo "The phone trusts farhand's key."
     ;;
 return)
+    go_back
+    wait_for_wifi
     wait_for_app return
     echo "It worked: farhand has just started the helper by itself. It does so again after each"
     echo "restart, on a Wi-Fi that you allowed. The switch to end that is in farhand's settings."
     ;;
+online) go_back ;;
 stop) stop_helper ;;
 status)
     need_app
@@ -259,7 +319,7 @@ status)
 undo) undo ;;
 log) cat "$LOG" ;;
 *)
-    echo "usage: farhand-setup.sh setup | helper | trust | key <port> | return | stop | status | log | undo"
+    echo "usage: farhand-setup.sh setup | helper | trust | key <port> | return | online | stop | status | log | undo"
     exit 1
     ;;
 esac
