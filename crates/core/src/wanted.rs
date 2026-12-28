@@ -77,6 +77,12 @@ impl<T: Clone> Wanted<T> {
         state.value.clone().map(|value| (value, state.version))
     }
 
+    /// Nothing is wanted, and the thread isn't to end.
+    pub(crate) fn is_idle(&self) -> bool {
+        let state = lock(&self.state);
+        !state.closed && state.value.is_none()
+    }
+
     pub(crate) fn is_current(&self, version: u64) -> bool {
         lock(&self.state).version == version
     }

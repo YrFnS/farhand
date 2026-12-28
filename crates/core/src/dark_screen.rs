@@ -6,10 +6,11 @@
 //! leaves the host locked.
 
 use std::sync::{Arc, Mutex, MutexGuard};
+use std::time::Duration;
 
 use farhand_platform::{Darkness, OnLight};
 use farhand_proto::{DeviceId, HostMessage};
-use tokio::sync::mpsc;
+use tokio::sync::mpsc::{self, error::TrySendError};
 
 use crate::SessionId;
 use crate::session::Session;
@@ -122,7 +123,13 @@ impl DarkThread {
                     Err(why) => (false, Some(why)),
                 },
                 Order::Off => {
-                    holder.let_go(|held| held.darkness.light());
+                    // This may have taken the place of `Taken`, so without
+                    // the right it ends as that does, locked.
+                    if self.may() {
+                        holder.let_go(|held| held.darkness.light());
+                    } else {
+                        holder.let_go(drop);
+                    }
                     (false, None)
                 }
                 // Nothing changes for a session that had none.
@@ -142,9 +149,27 @@ impl DarkThread {
         }
     }
 
-    fn tell(&self, message: HostMessage) {
-        // The writer ends only with the connection.
-        let _ = self.control.blocking_send(message);
+    /// Nobody there sees any more what is done, so seeing isn't enough.
+    fn may(&self) -> bool {
+        let rights = *self.session.rights.borrow();
+        rights.view && rights.control
+    }
+
+    /// Waits for a viewer that is slow to read only while nothing else is
+    /// wanted: one that stops reading mustn't keep the screens as they are.
+    fn tell(&self, mut message: HostMessage) {
+        loop {
+            let pokes = self.desk.pokes();
+            // The writer ends only with the connection.
+            let Err(TrySendError::Full(unsent)) = self.control.try_send(message) else {
+                return;
+            };
+            if !self.desk.is_idle() {
+                return;
+            }
+            message = unsent;
+            self.desk.wait(pokes, Duration::from_millis(20));
+        }
     }
 
     /// Locked for as long as a change takes, so that two never do this at
@@ -162,9 +187,7 @@ impl Holder<'_> {
             session,
             ..
         } = self.0;
-        // Nobody there sees any more what is done, so seeing isn't enough.
-        let rights = *session.rights.borrow();
-        if !(rights.view && rights.control) {
+        if !self.0.may() {
             self.let_go(drop);
             return Err(NOT_ALLOWED.into());
         }
