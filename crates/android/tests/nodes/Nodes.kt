@@ -3,6 +3,7 @@ package com.yrfns.farhand.core
 import java.io.File
 import java.nio.file.Files
 import java.util.concurrent.CopyOnWriteArrayList
+import java.util.concurrent.CountDownLatch
 import kotlin.system.exitProcess
 
 /**
@@ -88,6 +89,14 @@ private class Device(folder: File, name: String, port: Int) : HostBackend, NodeE
 
     override fun places() = listOf(Place("Everything", File(downloads.parentFile, "files").path))
 
+    override fun darken() = object : Darkness {
+        private val over = CountDownLatch(1)
+        private var lit = false
+        override fun hold(): String? { over.await(); return null }
+        override fun light() { lit = true; hands += "lit"; over.countDown() }
+        override fun close() { if (!lit) hands += "locked"; over.countDown() }
+    }.also { hands += "dark" }
+
     override fun approval(id: Long, device: String, name: String) { heard += id }
     override fun approvalOver(id: Long) { heard += "approvalOver" }
     override fun paired(device: PairedDevice) { heard += device }
@@ -118,6 +127,7 @@ private class Nodes(private val folder: File) {
         clipboard()
         sentCopy("in a session")
         asks(viewer, look)
+        dark(viewer, look)
         file()
         stop(viewer, look)
         nobodyControls()
@@ -240,6 +250,21 @@ private class Nodes(private val folder: File) {
         ok("asking for files, and for what a phone can't do")
     }
 
+    /** Left dark, for the stop key. */
+    private fun dark(viewer: Viewer, look: Look) {
+        look.hears<String>("that it has a way") { it == "dark false" }
+        viewer.setDarkScreen(true)
+        look.hears<String>("the dark") { it == "dark true" }
+        look.heard.clear()
+        viewer.setDarkScreen(false)
+        look.hears<String>("the light") { it == "dark false" }
+        viewer.setDarkScreen(true)
+        look.hears<String>("the dark again") { it == "dark true" }
+        val screen = phone.hands.filter { it in listOf("dark", "lit", "locked") }
+        check(screen == listOf("dark", "lit", "dark")) { screen }
+        ok("a dark screen")
+    }
+
     private fun file() {
         val file = File(files, "صورة 1.bin").apply { writeBytes(ByteArray(3_000_000) { (it * 7).toByte() }) }
         val transfer = tablet.node.sendFiles(phone.node.id, listOf(file.path)).single()
@@ -311,7 +336,7 @@ private class Nodes(private val folder: File) {
         phone.node.stopAll()
         look.hears<String>("the end") { it == "ended Stopped" }
         phone.hears("sessionEnded")
-        await("what was open to close", { phone.hands }) { true.takeIf { phone.hands.containsAll(listOf("picture closed", "input closed")) } }
+        await("what was open to close", { phone.hands }) { true.takeIf { phone.hands.containsAll(listOf("picture closed", "input closed", "locked")) } }
         check(phone.hands.indexOf("input closed") > phone.hands.indexOf("release"))
         viewer.close()
         viewer.close()

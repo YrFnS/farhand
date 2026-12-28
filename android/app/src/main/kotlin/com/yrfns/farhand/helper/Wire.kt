@@ -8,7 +8,7 @@ import java.io.IOException
 import java.net.Socket
 
 /** What a connection between the app and the helper is for. Its first byte. */
-internal enum class Channel { Main, Input, Video, Audio }
+internal enum class Channel { Main, Input, Video, Audio, Dark }
 
 /**
  * The messages between the app and the helper: one byte for the kind, four for
@@ -47,6 +47,13 @@ internal enum class Kind(val limit: Int) {
     Picture(16 * 1024 * 1024),
     Sound(8 * 1024),
     Nothing(0),
+
+    // Dark channel, from the app. The answer is Nothing, once it is done.
+    Light(0),
+    Lock(0),
+
+    // From the helper: it ended by itself, and why.
+    Lit(4 * 1024),
 }
 
 internal class Message(val kind: Kind, val body: ByteArray, val length: Int = body.size) {

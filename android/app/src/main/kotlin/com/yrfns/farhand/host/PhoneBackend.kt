@@ -7,14 +7,19 @@ import com.yrfns.farhand.core.AudioSource
 import com.yrfns.farhand.core.BackendException
 import com.yrfns.farhand.core.Clipboard
 import com.yrfns.farhand.core.ClipboardContent
+import com.yrfns.farhand.core.Darkness
 import com.yrfns.farhand.core.HostBackend
 import com.yrfns.farhand.core.InputSink
 import com.yrfns.farhand.core.Place
 import com.yrfns.farhand.core.Screen
 import com.yrfns.farhand.core.VideoRequest
 import com.yrfns.farhand.core.VideoSource
+import com.yrfns.farhand.helper.HelperDark
 import com.yrfns.farhand.helper.HelperLink
 import java.util.concurrent.atomic.AtomicBoolean
+
+/** How long a display takes after the phone is awake. */
+private const val LIT_MILLIS = 500L
 
 /**
  * This phone as a device to control. Make one when the app starts, give it to
@@ -113,6 +118,27 @@ class PhoneBackend(context: Context) : HostBackend {
         return object : AudioSource by source {
             override fun next(timeoutUs: Long) = noted("the sound") { source.next(timeoutUs) }
             override fun close() = use.after(source)
+        }
+    }
+
+    override fun darken(): Darkness {
+        val use = begin()
+        val (dark, awake) = use.orEnd("the dark screen") {
+            if (!Wake.isOn(context)) {
+                Wake.now(context)
+                // Android says so before it has lit the display, which would undo the dark.
+                Thread.sleep(LIT_MILLIS)
+            }
+            val dark = HelperDark.open(link, TouchService::lock) ?: throw BackendException(
+                BackendException.Kind.Unsupported,
+                "A phone's screen gets dark only with farhand's helper, and it doesn't run there. Start it from a PC " +
+                    "with scripts/android.sh helper.",
+            )
+            // Asleep it would be locked, and light up with the next touch of its button.
+            dark to Wake.keepOn(context)
+        }
+        return object : Darkness by dark {
+            override fun close() = awake.use { use.after(dark) }
         }
     }
 

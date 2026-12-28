@@ -31,7 +31,7 @@ is listed in
 | Files | runs | runs | runs. Picking a folder compiles |
 | Looking through another device's files | stand-in (tests, made-up devices in the window) | compiles | stand-in (emulator), both ways |
 | A screen in the viewer's shape | stand-in (played Hyprland) | none | none |
-| A dark screen while controlled | stand-in (a played Hyprland and a played desktop) | none | none |
+| A dark screen while controlled | stand-in (a played Hyprland and a played desktop) | none | compiles. How it ends: stand-in (a played phone) |
 | Sound | runs | capture runs, playing compiles | stand-in (emulator), never listened to |
 | App windows, viewer | runs (Hyprland) | runs | runs |
 | Arabic, from right to left | stand-in (Sway) | compiles | stand-in (emulator) |
@@ -105,6 +105,13 @@ without a graphics card.
   hyprsunset is in nobody's way. If farhand and the program that keeps the
   screens dark are both ended by force, they light up and nothing locks the PC.
   The same goes for a lock screen that doesn't come up within seven seconds.
+- A phone's screen gets dark only with the helper. The way to switch it off is
+  not one that Android gives to apps: it follows scrcpy, and no phone has tried
+  it here. Its power button always ends it. If the helper and the program that
+  it leaves beside itself are both ended by force, as switching USB debugging off
+  may do, farhand locks the phone with its touch service. Where that is off too,
+  the screen stays dark until the button is pressed. A phone without a screen
+  lock only goes to sleep.
 - Some tests of `core` failed now and then on one PC. Each cause that was found
   is fixed, and 23 runs in a row went through elsewhere, 8 of them on a busy
   PC.

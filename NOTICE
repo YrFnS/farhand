@@ -15,5 +15,6 @@ Licensed under the Apache License, Version 2.0:
 http://www.apache.org/licenses/LICENSE-2.0
 
 In android/app/src/main/kotlin/com/yrfns/farhand/:
-- helper/ShellContext.kt, helper/ShellMirror.kt, helper/ShellHand.kt
+- helper/ShellContext.kt, helper/ShellMirror.kt, helper/ShellHand.kt,
+  helper/ShellPanel.kt
 - host/GlStage.kt

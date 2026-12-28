@@ -1,6 +1,7 @@
 package com.yrfns.farhand.core
 
 import java.nio.ByteBuffer
+import java.util.concurrent.CountDownLatch
 
 private fun direct(vararg bytes: Int): ByteBuffer =
     ByteBuffer.allocateDirect(bytes.size).apply {
@@ -94,6 +95,22 @@ private class Worker : HostBackend {
 
     override fun places() = listOf(Place(NAME, "/a/صور"))
 
+    private var darkened = 0
+
+    override fun darken() = object : Darkness {
+        private val alone = darkened++ == 0
+        private val over = CountDownLatch(1)
+
+        override fun hold(): String? {
+            if (alone) return "زر الطاقة"
+            over.await()
+            return null
+        }
+
+        override fun light() { said += "light"; over.countDown() }
+        override fun close() { said += "close dark"; over.countDown() }
+    }
+
     lateinit var later: OnClipboard
 }
 
@@ -136,7 +153,7 @@ internal fun workingBackend() {
         "set Some(Ok(()))",
     ) + List(2) {
         "second ClipboardContent { text: Some(\"copied\"), html: None, png: Some([1]) }"
-    } + "places Ok([Place { name: \"هاتف 📱 a\\0b\", path: \"/a/صور\" }])"
+    } + "places Ok([Place { name: \"هاتف 📱 a\\0b\", path: \"/a/صور\" }])" + "lit Lost(\"زر الطاقة\")"
     val found = tryBackend(worker).asList()
     same(expected.size, found.size, found)
     expected.zip(found).forEach { (one, other) -> same(one, other) }
@@ -150,6 +167,7 @@ internal fun workingBackend() {
         "touch 255 Cancel 1 0.5 0.75", "key 40 false", "text $NAME", "system SecureAttention",
         "releaseAll", "releaseAll", "close input",
         "set $NAME <b>x</b> 256", "files [/a/صورة.jpg, /a/b]", "set $NAME <b>x</b> 256",
+        "close dark", "light", "close dark", "close dark",
     )
     asked.zip(worker.said).forEach { (one, other) -> same(one, other) }
     same(asked.size, worker.said.size)
@@ -166,6 +184,7 @@ internal fun throwingBackend() {
         override fun openInput() = no(BackendException.Kind.Failed)
         override fun clipboard(): Clipboard = throw StackOverflowError("deep")
         override fun places(): List<Place> = no(BackendException.Kind.NotAllowed)
+        override fun darken() = no(BackendException.Kind.Unsupported)
     })
     same(
         listOf(
@@ -175,6 +194,7 @@ internal fun throwingBackend() {
             "open_input Failed(\"no Failed\")",
             "no clipboard",
             "places Err(NotAllowed(\"no NotAllowed\"))",
+            "darken Unsupported(\"no Unsupported\")",
         ),
         said.asList(),
     )
@@ -203,13 +223,14 @@ internal fun throwingBackend() {
         }
         override fun clipboard() = null
         override fun places() = emptyList<Place>()
+        override fun darken() = no(BackendException.Kind.Lost)
     })
     same(
         listOf(
             "screens Ok([])",
             "open_video Failed(\"-1 can't be a number of frames a second\")",
             "open_audio Unsupported(\"no Unsupported\")",
-        ) + List(8) { "input Ok(())" } + listOf("input Err(Lost(\"no Lost\"))", "no clipboard", "places Ok([])"),
+        ) + List(8) { "input Ok(())" } + listOf("input Err(Lost(\"no Lost\"))", "no clipboard", "places Ok([])", "darken Lost(\"no Lost\")"),
         half.asList(),
     )
     same(listOf("video", "audio", "input"), closed)

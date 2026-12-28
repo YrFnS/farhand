@@ -48,6 +48,14 @@ interface Clipboard {
     fun setFiles(paths: Array<String>)
 }
 
+/** This phone's screen while it is dark. `close` locks the phone. */
+interface Darkness : AutoCloseable {
+    /** Waits until it isn't dark any more. Null where that was wanted, or else why, for people. */
+    fun hold(): String?
+    /** Lights it for someone who goes on, and locks nothing. */
+    fun light()
+}
+
 /** This phone as a device to control. Throws [BackendException]. */
 interface HostBackend {
     fun screens(): List<Screen>
@@ -57,6 +65,8 @@ interface HostBackend {
     fun clipboard(): Clipboard?
     /** Where a device that may browse finds this phone's files. It gets no further. */
     fun places(): List<Place>
+    /** Shows nothing on this phone's own screen, while [openVideo] goes on as before. */
+    fun darken(): Darkness
 }
 
 /** One call at a time. Return quickly. */

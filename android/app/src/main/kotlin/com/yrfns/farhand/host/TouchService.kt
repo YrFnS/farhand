@@ -53,5 +53,8 @@ class TouchService : AccessibilityService() {
         @Volatile
         var running: TouchService? = null
             private set
+
+        /** Without the helper. False where it can't. */
+        fun lock(): Boolean = running?.performGlobalAction(GLOBAL_ACTION_LOCK_SCREEN) == true
     }
 }

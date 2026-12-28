@@ -65,7 +65,7 @@ internal class HelperServer(
     override fun close() = server.close()
 
     private companion object {
-        /** Main, input, video and audio, for two sessions, and one that is ending. */
-        const val MOST_CONNECTIONS = 10
+        /** Main, input, video, audio and dark, for two sessions, and one that is ending. */
+        const val MOST_CONNECTIONS = 12
     }
 }
