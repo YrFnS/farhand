@@ -138,3 +138,21 @@ fn trust_is_taken_away_also_when_the_disk_takes_nothing() {
     assert_eq!(store.device(ID), None);
     assert_eq!(store.rights(other), Rights::NONE);
 }
+
+/// The power may fail before farhand ends, so whoever makes room and tries
+/// again has to get it onto the disk.
+#[test]
+fn a_removal_that_was_not_saved_is_saved_by_trying_again() {
+    let dir = tempfile::tempdir().unwrap();
+    let (store, _) = open(dir.path());
+    store.pair(ID, &info("desk")).unwrap();
+    let blocked = dir.path().join("devices.json.new");
+    std::fs::create_dir(&blocked).unwrap();
+    assert!(store.unpair(ID).is_err());
+    assert!(matches!(store.unpair(ID), Err(Error::Storage { .. })));
+    std::fs::remove_dir(&blocked).unwrap();
+    store.unpair(ID).unwrap();
+    let list = std::fs::read(dir.path().join("devices.json")).unwrap();
+    assert_eq!(list, b"[]\n");
+    assert!(matches!(store.unpair(ID), Err(Error::NotPaired)));
+}

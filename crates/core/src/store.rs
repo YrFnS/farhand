@@ -160,12 +160,13 @@ impl Store {
     }
 
     /// The device is out even when this fails: a full disk, which it may have
-    /// filled itself, is no reason to keep it.
+    /// filled itself, is no reason to keep it. Another try then saves it.
     pub(crate) fn unpair(&self, id: DeviceId) -> Result<()> {
+        let unsaved = lock(&self.inner).unsaved;
         let saved = self.change(|_, devices| {
             let before = devices.len();
             devices.retain(|device| device.id != id);
-            if devices.len() == before {
+            if devices.len() == before && !unsaved {
                 Err(Error::NotPaired)
             } else {
                 Ok(())
