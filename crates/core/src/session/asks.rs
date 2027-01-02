@@ -8,10 +8,12 @@ use tokio::sync::mpsc;
 
 use super::Session;
 use crate::Event;
+use crate::kind::Kind;
 use crate::shared::Shared;
 
 const NO_FILES: &str = "The other device lets this one get files only when it may see its screen \
                         and control it.";
+const NO_PERSON: &str = "Files can be picked there only once someone has signed in.";
 const NO_POWER: &str = "The other device doesn't let this one control it.";
 
 /// The app opens its own window for it, which the viewer then uses like any
@@ -22,10 +24,12 @@ pub(super) async fn pick_files(
     control: &mpsc::Sender<HostMessage>,
 ) {
     let rights = *session.rights.borrow();
-    if rights.view && rights.control {
-        shared.events.send(Event::FilesWanted(session.device));
-    } else {
-        refuse(control, NO_FILES).await;
+    match shared.kind {
+        Kind::Device if rights.view && rights.control => {
+            shared.events.send(Event::FilesWanted(session.device));
+        }
+        Kind::Device => refuse(control, NO_FILES).await,
+        Kind::Door => refuse(control, NO_PERSON).await,
     }
 }
 

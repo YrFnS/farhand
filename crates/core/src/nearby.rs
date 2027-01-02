@@ -45,11 +45,7 @@ impl Nearby {
     /// Looks around from now on. Without mDNS everything else still works,
     /// so a failure is only reported.
     pub(crate) fn start(id: DeviceId, port: u16, events: EventSender) -> Self {
-        let found = Arc::new(Found {
-            devices: Mutex::new(HashMap::new()),
-            changed: watch::Sender::new(()),
-            events,
-        });
+        let found = Arc::new(Found::new(events));
         let daemon = match browse(id, &found) {
             Ok(daemon) => Some(daemon),
             Err(error) => {
@@ -65,6 +61,16 @@ impl Nearby {
             port,
             daemon,
             found,
+        }
+    }
+
+    /// Neither looks around nor ever tells the network anything.
+    pub(crate) fn silent(id: DeviceId, port: u16, events: EventSender) -> Self {
+        Self {
+            id,
+            port,
+            daemon: None,
+            found: Arc::new(Found::new(events)),
         }
     }
 
@@ -136,6 +142,12 @@ impl Nearby {
         }
     }
 
+    /// Whether the network hears anything of this.
+    #[cfg(test)]
+    pub(crate) fn is_heard(&self) -> bool {
+        self.daemon.is_some()
+    }
+
     /// Makes a device appear, where a test has no network to find it on.
     #[cfg(test)]
     pub(crate) fn insert(&self, id: DeviceId, name: &str, addresses: Vec<SocketAddr>) {
@@ -202,6 +214,14 @@ fn parse(service: &ResolvedService) -> Option<(DeviceId, Seen)> {
 }
 
 impl Found {
+    fn new(events: EventSender) -> Self {
+        Self {
+            devices: Mutex::new(HashMap::new()),
+            changed: watch::Sender::new(()),
+            events,
+        }
+    }
+
     fn add(&self, id: DeviceId, seen: Seen) {
         self.change(|devices| {
             if devices.len() >= MOST && !devices.contains_key(&id) {

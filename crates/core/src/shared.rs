@@ -13,6 +13,7 @@ use crate::clock::Clock;
 use crate::dark_screen::DarkScreens;
 use crate::events::EventSender;
 use crate::guard::Guard;
+use crate::kind::Kind;
 use crate::knock::Knocks;
 use crate::nearby::Nearby;
 use crate::own_screen::OwnScreens;
@@ -26,6 +27,7 @@ use crate::video::looks::Looks;
 
 /// Everything the node's tasks and threads work with.
 pub(crate) struct Shared {
+    pub kind: Kind,
     pub id: DeviceId,
     pub platform: Platform,
     pub app_version: String,

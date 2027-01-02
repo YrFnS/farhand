@@ -18,6 +18,7 @@ use crate::audio::AudioThread;
 use crate::dark_screen::DarkScreen;
 use crate::input::host::{InputDesk, InputThread, read};
 use crate::input::silence::let_go_in_silence;
+use crate::kind::Kind;
 use crate::line::Line;
 use crate::own_screen::OwnScreen;
 use crate::shared::Shared;
@@ -90,11 +91,15 @@ async fn enter(
         let time = shared.store.settings().approval_seconds;
         let time = std::time::Duration::from_secs(time.into());
         let name = device.name.clone();
-        if !shared
-            .approvals
-            .ask(session, name, time, &shared.events)
-            .await
-        {
+        let yes = match shared.kind {
+            Kind::Device => {
+                let asked = shared.approvals.ask(session, name, time, &shared.events);
+                asked.await
+            }
+            // Nobody is there to say it.
+            Kind::Door => false,
+        };
+        if !yes {
             return Err(EndReason::NotAllowed);
         }
     }

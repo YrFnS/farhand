@@ -13,7 +13,7 @@ fn info(name: &str) -> DeviceInfo {
 }
 
 fn open(dir: &Path) -> (Store, Vec<String>) {
-    Store::open(dir, Settings::default()).unwrap()
+    Store::open(dir, Settings::default(), Kind::Device).unwrap()
 }
 
 #[test]

@@ -23,7 +23,7 @@ pub(super) struct Device {
     pub dir: tempfile::TempDir,
 }
 
-struct Tell(Arc<Log<Event>>);
+pub(super) struct Tell(pub Arc<Log<Event>>);
 
 impl Events for Tell {
     fn event(&self, event: Event) {

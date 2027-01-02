@@ -8,6 +8,7 @@ use farhand_proto::{DeviceId, DeviceInfo, Reach, Rights};
 use serde::Serialize;
 use serde::de::DeserializeOwned;
 
+use crate::kind::Kind;
 use crate::util::{clean_name, lock, unix_seconds};
 use crate::{Error, PairedDevice, Rates, Result, Settings, disk};
 
@@ -17,6 +18,7 @@ const MAX_ADDRESSES: usize = 8;
 pub(crate) struct Store {
     settings_path: PathBuf,
     devices_path: PathBuf,
+    kind: Kind,
     inner: Mutex<Inner>,
 }
 
@@ -30,9 +32,13 @@ struct Inner {
 impl Store {
     /// Also returns what went wrong, in words for people: a damaged file is
     /// set aside, and what replaces it is never a surprise.
-    pub(crate) fn open(data_dir: &Path, first: Settings) -> Result<(Self, Vec<String>)> {
+    pub(crate) fn open(
+        data_dir: &Path,
+        first: Settings,
+        kind: Kind,
+    ) -> Result<(Self, Vec<String>)> {
         let settings_path = data_dir.join("settings.json");
-        let devices_path = data_dir.join("devices.json");
+        let devices_path = data_dir.join(kind.list());
         let mut notices = Vec::new();
 
         let settings = match read(&settings_path)? {
@@ -54,22 +60,26 @@ impl Store {
                 first
             }
         };
-        let devices = match read(&devices_path)? {
+        let mut devices: Vec<PairedDevice> = match read(&devices_path)? {
             File::Good(devices) => devices,
             File::Missing => Vec::new(),
             File::Damaged => {
                 let aside = disk::set_aside(&devices_path)?;
                 notices.push(format!(
-                    "The list of paired devices was damaged, so every device has to pair again. \
-                     The old file is kept as {}.",
+                    "{} The old file is kept as {}.",
+                    kind.list_was_damaged(),
                     aside.display()
                 ));
                 Vec::new()
             }
         };
+        for device in &mut devices {
+            device.rights = both(device.rights, kind.most());
+        }
         let store = Self {
             settings_path,
             devices_path,
+            kind,
             inner: Mutex::new(Inner {
                 settings,
                 devices,
@@ -114,12 +124,21 @@ impl Store {
         self.device(id).map_or(Rights::NONE, |device| device.rights)
     }
 
-    /// Adds a device that just proved itself. One that was paired already
-    /// keeps the name and the rights its owner gave it here.
+    /// Adds a device that just proved itself, or that an administrator allows
+    /// at a door. One that was paired already keeps the name and the rights
+    /// its owner gave it here.
     pub(crate) fn pair(&self, id: DeviceId, info: &DeviceInfo) -> Result<PairedDevice> {
         self.change(|settings, devices| {
             if let Some(known) = devices.iter_mut().find(|device| device.id == id) {
                 known.platform = info.platform;
+                match self.kind {
+                    Kind::Device => {}
+                    // Who allows it once more, means what that gives.
+                    Kind::Door => {
+                        known.name = clean_name(&info.name);
+                        known.rights = self.kind.first_rights(settings);
+                    }
+                }
                 known.last_seen = Some(unix_seconds());
                 return Ok(known.clone());
             }
@@ -127,7 +146,7 @@ impl Store {
                 id,
                 name: clean_name(&info.name),
                 platform: info.platform,
-                rights: settings.new_device_rights,
+                rights: self.kind.first_rights(settings),
                 addresses: Vec::new(),
                 last_seen: Some(unix_seconds()),
                 relays: Vec::new(),

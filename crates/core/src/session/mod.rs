@@ -26,7 +26,7 @@ use crate::store::Store;
 use crate::sync::Parcel;
 use crate::util::{lock, unix_seconds};
 use crate::wire::{Close, end_reason};
-use crate::{Event, Role, SessionId, SessionStatus, endpoint, guard};
+use crate::{Error, Event, Result, Role, SessionId, SessionStatus, endpoint, guard};
 
 /// Sessions of one device, and of all, in which this device is controlled. A
 /// device that lost its connection may come back before the old one is
@@ -162,6 +162,11 @@ impl Sessions {
         lock(&self.list).clone()
     }
 
+    pub(crate) fn with(&self, device: DeviceId) -> impl Iterator<Item = Arc<Session>> {
+        let all = self.all().into_iter();
+        all.filter(move |session| session.device == device)
+    }
+
     /// One to send files over: the newest that is open.
     pub(crate) fn open_with(&self, device: DeviceId) -> Option<Arc<Session>> {
         self.all()
@@ -195,6 +200,34 @@ pub(crate) fn finish(shared: &Arc<Shared>, session: &Arc<Session>, reason: EndRe
     }
 }
 
+/// Takes the device off the list and ends its sessions. It is out even when
+/// that can't be saved, for as long as farhand runs.
+pub(crate) fn shut_out(shared: &Shared, device: DeviceId) -> Result<()> {
+    let saved = shared.store.unpair(device);
+    if matches!(saved, Err(Error::Storage { .. })) {
+        shared.events.notice(
+            "The device is out, but that couldn't be saved. Make room on the disk before \
+             farhand starts again, or it will be back.",
+        );
+    }
+    for session in shared.sessions.with(device) {
+        shared.guard.hands_go(&session);
+        session.rights.send_replace(Rights::NONE);
+        session.end(EndReason::Unpaired);
+    }
+    shared.events.send(Event::DevicesChanged);
+    saved
+}
+
+/// Ends every session in which this device is controlled.
+pub(crate) fn stop_hosted(shared: &Shared) {
+    for session in shared.sessions.all() {
+        if session.role == Role::Host {
+            session.end(EndReason::Stopped);
+        }
+    }
+}
+
 /// A code that is open on a screen is no secret from someone who sees that
 /// screen. Call it after a device was let in to look.
 pub(crate) fn close_pairing_from(shared: &Shared, role: Role) {
@@ -205,6 +238,16 @@ pub(crate) fn close_pairing_from(shared: &Shared, role: Role) {
              with it.",
         );
     }
+}
+
+pub(crate) fn open_ones(shared: &Shared) -> Vec<SessionStatus> {
+    shared
+        .sessions
+        .all()
+        .iter()
+        .filter(|session| session.is_open())
+        .map(|session| status(shared, session))
+        .collect()
 }
 
 pub(crate) fn status(shared: &Shared, session: &Session) -> SessionStatus {
@@ -234,7 +277,7 @@ fn remember_route(shared: &Arc<Shared>, session: &Session) {
     match shared.store.seen(session.device, &addresses) {
         Ok(()) => shared.events.send(Event::DevicesChanged),
         // It was unpaired a moment ago.
-        Err(crate::Error::NotPaired) => {}
+        Err(Error::NotPaired) => {}
         Err(error) => shared.events.notice(error.to_string()),
     }
 }

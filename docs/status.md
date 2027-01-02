@@ -100,7 +100,9 @@ without a graphics card.
 - The Hyprland PC froze during the first run of the screen check. Later runs
   went through, and the cause is not known. The check now has each step on the
   disk before it takes it, and `--check-locked` repeats the first run's way.
-- After a restart a PC can be reached once someone has signed in.
+- After a restart a PC can be reached once someone has signed in. The network
+  part of a Windows service that is to change this is in `core`, and so far
+  only tests use it (issue 45).
 - A dark screen on Linux shows black, but the light behind it stays on. No real
   monitor has shown it yet: whether an NVIDIA card gives it black is open.
   Hyprland doesn't say when a card refuses, so look once before you trust it.

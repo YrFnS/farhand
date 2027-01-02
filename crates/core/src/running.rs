@@ -13,6 +13,7 @@ use crate::clock::Clock;
 use crate::dark_screen::DarkScreens;
 use crate::events::EventThread;
 use crate::guard::Guard;
+use crate::kind::Kind;
 use crate::knock::Knocks;
 use crate::nearby::Nearby;
 use crate::own_screen::OwnScreens;
@@ -37,11 +38,11 @@ pub(crate) struct Running {
 const MOMENT: Duration = Duration::from_secs(1);
 
 impl Running {
-    pub(crate) fn start(config: NodeConfig, adjust: endpoint::Adjust) -> Result<Self> {
+    pub(crate) fn start(config: NodeConfig, kind: Kind, adjust: endpoint::Adjust) -> Result<Self> {
         disk::private_dir(&config.data_dir)?;
         let key = identity::load(&config.data_dir)?;
         let id = identity::device_id(&key);
-        let (store, notices) = Store::open(&config.data_dir, config.first_settings)?;
+        let (store, notices) = Store::open(&config.data_dir, config.first_settings, kind)?;
         crate::files::forget(&config.data_dir);
         let settings = store.settings();
         let no_threads =
@@ -55,18 +56,23 @@ impl Running {
         let events = EventThread::start(config.events).map_err(no_threads)?;
 
         let (endpoint, nearby) = runtime.block_on(async {
-            let endpoint = endpoint::bind(key, &settings, adjust).await?;
-            let port = endpoint
-                .bound_sockets()
-                .first()
-                .map_or(settings.port, std::net::SocketAddr::port);
-            Ok::<_, Error>((endpoint, Nearby::start(id, port, events.sender())))
+            let endpoint = endpoint::bind(key, &settings, kind, adjust).await?;
+            let port = endpoint::port(&endpoint).unwrap_or(settings.port);
+            let nearby = match kind {
+                Kind::Device => {
+                    let nearby = Nearby::start(id, port, events.sender());
+                    if settings.discoverable {
+                        nearby.announce(Some(&settings.device_name));
+                    }
+                    nearby
+                }
+                Kind::Door => Nearby::silent(id, port, events.sender()),
+            };
+            Ok::<_, Error>((endpoint, nearby))
         })?;
-        if settings.discoverable {
-            nearby.announce(Some(&settings.device_name));
-        }
 
         let shared = Arc::new(Shared {
+            kind,
             id,
             platform: config.platform,
             app_version: config.app_version,
@@ -97,7 +103,11 @@ impl Running {
         }
         shared.spawn(accept::run(Arc::clone(&shared)));
         shared.spawn(relays::run(Arc::clone(&shared)));
-        shared.spawn(knock::run(Arc::clone(&shared)));
+        match kind {
+            Kind::Device => shared.spawn(knock::run(Arc::clone(&shared))),
+            // Nobody has to call it back, for it calls no device.
+            Kind::Door => {}
+        }
         Ok(Self {
             shared,
             events,
