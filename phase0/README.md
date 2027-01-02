@@ -117,7 +117,7 @@ at it and not through Remote Desktop, and remove it on the same day.
 powershell -ExecutionPolicy Bypass -File phase0\windows-service\trial.ps1 -Install
 ```
 
-Save your work, then:
+Save your work. Whether keys arrive shows only on a PC that asks for a PIN or a password. Then:
 
 1. Close games and other heavy programs, and wait until the script says that the trial is ready: the encoders are
    tried first.
@@ -143,7 +143,8 @@ powershell -ExecutionPolicy Bypass -File phase0\windows-service\trial.ps1 -Remov
 | `sign above everything: YES` | the person at the PC can see that it is controlled |
 | `mouse: the pointer moved: YES`, `click: ... pixels changed` | the mouse arrives. The click takes the clock away, which changes most of the screen |
 | `space: ... pixels changed` | the keyboard arrives. It is pressed only where the click did nothing |
-| `digit: ...` | a digit arrived at the PIN. The clock and the cursor change pixels too, so look at the picture |
+| `digit: ...` | a digit was pressed at the PIN. The clock and the cursor change pixels too, so look at the picture `...-after-digit.bmp`: a dot in the field means that it arrived |
+| `something touched the PC` | the trial waits for three quiet seconds and goes on |
 | `stop key: arrived` | how it did. "Not pressed" is no answer |
 | `network: the router answers ... 20 s after Windows started` | from when on the PC can be reached |
 

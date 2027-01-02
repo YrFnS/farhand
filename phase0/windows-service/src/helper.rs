@@ -2,6 +2,7 @@
 //! only while the screen is locked, nobody is signed in, or Windows asks for
 //! an administrator's yes. It presses keys only in the first two.
 
+use std::ops::ControlFlow;
 use std::thread::sleep;
 use std::time::{Duration, Instant};
 
@@ -254,18 +255,8 @@ fn try_keys(
     first: Option<&Picture>,
     stays: &impl Fn() -> bool,
 ) -> Option<&'static str> {
-    let start = Instant::now();
-    while quiet_for() < QUIET {
-        if start.elapsed() > Duration::from_secs(60) {
-            say("  keys: not tried, someone uses the PC");
-            return None;
-        }
-        if let Some(how) = sign.live(Duration::from_millis(200)) {
-            return Some(how);
-        }
-        if !stays() {
-            return None;
-        }
+    if let ControlFlow::Break(stop) = wait_for_quiet(sign, stays) {
+        return stop;
     }
     say(&format!(
         "  mouse: the pointer moved: {}",
@@ -305,15 +296,39 @@ fn try_keys(
         if done {
             return stop;
         }
-        if hands::last_touch() != ours {
+        // Not always a person: the page itself or a mouse that isn't quite
+        // still does it too, and ended the trial here on its first PC.
+        let later = hands::last_touch().wrapping_sub(ours);
+        if later != 0 {
             say(&format!(
-                "  after the {what}: nothing more is tried, someone uses the PC"
+                "  after the {what}: something touched the PC {later} ms later. Waiting for quiet"
             ));
-            return None;
+            if let ControlFlow::Break(stop) = wait_for_quiet(sign, stays) {
+                return stop;
+            }
         }
         before = after.or(before);
     }
     None
+}
+
+/// Breaks off with the stop key, when another desktop is in front, or when
+/// someone goes on using the PC.
+fn wait_for_quiet(sign: &Sign, stays: &impl Fn() -> bool) -> ControlFlow<Option<&'static str>> {
+    let start = Instant::now();
+    while quiet_for() < QUIET {
+        if start.elapsed() > Duration::from_secs(60) {
+            say("  keys: not tried any further, someone uses the PC");
+            return ControlFlow::Break(None);
+        }
+        if let Some(how) = sign.live(Duration::from_millis(200)) {
+            return ControlFlow::Break(Some(how));
+        }
+        if !stays() {
+            return ControlFlow::Break(None);
+        }
+    }
+    ControlFlow::Continue(())
 }
 
 /// For how many milliseconds nobody has touched the PC. The touch is asked for
