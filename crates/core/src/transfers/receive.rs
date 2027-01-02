@@ -22,14 +22,14 @@ pub(crate) async fn receive(
     let _on_its_way = OnItsWay::new(session);
     let folder = shared.store.settings().download_dir;
     let mut rights = session.rights.subscribe();
+    if !rights.borrow().files {
+        return refuse(session, send, recv).await;
+    }
     if folder.as_os_str().is_empty() {
         shared.events.notice(
             "A device wants to send a file, but there is no folder for received files. Pick one \
              in the settings.",
         );
-        return refuse(session, send, recv).await;
-    }
-    if !rights.borrow().files {
         return refuse(session, send, recv).await;
     }
 

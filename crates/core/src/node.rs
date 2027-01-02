@@ -11,6 +11,7 @@ use crate::api::{
 };
 use crate::files::Files;
 use crate::folders::Browser;
+use crate::kind::Kind;
 use crate::pairing::exchange::By;
 use crate::pairing::link::PairingLink;
 use crate::running::Running;
@@ -44,7 +45,7 @@ impl Node {
     }
 
     pub(crate) fn start_adjusted(config: NodeConfig, adjust: endpoint::Adjust) -> Result<Self> {
-        let running = Running::start(config, adjust)?;
+        let running = Running::start(config, Kind::Device, adjust)?;
         Ok(Self {
             shared: Arc::clone(&running.shared),
             _running: running,
@@ -220,12 +221,12 @@ impl Node {
         if guard::gives(self.shared.store.rights(device), rights) {
             self.may_give()?;
         }
-        for session in self.sessions_with(device) {
+        for session in self.shared.sessions.with(device) {
             self.shared.guard.hands_go(&session);
         }
         // An error can still have taken something away.
         let saved = self.shared.store.set_rights(device, rights);
-        for session in self.sessions_with(device) {
+        for session in self.shared.sessions.with(device) {
             session.follow_store(&self.shared.store);
         }
         session::close_pairing_from(&self.shared, Role::Host);
@@ -242,26 +243,9 @@ impl Node {
     /// Forgets the device and ends its sessions. It has to pair again. When
     /// that can't be saved it counts until farhand ends, and the error says so.
     pub fn unpair(&self, device: DeviceId) -> Result<()> {
-        let saved = self.shared.store.unpair(device);
-        if matches!(saved, Err(Error::Storage { .. })) {
-            self.shared.events.notice(
-                "The device is out, but that couldn't be saved. Make room on the disk before \
-                 farhand starts again, or it will be back.",
-            );
-        }
-        for session in self.sessions_with(device) {
-            self.shared.guard.hands_go(&session);
-            session.rights.send_replace(Rights::NONE);
-            session.end(EndReason::Unpaired);
-        }
-        self.shared.events.send(Event::DevicesChanged);
+        let saved = session::shut_out(&self.shared, device);
         self.shared.events.send(Event::NearbyChanged);
         saved
-    }
-
-    fn sessions_with(&self, device: DeviceId) -> impl Iterator<Item = Arc<session::Session>> {
-        let all = self.shared.sessions.all().into_iter();
-        all.filter(move |session| session.device == device)
     }
 
     /// Says yes or no to `Event::Approval`. A yes that another device may
@@ -294,13 +278,7 @@ impl Node {
     }
 
     pub fn sessions(&self) -> Vec<SessionStatus> {
-        self.shared
-            .sessions
-            .all()
-            .iter()
-            .filter(|session| session.is_open())
-            .map(|session| session::status(&self.shared, session))
-            .collect()
+        session::open_ones(&self.shared)
     }
 
     pub fn end(&self, session: SessionId) {
@@ -316,11 +294,7 @@ impl Node {
 
     /// The stop key: ends every session in which this device is controlled.
     pub fn stop_all(&self) {
-        for session in self.shared.sessions.all() {
-            if session.role == Role::Host {
-                session.end(EndReason::Stopped);
-            }
-        }
+        session::stop_hosted(&self.shared);
     }
 
     /// Sends files, and folders with all that is in them. It opens a

@@ -10,6 +10,7 @@ mod away;
 mod browse;
 mod clipboard;
 mod dark_screen;
+mod door;
 mod fake;
 mod fake_dark;
 mod fake_sound;

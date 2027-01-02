@@ -21,11 +21,7 @@ fn events() -> (EventThread, mpsc::Receiver<Event>) {
 #[tokio::test]
 async fn a_made_up_crowd_is_limited_and_changes_are_told_once() {
     let (thread, receiver) = events();
-    let found = Found {
-        devices: Mutex::new(HashMap::new()),
-        changed: watch::Sender::new(()),
-        events: thread.sender(),
-    };
+    let found = Found::new(thread.sender());
     let seen = |name: &str| Seen {
         name: name.into(),
         service: name.into(),

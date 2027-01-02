@@ -15,10 +15,16 @@ use super::log::PATIENCE;
 use super::setup::Device;
 use crate::Settings;
 use crate::endpoint;
+use crate::kind::Kind;
+use crate::shared::Shared;
 use crate::wire::{read_message, write_message};
 
 pub(super) fn addresses(device: &Device) -> Vec<SocketAddr> {
-    let addresses = endpoint::own_addresses(&device.node.shared().endpoint);
+    listens_at(device.node.shared())
+}
+
+pub(super) fn listens_at(shared: &Shared) -> Vec<SocketAddr> {
+    let addresses = endpoint::own_addresses(&shared.endpoint);
     assert!(!addresses.is_empty(), "this machine has no address at all");
     addresses
 }
@@ -31,6 +37,11 @@ pub(super) struct Caller {
 
 impl Caller {
     pub(super) fn new(key: [u8; 32], host: &Device) -> Self {
+        Self::of(key, host.node.shared())
+    }
+
+    /// One that calls whoever this is, a door too.
+    pub(super) fn of(key: [u8; 32], host: &Shared) -> Self {
         let runtime = tokio::runtime::Builder::new_multi_thread()
             .worker_threads(1)
             .enable_all()
@@ -46,13 +57,14 @@ impl Caller {
             .block_on(endpoint::bind(
                 SecretKey::from_bytes(&key),
                 &settings,
+                Kind::Device,
                 |b| b,
             ))
             .unwrap();
         Self {
             runtime,
             endpoint,
-            host: endpoint::address(host.id(), addresses(host), &crate::RelayMode::Off, &[])
+            host: endpoint::address(host.id, listens_at(host), &crate::RelayMode::Off, &[])
                 .unwrap(),
         }
     }

@@ -3,8 +3,9 @@
 //! operating system code and no `unsafe`; the system comes in through
 //! `farhand-platform`.
 //!
-//! An app makes one [`Node`] and keeps it. Calls return at once. What comes
-//! of them arrives later through [`Events`] and [`ViewerEvents`].
+//! An app makes one [`Node`] and keeps it, or a [`Door`] for a PC that nobody
+//! has signed in to. Calls return at once. What comes of them arrives later
+//! through [`Events`] and [`ViewerEvents`].
 #![forbid(unsafe_code)]
 
 mod accept;
@@ -17,6 +18,7 @@ mod congestion;
 mod copy;
 mod dark_screen;
 mod disk;
+mod door;
 mod endpoint;
 mod error;
 mod events;
@@ -26,6 +28,7 @@ mod gate;
 mod guard;
 mod identity;
 mod input;
+mod kind;
 mod knock;
 mod line;
 mod nearby;
@@ -57,6 +60,7 @@ pub use api::{
     ApprovalId, Direction, Event, Events, NearbyDevice, PairedDevice, PairingOffer, Rates, Role,
     SessionId, SessionStatus, Stats, TransferId, TransferState, TransferStatus, ViewerEvents,
 };
+pub use door::Door;
 pub use error::{Error, Result};
 pub use files::Files;
 pub use folders::{Browser, Folder};

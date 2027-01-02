@@ -4,7 +4,7 @@ use std::net::{Ipv4Addr, Ipv6Addr, SocketAddr};
 use std::sync::Arc;
 use std::time::Duration;
 
-use farhand_proto::{ALPN_KNOCK, ALPN_PAIR, ALPN_SESSION, DeviceId};
+use farhand_proto::DeviceId;
 use iroh::address_lookup::{DnsAddressLookup, PkarrPublisher, PkarrResolver};
 use iroh::endpoint::{
     AckFrequencyConfig, BindOpts, Builder, Connection, PortmapperConfig, QuicTransportConfig,
@@ -13,6 +13,7 @@ use iroh::endpoint::{
 use iroh::{Endpoint, EndpointAddr, NetReportConfig, SecretKey};
 
 use crate::congestion::{ShortQueues, quickest};
+use crate::kind::Kind;
 use crate::pairing::link::PairingLink;
 use crate::settings_check::relay_url;
 use crate::wire::Close;
@@ -50,11 +51,16 @@ const FIRST_STREAMS: u32 = 1;
 /// relay with a certificate that nobody else trusts.
 pub(crate) type Adjust = fn(Builder) -> Builder;
 
-pub(crate) async fn bind(key: SecretKey, settings: &Settings, adjust: Adjust) -> Result<Endpoint> {
-    match try_bind(key.clone(), settings, settings.port, adjust).await {
+pub(crate) async fn bind(
+    key: SecretKey,
+    settings: &Settings,
+    kind: Kind,
+    adjust: Adjust,
+) -> Result<Endpoint> {
+    match try_bind(key.clone(), settings, settings.port, kind, adjust).await {
         Ok(endpoint) => Ok(endpoint),
         // Most likely the port is taken, and any other works as well.
-        Err(_) if settings.port != 0 => try_bind(key, settings, 0, adjust).await,
+        Err(_) if settings.port != 0 => try_bind(key, settings, 0, kind, adjust).await,
         Err(error) => Err(error),
     }
 }
@@ -63,16 +69,13 @@ async fn try_bind(
     key: SecretKey,
     settings: &Settings,
     port: u16,
+    kind: Kind,
     adjust: Adjust,
 ) -> Result<Endpoint> {
     let failed = |error: &dyn std::fmt::Display| Error::Network(error.to_string());
     let builder = Endpoint::builder(presets::Minimal)
         .secret_key(key)
-        .alpns(
-            [ALPN_SESSION, ALPN_PAIR, ALPN_KNOCK]
-                .map(<[u8]>::to_vec)
-                .into(),
-        )
+        .alpns(kind.alpns())
         .transport_config(transport())
         // Nothing here is worth a second connection's secrets lying around.
         .max_tls_tickets(0)
@@ -89,6 +92,11 @@ async fn try_bind(
         .await
         .map_err(|error| failed(&error))?;
     Ok(endpoint)
+}
+
+/// The one it got, which may not be the one it was to have.
+pub(crate) fn port(endpoint: &Endpoint) -> Option<u16> {
+    endpoint.bound_sockets().first().map(SocketAddr::port)
 }
 
 /// Everything that talks to a server is in here, and `Off` leaves it all out.
